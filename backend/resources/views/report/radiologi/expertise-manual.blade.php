@@ -37,12 +37,18 @@
             vertical-align: middle;
         }
 
-        .signature-ink {
-            width: 65%;
+        .signature-marks td.signature-ink {
+            width: 40%;
+            padding-right: 10px;
+            text-align: right;
         }
 
-        .signature-code {
-            width: 35%;
+        .signature-marks td.signature-code {
+            width: 20%;
+        }
+
+        .signature-marks td.signature-spacer {
+            width: 40%;
         }
 
         .radiologist-signature {
@@ -54,7 +60,7 @@
             display: block;
             width: 48px;
             height: 48px;
-            margin: 0 auto;
+            margin: 0 0 0 auto;
         }
 
         .radiologist-code {
@@ -199,8 +205,7 @@
         <td>
             <table width="100%">
                 <tr>
-                    <td width="65%"></td>
-                    <td width="35%" class="examiner-signature">
+                    <td class="examiner-signature">
                         <span style="font-size: 10pt;">Tanda Tangan Pemeriksa,</span>
                         <table class="signature-marks" cellspacing="0" cellpadding="0">
                             <tbody>
@@ -218,6 +223,7 @@
                                             <img src="data:image/svg+xml;base64, {!! $ttde !!}" class="radiologist-code" alt="Kode verifikasi dokter radiologi">
                                         @endif
                                     </td>
+                                    <td class="signature-spacer"></td>
                                 </tr>
                             </tbody>
                         </table>
