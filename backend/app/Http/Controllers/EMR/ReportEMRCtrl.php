@@ -339,31 +339,39 @@ class ReportEMRCtrl extends Controller
             'AsesmenAwalMedisGawatDarurat',
         ];
         foreach ($emrCollections as $collection) {
-            $emrDocument = DB::connection('mongodb')
-                ->table($collection)
-                ->where('profile.kdprofile', $kdProfile)
-                ->where('statusenabled', true)
-                ->where('registrasi.noregistrasi', $registration->noregistrasi)
-                ->orderBy('created_at', 'desc')
-                ->first();
+            try {
+                $emrDocument = DB::connection('mongodb')
+                    ->table($collection)
+                    ->where('profile.kdprofile', $kdProfile)
+                    ->where('statusenabled', true)
+                    ->where('registrasi.noregistrasi', $registration->noregistrasi)
+                    ->orderBy('created_at', 'desc')
+                    ->first();
 
-            if (!$emrDocument) {
-                continue;
-            }
+                if (!$emrDocument) {
+                    continue;
+                }
 
-            $emrParams = $commonParams;
-            if (isset($emrDocument['emrpasienfk'])) {
-                $emrParams['emrpasienfk'] = $emrDocument['emrpasienfk'];
-            }
-            if (isset($emrDocument['id'])) {
-                $emrParams['id'] = $emrDocument['id'];
-            }
+                $emrParams = $commonParams;
+                if (isset($emrDocument['emrpasienfk'])) {
+                    $emrParams['emrpasienfk'] = $emrDocument['emrpasienfk'];
+                }
+                if (isset($emrDocument['id'])) {
+                    $emrParams['id'] = $emrDocument['id'];
+                }
 
-            $this->appendCombinedPdf(
-                $pdfContents,
-                $this->cetakEMR($collection, new Request($emrParams)),
-                $collection
-            );
+                $emrPdf = $this->cetakEMR($collection, new Request($emrParams));
+                $this->appendCombinedPdf($pdfContents, $emrPdf, $collection);
+            } catch (\MongoDB\Driver\Exception\Exception $exception) {
+                \Illuminate\Support\Facades\Log::error(
+                    'MongoDB EMR source unavailable while building the combined record PDF.',
+                    [
+                        'collection' => $collection,
+                        'exception' => $exception->getMessage(),
+                    ]
+                );
+                abort(503, 'Data EMR tidak dapat diakses saat ini. Silakan coba kembali setelah koneksi MongoDB pulih.');
+            }
         }
 
         // Death certificates use the configured SuratKematian jenis surat.
