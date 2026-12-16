@@ -2020,8 +2020,8 @@ class ReportCtrl extends Controller
 
     public function cetakSuratKematian(Request $request)
     {
-
-        $raw = DB::table('pasiendaftar_t as ep')
+        $kdJenisSurat = (int) $this->settingFix('SuratKematian');
+        $rawQuery = DB::table('pasiendaftar_t as ep')
             ->join('pasien_m AS ps', 'ps.id', '=', 'ep.nocmfk')
             ->join('antrianpasiendiperiksa_t AS apd', 'apd.noregistrasifk', '=', 'ep.norec')
             ->join('suratketerangan_t as sk', 'sk.pasiendaftarfk', '=', 'ep.norec')
@@ -2032,7 +2032,18 @@ class ReportCtrl extends Controller
             ->leftJoin('alamat_m as alm', 'alm.nocmfk', '=', 'ps.id')
             ->leftJoin('penyebabkematian_m  as pk', 'pk.id', 'ep.objectpenyebabkematianfk')
             ->where('ep.norec', $request['norec'])
-            ->select(
+            ->where('ep.kdprofile', $this->kdProfile)
+            ->where('sk.kdprofile', $this->kdProfile)
+            ->where('sk.statusenabled', true);
+
+        if ($kdJenisSurat > 0) {
+            $rawQuery->where('sk.jenissuratfk', $kdJenisSurat);
+        }
+        if (isset($request['norec_sk']) && $request['norec_sk'] !== '') {
+            $rawQuery->where('sk.norec', $request['norec_sk']);
+        }
+
+        $raw = $rawQuery->select(
                 'ps.namapasien',
                 'ep.noregistrasi',
                 'ps.noidentitas',
@@ -2054,6 +2065,10 @@ class ReportCtrl extends Controller
             )
             ->orderBy('sk.tglsurat', 'DESC')
             ->first();
+
+        if (!$raw) {
+            abort(404, 'Surat keterangan kematian tidak ditemukan.');
+        }
 
         $date1 = new DateTime($raw->tglmeninggal);
         $date2 = new DateTime($raw->tglregistrasi);

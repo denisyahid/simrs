@@ -1745,10 +1745,11 @@ if ($pdo && $norec_pd !== '') {
     }
 }
 
-// Billing link untuk Cetak Cepat (opsional, bila noregistrasi ada)
+// Billing ditempatkan setelah panel Lab dan Radiologi.
 $billingUrl = '';
+$billingBtn = '';
+$bangsaVal = 'WNI';
 if ($noregistrasi !== '') {
-    $bangsaVal = 'WNI';
     if ($pdo) {
         try {
             $stmtBg = $pdo->prepare("SELECT kb.name AS bangsa FROM pasiendaftar_t pd JOIN pasien_m ps ON ps.id=pd.nocmfk LEFT JOIN kebangsaan_m kb ON kb.id=ps.objectkebangsaanfk WHERE pd.norec=:norec LIMIT 1");
@@ -1761,8 +1762,7 @@ if ($noregistrasi !== '') {
     $billingUrl = 'http://192.168.22.81'.$billingUrl;
 }
 if ($billingUrl !== '') {
-    $billingBtn = '<a href="'.htmlspecialchars($billingUrl).'" target="_blank" title="Rincian Biaya / Billing" class="qp-btn qp-btn-billing"><i class="fas fa-file-invoice-dollar"></i> Billing</a>';
-    $quickHtml .= $billingBtn;
+    $billingBtn = '<a href="' . htmlspecialchars($billingUrl, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer" title="Rincian Biaya / Billing" class="qp-btn qp-btn-billing"><i class="fas fa-file-invoice-dollar"></i> Billing</a>';
 }
 
 ?>
@@ -1912,7 +1912,7 @@ if ($billingUrl !== '') {
 
 <div class="emr-wrap">
     <div class="emr-grid">
-        <!-- KIRI 70% : Cetak Cepat + Lab + Radiologi -->
+        <!-- KIRI 70% : Cetak Cepat + Lab + Radiologi + Billing -->
         <div class="emr-col">
             <!-- Cetak Cepat -->
             <div class="emr-panel">
@@ -1947,29 +1947,30 @@ if ($billingUrl !== '') {
             <div class="emr-panel">
                 <div class="emr-panel-head"><i class="fas fa-flask text-sky-500"></i> Laboratorium ( <?php echo count($labOrders); ?> ) <span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0;color:#9ca3af;font-size:0.65rem;"><?php echo count($labOrders); ?> order</span></div>
                 <?php
-                    $allLabPrintUrl = '';
-                    if (!empty($labOrders) && $noregistrasi !== '' && $norec_pd !== '' && $tokenCetak !== '') {
-                        $allLabPrintUrl = rtrim($labPdfBaseUrl, '/') . '/service/laboratorium/cetakan-hasil-lab-manual-all?'
+                    $allRecordsPrintUrl = '';
+                    if ($noregistrasi !== '' && $norec_pd !== '' && $tokenCetak !== '') {
+                        $allRecordsPrintUrl = rtrim($labPdfBaseUrl, '/') . '/service/emr/cetak-all-rekam-medis?'
                             . http_build_query(array(
                                 'noregistrasi' => $noregistrasi,
                                 'norec_pd' => $norec_pd,
+                                'user' => $userCetak,
+                                'kdprofile' => $kdProfile,
+                                'bangsa' => $bangsaVal,
                                 'token' => $tokenCetak,
                             ));
                     }
                 ?>
-                <?php if (!empty($labOrders)): ?>
                 <div style="display:flex;justify-content:flex-end;padding:0.45rem 0.7rem;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
-                    <?php if ($allLabPrintUrl !== ''): ?>
-                        <a href="<?php echo htmlspecialchars($allLabPrintUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="mini-btn mini-btn-cetak">
-                            <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                    <?php if ($allRecordsPrintUrl !== ''): ?>
+                        <a href="<?php echo htmlspecialchars($allRecordsPrintUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="mini-btn mini-btn-cetak">
+                            <i class="fas fa-file-pdf"></i> Cetak All Rekam Medis
                         </a>
                     <?php else: ?>
                         <span class="mini-btn mini-btn-off" title="Token cetak atau data pendaftaran tidak tersedia">
-                            <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                            <i class="fas fa-file-pdf"></i> Cetak All Rekam Medis
                         </span>
                     <?php endif; ?>
                 </div>
-                <?php endif; ?>
                 <div class="emr-panel-body scroll-sm">
                     <?php if (empty($labOrders)): ?>
                         <div class="mini-empty"><i class="fas fa-flask"></i>Belum ada order laboratorium</div>
@@ -2050,6 +2051,16 @@ if ($billingUrl !== '') {
                     <?php endif; ?>
                 </div>
             </div>
+
+            <?php if ($billingUrl !== ''): ?>
+            <!-- Billing is the final print section, after lab and radiology. -->
+            <div class="emr-panel">
+                <div class="emr-panel-head"><i class="fas fa-file-invoice-dollar text-amber-500"></i> Billing</div>
+                <div class="emr-panel-body">
+                    <div class="qp-wrap"><?php echo $billingBtn; ?></div>
+                </div>
+            </div>
+            <?php endif; ?>
         </div>
 
         <!-- KANAN 30% : Pencarian EMR minimal + Daftar EMR -->
