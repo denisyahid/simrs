@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Laboratorium;
 
 use App\Http\Controllers\Controller;
+use App\Services\DoctorSignatureImage;
+use App\Services\ReportImageDataUri;
 use App\Models\Master\Pegawai;
 use App\Models\Master\Profile;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
@@ -1801,6 +1803,9 @@ class LaboratoriumCtrl extends Controller
         $resultBarcode = $writer->write($canvasPNG);
         $qrcode = base64_encode($resultBarcode->getString());
 
+        $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
+        $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
+        $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
 
         $pageWidth = 950;
         $dataReport = array(
@@ -1829,6 +1834,8 @@ class LaboratoriumCtrl extends Controller
                     'tte' => $qrcode,
                     'ttepegawaiverif' => $qrcodepegawaiverif,
                     'ttedokterverif' => $qrcode,
+                    'doctorSignatureImage' => $doctorSignatureImage,
+                    'labStampImage' => $labStampImage,
                     'dataRegis' => $dataRegis
                 )
             );
@@ -1917,6 +1924,7 @@ class LaboratoriumCtrl extends Controller
         }
 
         $reportPages = [];
+        $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
         foreach ($orders as $orderIndex => $order) {
             $orderStartedAt = microtime(true);
             $dataBrid = DB::table('pelayananpasien_t as pp')
@@ -2065,6 +2073,9 @@ class LaboratoriumCtrl extends Controller
             $resultBarcode = $writer->write($canvasPNG);
             $qrcode = base64_encode($resultBarcode->getString());
 
+            $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
+            $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
+
             $dataReport = [
                 'namaprofile' => $profile->namalengkap,
                 'alamat' => $profile->namakota,
@@ -2082,6 +2093,8 @@ class LaboratoriumCtrl extends Controller
                 'tte' => $qrcode,
                 'ttepegawaiverif' => $qrcodepegawaiverif,
                 'ttedokterverif' => $qrcode,
+                'doctorSignatureImage' => $doctorSignatureImage,
+                'labStampImage' => $labStampImage,
                 'dataRegis' => $dataRegis,
             ];
             if ($combinedPdf) {

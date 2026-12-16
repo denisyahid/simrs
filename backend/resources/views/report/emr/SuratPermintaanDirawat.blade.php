@@ -222,7 +222,7 @@
         <tbody>
             <tr>
                 <td class="emblem-cell">
-                    <img src="{{ public_path(!empty($monochrome) ? 'img/logo-kabupaten-garut-report-bw.png' : 'img/logo-kabupaten-garut.png') }}" class="header-logo" alt="Lambang Kabupaten Garut">
+                    <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path(!empty($monochrome) ? 'img/logo-kabupaten-garut-report-bw.png' : 'img/logo-kabupaten-garut.png')) }}" class="header-logo" alt="Lambang Kabupaten Garut">
                 </td>
                 <td class="agency-title">
                     PEMERINTAH KABUPATEN GARUT<br>
@@ -231,7 +231,7 @@
                     Garut, Garut - Jawa Barat
                 </td>
                 <td class="hospital-logo-cell">
-                    <img src="{{ public_path(!empty($monochrome) ? 'img/logo-rs-malangbong-report-bw.png' : 'img/logo-rs-malangbong.png') }}" class="header-logo" alt="Logo RSUD Malangbong">
+                    <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path(!empty($monochrome) ? 'img/logo-rs-malangbong-report-bw.png' : 'img/logo-rs-malangbong.png')) }}" class="header-logo" alt="Logo RSUD Malangbong">
                 </td>
             </tr>
         </tbody>

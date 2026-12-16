@@ -214,7 +214,7 @@
                                         @if (!empty($doctorSignaturePath))
                                             <img src="{{ $doctorSignaturePath }}" class="radiologist-signature" alt="Tanda tangan dokter radiologi">
                                         @endif
-                                        @if (!empty($radiologyStampPath) && is_file($radiologyStampPath))
+                                        @if (!empty($radiologyStampPath))
                                             <img src="{{ $radiologyStampPath }}" class="radiology-stamp" alt="Cap Radiologi RSUD Malangbong">
                                         @endif
                                     </td>

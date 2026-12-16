@@ -8,6 +8,9 @@ namespace App\Services;
 class DoctorSignatureImage
 {
     private const SIGNATURES = [
+        'adrina' => 'adrina.png',
+        'asih' => 'dr-asih.png',
+        'deden' => 'dr-deden.png',
         'atep' => 'atep.png',
         'ferry' => 'dr-ferry.png',
         'hendi' => 'dr-hendi.png',
