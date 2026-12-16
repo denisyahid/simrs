@@ -91,6 +91,8 @@
             top: 0;
             left: 0;
             z-index: 1;
+            /* Keep the saved transparent canvas transparent in monochrome PDFs. */
+            background-color: transparent !important;
         }
     </style>
 @endsection
