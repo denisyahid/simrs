@@ -80,6 +80,12 @@
                 background-color: #fff !important;
                 border-color: #000 !important;
             }
+
+            .radiology-signature-overlay,
+            .radiology-stamp,
+            .radiologist-signature {
+                background-color: transparent !important;
+            }
         </style>
     @endif
 </head>
