@@ -154,6 +154,15 @@
                 background-color: #fff !important;
                 border-color: #000 !important;
             }
+
+            .lab-stamp-overlay,
+            .lab-stamp-image,
+            .lab-verifier-signature-overlay,
+            .lab-verifier-signature,
+            .lab-doctor-signature-overlay,
+            .lab-doctor-signature {
+                background-color: transparent !important;
+            }
         </style>
     @endif
 </head>
