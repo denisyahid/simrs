@@ -2415,6 +2415,8 @@ class ReportEMRCtrl extends Controller
                     ? ($data['DDDokter']['label'] ?? '')
                     : '';
                 $doctorSignaturePath = DoctorSignatureImage::forName($doctorName);
+                $admissionSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+                $admissionSignatureScale = random_int(100, 130) / 100;
 
                 $pdf = App::make('dompdf.wrapper');
                 if ($monochrome) {
@@ -2428,6 +2430,8 @@ class ReportEMRCtrl extends Controller
                     'pasien' => $pasien,
                     'tte' => $qrcode,
                     'doctorSignaturePath' => $doctorSignaturePath,
+                    'admissionSignatureRotation' => $admissionSignatureRotation,
+                    'admissionSignatureScale' => $admissionSignatureScale,
                     'admission' => $qrcodeAdmission,
                     'registrasi' => $data['registrasi'],
                     'data' => $data,

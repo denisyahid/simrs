@@ -169,8 +169,9 @@
         }
 
         .operator-signature-scan {
-            max-width: 81.6px;
-            max-height: 62.4px;
+            max-width: 68px;
+            max-height: 52px;
+            transform-origin: center center;
         }
 
     </style>
@@ -241,6 +242,9 @@
                 $laporanOperasiDokterSignature = !empty($laporanOperasiDokterSignaturePath)
                     ? \App\Services\ReportImageDataUri::fromPath($laporanOperasiDokterSignaturePath)
                     : null;
+                $laporanOperasiDokterSignatureRotation = random_int(1, 3)
+                    * (random_int(0, 1) === 0 ? -1 : 1);
+                $laporanOperasiDokterSignatureScale = random_int(100, 130) / 100;
             @endphp
             <table width="100%" cellspacing="0" cellpadding="0" border="1">
                 <tr>
@@ -541,7 +545,7 @@
                                 <tr>
                                     <td>
                                         @if (!empty($laporanOperasiDokterSignature))
-                                            <img src="{{ $laporanOperasiDokterSignature }}" class="operator-signature-scan" alt="Tanda tangan dokter bedah">
+                                            <img src="{{ $laporanOperasiDokterSignature }}" class="operator-signature-scan" style="transform: rotate({{ $laporanOperasiDokterSignatureRotation }}deg) scale({{ $laporanOperasiDokterSignatureScale }});" alt="Tanda tangan dokter bedah">
                                         @else
                                             &nbsp;
                                         @endif
