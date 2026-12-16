@@ -26,6 +26,7 @@ use App\Http\Controllers\Kasir\BillingCtrl;
 use App\Http\Controllers\Laboratorium\LaboratoriumCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
+use App\Services\DoctorSignatureImage;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\File;
@@ -335,16 +336,25 @@ class ReportEMRCtrl extends Controller
         // Keep the sequence in sync with the requested combined-record order.
         $emrCollections = [
             'SuratPermintaanDirawat',
+            'laporanOperasi',
             'TriagePasienIGD',
             'AsesmenAwalMedisGawatDarurat',
         ];
         foreach ($emrCollections as $collection) {
             try {
-                $emrDocument = DB::connection('mongodb')
+                $emrDocumentQuery = DB::connection('mongodb')
                     ->table($collection)
                     ->where('profile.kdprofile', $kdProfile)
                     ->where('statusenabled', true)
-                    ->where('registrasi.noregistrasi', $registration->noregistrasi)
+                    ->where('registrasi.noregistrasi', $registration->noregistrasi);
+
+                // Match cetakEMR's operation-report query exactly; templates are
+                // not patient operation reports and must not trigger a print.
+                if ($collection === 'laporanOperasi') {
+                    $emrDocumentQuery->whereNull('namatemplate');
+                }
+
+                $emrDocument = $emrDocumentQuery
                     ->orderBy('created_at', 'desc')
                     ->first();
 
@@ -416,8 +426,15 @@ class ReportEMRCtrl extends Controller
         }
 
         // Include each radiology expertise in chronological order, if available.
+        // The manual report uses the echo flag only to label echocardiography
+        // reports, so identify those from the configured product-detail IDs.
+        $echoDetailJenisProdukIds = array_map(
+            'intval',
+            preg_split('/\D+/', (string) $this->settingFix('KdDetailJenisProdukEcho'), -1, PREG_SPLIT_NO_EMPTY)
+        );
         $radiologyResults = DB::table('hasilradiologi_t as hr')
             ->join('pelayananpasien_t as pp', 'pp.norec', '=', 'hr.pelayananpasienfk')
+            ->join('produk_m as pr', 'pr.id', '=', 'pp.produkfk')
             ->join('antrianpasiendiperiksa_t as apd', 'apd.norec', '=', 'pp.noregistrasifk')
             ->join('pasiendaftar_t as pd', 'pd.norec', '=', 'apd.noregistrasifk')
             ->join('strukorder_t as so', 'so.norec', '=', 'pp.strukorderfk')
@@ -432,7 +449,7 @@ class ReportEMRCtrl extends Controller
             ->where('so.kdprofile', $kdProfile)
             ->where('so.keteranganorder', 'Order Radiologi')
             ->where('so.statusenabled', true)
-            ->select('hr.norec', 'hr.tanggal')
+            ->select('hr.norec', 'hr.tanggal', 'pr.objectdetailjenisprodukfk')
             ->distinct()
             ->orderBy('hr.tanggal', 'asc')
             ->orderBy('hr.norec', 'asc')
@@ -443,15 +460,27 @@ class ReportEMRCtrl extends Controller
             foreach ($radiologyResults as $radiologyResult) {
                 $radiologyParams = $commonParams;
                 $radiologyParams['norec'] = $radiologyResult->norec;
-                unset($radiologyParams['echo']);
+                if (in_array((int) $radiologyResult->objectdetailjenisprodukfk, $echoDetailJenisProdukIds, true)) {
+                    $radiologyParams['echo'] = 'true';
+                } else {
+                    unset($radiologyParams['echo']);
+                }
 
                 $radiologyPdf = $radiologyController->cetakExpertiseManual(new Request($radiologyParams));
                 $this->appendCombinedPdf($pdfContents, $radiologyPdf, 'Hasil radiologi');
             }
         }
 
-        // Billing is deliberately appended after lab and radiology.
-        $billingPdf = App::make(BillingCtrl::class)->cetakBilling(new Request($commonParams));
+        // Billing is deliberately appended after lab and radiology. Use the same
+        // standard print template as the standalone billing report, not its
+        // separate DOMPDF-only layout.
+        $billingParams = $commonParams;
+        $billingParams['pdf'] = false;
+        $billingParams['storage'] = true;
+        $billingPdf = App::make(BillingCtrl::class)->cetakBilling(new Request($billingParams));
+        if (is_object($billingPdf) && method_exists($billingPdf, 'setPaper')) {
+            $billingPdf->setPaper('letter', 'portrait');
+        }
         $this->appendCombinedPdf($pdfContents, $billingPdf, 'Billing');
 
         if (empty($pdfContents)) {
@@ -472,7 +501,9 @@ class ReportEMRCtrl extends Controller
             $pdfMerger->addString($pdfContent, 'all');
         }
         $pdfMerger->merge();
-        $mergedPdf = $pdfMerger->stream();
+        // PDFMerger::stream() sends bytes directly and returns an empty string;
+        // output() returns the binary data for a normal Laravel response.
+        $mergedPdf = $pdfMerger->output();
         if (!is_string($mergedPdf) || strpos($mergedPdf, '%PDF-') !== 0) {
             abort(500, 'Gagal menggabungkan dokumen rekam medis.');
         }
@@ -2214,15 +2245,13 @@ class ReportEMRCtrl extends Controller
                 ]);
                 return $pdf->stream();
             } else if ($collection == 'SuratPermintaanDirawat') {
-                $qrcodeAdmission = $this->generateDataQR(
-                    $data,
-                    $collection,
-                    'dokumen.signature',
-                    ['a' => '0'],
-                    ['admission' => isset($data['user_input']) ? $data['user_input']['namalengkap'] : ''],
-                    5,
-                    130
-                );
+                $admissionName = trim((string) ($data['user_input']['namalengkap'] ?? ''));
+                $admissionQrCode = new Png($admissionName !== '' ? $admissionName : '-');
+                $admissionQrCode->setMargin(5);
+                $admissionQrCode->setSize(130);
+                $admissionQrCode->setErrorCorrectionLevel(new ErrorCorrectionLevelLow);
+                $admissionQrWriter = new PngWriter();
+                $qrcodeAdmission = base64_encode($admissionQrWriter->write($admissionQrCode)->getString());
 
                 $data['tgllahir'] = DB::table('pasien_m')
                     ->select('tgllahir')
@@ -2234,6 +2263,11 @@ class ReportEMRCtrl extends Controller
                 // ->where('noregistrasifk',  $data['registrasi']['norec_pd'])
                 // ->first();
 
+                $doctorName = is_array($data['DDDokter'] ?? null)
+                    ? ($data['DDDokter']['label'] ?? '')
+                    : '';
+                $doctorSignaturePath = DoctorSignatureImage::forName($doctorName);
+
                 $pdf = App::make('dompdf.wrapper');
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
@@ -2242,7 +2276,8 @@ class ReportEMRCtrl extends Controller
                     'identitas' => $pasien,
                     'pasien' => $pasien,
                     'tte' => $qrcode,
-                    'admission' => $qrcodeAdmission['qrcode_base64'],
+                    'doctorSignaturePath' => $doctorSignaturePath,
+                    'admission' => $qrcodeAdmission,
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
                     'header_use' => $header_use,

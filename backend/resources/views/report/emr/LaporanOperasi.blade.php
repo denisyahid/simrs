@@ -153,6 +153,30 @@
         .font {
             font-size: 9pt;
         }
+
+        .operator-marks {
+            width: 100%;
+            border: 0;
+            border-collapse: collapse;
+        }
+
+        .operator-marks td {
+            width: 50%;
+            border: 0;
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .operator-signature-scan {
+            max-width: 68px;
+            max-height: 52px;
+        }
+
+        .operator-signature-code {
+            width: 50px;
+            height: 50px;
+        }
     </style>
 </head>
 
@@ -164,6 +188,11 @@
         <section class="sheet padding-10mm" style="font-family:DejaVu Sans, sans-serif;;height: auto;overflow: hidden;">
             @php
                 $tglv_pembuatan = isset($d['tglOperasi']) ? date('d-m-Y H:i', strtotime($d['tglOperasi'])) : '';
+                $laporanOperasiDokter = $d['dokterBedah'] ?? null;
+                $laporanOperasiDokterNama = is_array($laporanOperasiDokter)
+                    ? (string) ($laporanOperasiDokter['label'] ?? '')
+                    : (is_string($laporanOperasiDokter) ? $laporanOperasiDokter : '');
+                $laporanOperasiDokterSignature = \App\Services\DoctorSignatureImage::forName($laporanOperasiDokterNama);
             @endphp
             <table width="100%" cellspacing="0" cellpadding="0" border="1">
                 <tr>
@@ -459,12 +488,24 @@
                     <td width="30%" class="tc">
                         &nbsp;Operator,
                         <br>
-                        <img src="data:image/png;base64, {!! $qrcode !!}">
-                        <br>
+                        <table class="operator-marks" cellspacing="0" cellpadding="0" border="0">
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        @if (!empty($laporanOperasiDokterSignature))
+                                            <img src="{{ $laporanOperasiDokterSignature }}" class="operator-signature-scan" alt="Tanda tangan operator">
+                                        @else
+                                            &nbsp;
+                                        @endif
+                                    </td>
+                                    <td>
+                                        <img src="data:image/png;base64, {!! $qrcode !!}" class="operator-signature-code" alt="Kode verifikasi operator">
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
                         <p style="font-size: 12px;">
-                            @isset($d['dokterBedah']['label'])
-                                {{ $d['dokterBedah']['label'] }}
-                            @endisset
+                            {{ $laporanOperasiDokterNama !== '' ? $laporanOperasiDokterNama : '-' }}
                         </p>
                     </td>
                 </tr>

@@ -5,21 +5,194 @@
     <title>@yield('title')</title>
     @yield('page-style')
     <style>
+        @page {
+            size: A4 portrait;
+            margin: 35pt;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            color: #000;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 11pt;
+        }
+
+        .record-strip,
+        .record-strip td,
+        .spri-header,
+        .spri-header td {
+            border-collapse: collapse;
+        }
+
+        .record-strip,
+        .spri-header {
+            width: 100%;
+            table-layout: fixed;
+        }
+
+        .record-strip td,
+        .spri-header td {
+            border: 1px solid #000;
+        }
+
+        .spri-header,
+        .spri-header td {
+            border-top: 0;
+        }
+
+        .record-code {
+            background-color: lightblue;
+            padding: 4px 5px;
+            font-weight: bold;
+        }
+
+        .record-code-right {
+            text-align: right;
+        }
+
+        .emblem-cell,
+        .hospital-logo-cell {
+            width: 14.4%;
+            height: 88pt;
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .agency-title {
+            width: 71.2%;
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+            font-size: 12.9pt;
+            font-weight: bold;
+            line-height: 1.18;
+        }
+
+        .header-logo {
+            display: block;
+            width: 75pt;
+            height: 75pt;
+            margin: 0 auto;
+        }
+
+        .spri-body {
+            width: 100%;
+            box-sizing: border-box;
+            border: 1px solid #000;
+            border-top: 0;
+            padding: 0 0 8pt;
+        }
+
+        .form-title {
+            padding: 0;
+            text-align: center;
+            font-weight: bold;
+            line-height: 1.2;
+        }
+
+        .form-title-number {
+            font-size: 13pt;
+        }
+
+        .form-intro {
+            margin-left: 15px;
+            padding-top: 4pt;
+        }
+
+        .form-field {
+            margin-bottom: 7pt;
+        }
+
+        .patient-fields {
+            margin-left: 30px;
+            margin-right: 16pt;
+        }
+
         .checkbox-wrapper {
-            white-space: nowrap
+            white-space: nowrap;
         }
 
         .checkbox {
-            vertical-align: top;
-            display: inline-block
+            display: inline-block;
+            width: 10pt;
+            height: 10pt;
+            vertical-align: middle;
         }
 
         .checkbox-label {
-            white-space: normal display:inline-block
+            white-space: normal;
+            vertical-align: middle;
         }
 
-        body{
-            font-size: 11pt;
+        .doctor-signature {
+            text-align: center;
+        }
+
+        .doctor-signature-marks {
+            width: 150pt;
+            margin: 2pt auto 0;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .doctor-signature-marks td {
+            width: 50%;
+            height: 56pt;
+            padding: 0;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .doctor-signature-scan {
+            max-width: 64pt;
+            max-height: 46pt;
+        }
+
+        .doctor-signature-code {
+            width: 48pt;
+            height: 48pt;
+        }
+
+        .doctor-signature-name {
+            text-align: center;
+        }
+
+        .admission-heading {
+            margin: 7.5pt 0 0 15px;
+            font-weight: bold;
+        }
+
+        .admission-date {
+            margin-top: 16pt;
+            margin-right: 22.5pt;
+            text-align: right;
+        }
+
+        .admission-signatures {
+            width: 100%;
+            margin-top: 0;
+            margin-left: 25pt;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .admission-signatures td {
+            width: 50%;
+            text-align: center;
+            vertical-align: top;
+        }
+
+        .admission-signature-space {
+            height: 52.5pt;
+            vertical-align: bottom !important;
+        }
+
+        .admission-signature-space img {
+            max-width: 70pt;
+            max-height: 52.5pt;
         }
     </style>
 </head>
@@ -28,44 +201,40 @@
     @php
         use Carbon\Carbon;
     @endphp
-    <table width="100%" cellspacing="0" cellpadding="0"
-        style="border: 1px solid black; border-bottom: none;border-collapse: collapse">
-        <tr colspan="3">
-            <td style="background-color: lightblue; padding:5px; font-weight:bold; width: 50%;">
-                RSUD BALI MANDARA
-            </td>
-            <td colspan="2"
-                style="background-color: lightblue; padding:5px; font-weight:bold; width: 50%; text-align: right;">
-                RM 4/SK/01
-            </td>
-        </tr>
+    <table class="record-strip" cellspacing="0" cellpadding="0">
+        <tbody>
+            <tr>
+                <td class="record-code">RSUD MALANGBONG</td>
+                <td class="record-code record-code-right">RM 4/SK/01</td>
+            </tr>
+        </tbody>
     </table>
-    <table width="100%" cellspacing="0" cellpadding="0"
-        style="border: 1px solid black; border-bottom: none;border-collapse: collapse">
-        <tr>
-            <td style="border: 1px solid black; width: 10%;">
-                <img src="{{ 'img/provinsi-rs.svg' }}" width="100px" height="100px" style="display: block;">
-            </td>
-
-            <td style="border: 1px solid black; font-weight: bold; text-align: center; width: 60%;">
-                <h3>PEMERINTAH PROVINSI BALI <br>RSUD BALI MANDARA <br>Jalan By Pass Ngurah Rai No. 548, Garut - Bali
-                </h3>
-            </td>
-            <td style="border: 1px solid black; width: 10%;">
-                <img src="{{ 'img/logo-rs.png' }}" width="100px" height="100px" style="display: block;">
-            </td>
-        </tr>
+    <table class="spri-header" cellspacing="0" cellpadding="0">
+        <tbody>
+            <tr>
+                <td class="emblem-cell">
+                    <img src="{{ public_path('img/logo-kabupaten-garut.png') }}" class="header-logo" alt="Lambang Kabupaten Garut">
+                </td>
+                <td class="agency-title">
+                    PEMERINTAH KABUPATEN GARUT<br>
+                    RSUD MALANGBONG<br>
+                    Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab<br>
+                    Garut, Garut - Jawa Barat
+                </td>
+                <td class="hospital-logo-cell">
+                    <img src="{{ public_path('img/logo-rs-malangbong.png') }}" class="header-logo" alt="Logo RSUD Malangbong">
+                </td>
+            </tr>
+        </tbody>
     </table>
-    <table width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid black; border-collapse: collapse">
-        <tr>
-            <div style=" font-weight: bold; text-align: center;">
-                SURAT PERMINTAAN DIRAWAT<br>
-                <span style="font-size:13pt">NOMOR : {{ isset($data['nosurat']) ? $data['nosurat'] : '-' }}</span>
-            </div>
-        </tr>
+    <div class="spri-body">
+        <div class="form-title">
+            SURAT PERMINTAAN DIRAWAT<br>
+            <span class="form-title-number">NOMOR : {{ isset($data['nosurat']) ? $data['nosurat'] : '-' }}</span>
+        </div>
 
-        <tr>
-            <div style="padding-left: 15px; padding-top: 10px;">
+        <div class="form-content">
+            <div class="form-intro">
                 PERMINTAAN DIRAWAT
             </div>
             <div style="margin-left: 15px; font-weight: bold;">
@@ -75,7 +244,7 @@
                 <span>Kepada Yth.Petugas Admission</span> <br> <span>Mohon ditindak lanjuti permintaan dirawat inap
                     pasien</span>
             </div>
-            <div style="margin-left: 30px;">
+            <div class="patient-fields">
                 <div style="margin-bottom: 10px;">
                     No Rekam Medis : {{ isset($data['norm']) ? $data['norm'] : '-' }}
                 </div>
@@ -122,7 +291,7 @@
                 <div style="margin-bottom: 10px;">
                     Dokter yang Merawat (DPJP) : {{ isset($data['DDDokter']) ? $data['DDDokter']['label'] : '-' }}
                 </div>
-                <div style="margin-bottom: 10px; display: flex;">
+                <div style="margin-bottom: 10px;">
                     @if (isset($data['persiapan']))
                         @switch($data['persiapan'])
                             @case('Puasa')
@@ -202,25 +371,29 @@
                 </div>
 
             </div>
+        </div>
 
-        </tr>
-
-        <tr>
-            <div style="text-align: center;">
-                <div>Garut, {{ Carbon::parse($data['tanggal'])->setTimezone('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
-                <img src="data:image/png;base64, {!! $tte !!}" style="height: 70px;">
-                <div>{{ isset($data['DDDokter']) ? $data['DDDokter']['label'] : '-' }}</div>
-                <!-- <div>
-                    NIP :
-                    @if (isset($data['nip']->nip))
-                        {{ $data['nip']->nip }}
-                    @else
-                        {{ '-' }}
-                    @endif
-                </div> -->
-            </div>
-        </tr>
-        <div style="font-weight: bold; margin-top: 10px; margin-left: 15px; page-break-after: auto;">
+        <div class="doctor-signature">
+            <div>Garut, {{ Carbon::parse($data['tanggal'])->setTimezone('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
+            <table class="doctor-signature-marks" cellspacing="0" cellpadding="0">
+                <tbody>
+                    <tr>
+                        <td>
+                            @if (!empty($doctorSignaturePath))
+                                <img src="{{ $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
+                            @else
+                                &nbsp;
+                            @endif
+                        </td>
+                        <td>
+                            <img src="data:image/png;base64, {!! $tte !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="doctor-signature-name">{{ isset($data['DDDokter']) ? $data['DDDokter']['label'] : '-' }}</div>
+        </div>
+        <div class="admission-heading">
             KEPASTIAN DIRAWAT
         </div>
         <div style="margin-left: 15px; margin-top: 10px;">
@@ -342,47 +515,45 @@
         <div style="margin-left: 30px; margin-bottom: 10px;">
             Nomor Telepon: {{ isset($data['telepon']) ? $data['telepon'] : '-' }}
         </div>
-        <div style="text-align: right; margin-right: 30px;">
-            Garut,
-            {{ isset($data['tanggalAdmission']) ? Carbon::parse($data['tanggalAdmission'])->setTimezone('Asia/Jakarta')->translatedFormat('d F Y') : '-' }}
-        </div>
-        <table width="100%" cellspacing="0" cellpadding="0">
+    </div>
+
+    <div class="admission-date">
+        Garut,
+        {{ isset($data['tanggalAdmission']) ? Carbon::parse($data['tanggalAdmission'])->setTimezone('Asia/Jakarta')->translatedFormat('d F Y') : '-' }}
+    </div>
+    <table class="admission-signatures" cellspacing="0" cellpadding="0">
+        <tbody>
             <tr>
-                <td style="text-align: center;">
-                    <span>Pasien / Penanggung Jawab</span>
-                </td>
-                <td style="text-align: center;">
-                    <span>Petugas Admission</span>
-                </td>
+                <td>Pasien / Penanggung Jawab</td>
+                <td>Petugas Admission</td>
             </tr>
             <tr>
-                <td style="text-align: center;">
+                <td class="admission-signature-space">
                     @if (isset($data['TTDpasien']))
-                        <img src="{{ $data['TTDpasien'] }}" style="height: 70px;">
+                        <img src="{{ $data['TTDpasien'] }}" alt="Tanda tangan pasien">
                     @else
                         &nbsp;
                     @endif
                 </td>
-                <td style="text-align: center;">
-                    {{-- @if (isset($data['TTDadmission']))
-                        <img src="{{ $data['TTDadmission'] }}" style="height: 70px;">
+                <td class="admission-signature-space">
+                    @if (!empty($data['TTDadmission']))
+                        <img src="{{ $data['TTDadmission'] }}" alt="Tanda tangan petugas admission">
+                    @elseif (!empty($admission))
+                        <img src="data:image/png;base64, {!! $admission !!}" alt="QR Petugas Admission">
                     @else
                         &nbsp;
-                    @endif --}}
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=70x70&data={{ ($data[
-                        'user_input'] ? $data['user_input']['namalengkap'] : '-')}}" style="height: 70px;"><
+                    @endif
                 </td>
             </tr>
             <tr>
-                <td style="text-align: center;">
+                <td>
                     <span>{{ isset($data['CBPasien']) ? $data['CBPasien'] : '-' }}</span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                     <span>{{ isset($data['petugasAddmision']['label']) ? $data['petugasAddmision']['label'] : '-' }}</span>
-                    {{-- <span>{{isset($data['user_input']) ? $data['user_input']['namalengkap'] : ''}}</span> --}}
                 </td>
             </tr>
-        </table>
+        </tbody>
     </table>
 </body>
 

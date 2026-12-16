@@ -1677,6 +1677,25 @@ if ($pdo && $norec_pd !== '') {
 
     // --- Radiologi ---
     try {
+        $echoDetailJenisProdukIds = array();
+        try {
+            $echoSettingStmt = $pdo->prepare("SELECT nilaifield FROM settingdatafixed_m
+                                               WHERE kdprofile = :kdprofile
+                                                 AND namafield = 'KdDetailJenisProdukEcho'
+                                                 AND statusenabled = true
+                                               LIMIT 1");
+            $echoSettingStmt->execute(array(':kdprofile' => $kdProfile));
+            $echoSetting = $echoSettingStmt->fetchColumn();
+            if ($echoSetting !== false && $echoSetting !== null) {
+                $echoDetailJenisProdukIds = array_map(
+                    'intval',
+                    preg_split('/\\D+/', (string) $echoSetting, -1, PREG_SPLIT_NO_EMPTY)
+                );
+            }
+        } catch (Exception $echoSettingException) {
+            // Fall back to regular radiology titles if this optional setting is unavailable.
+        }
+
         $sqlRad = "
             SELECT 
                 so.norec AS norec_so,
@@ -1691,6 +1710,7 @@ if ($pdo && $norec_pd !== '') {
                 pg_baca.namalengkap AS dokter_baca,
                 pr.namaproduk,
                 pr.id AS produk_id,
+                pr.objectdetailjenisprodukfk,
                 hr.keterangan AS expertise,
                 hr.norec AS norec_exper,
                 pp.norec AS norec_pp
@@ -1726,6 +1746,7 @@ if ($pdo && $norec_pd !== '') {
                     'noregistrasi' => $row['noregistrasi'],
                     'expertise' => $row['expertise'] ?? '',
                     'norec_exper' => $row['norec_exper'] ?? '',
+                    'reports' => array(),
                     'details' => array(),
                 );
             }
@@ -1738,8 +1759,27 @@ if ($pdo && $norec_pd !== '') {
                     if (!empty($row['norec_exper']) && empty($tmpR[$key]['norec_exper'])) $tmpR[$key]['norec_exper']=$row['norec_exper'];
                 }
             }
+
+            // One order may contain several pelayananpasien / expertise rows.
+            // Preserve every unique result; the previous order-level first() value
+            // caused only the first radiology document to be printable.
+            if (!empty($row['norec_exper'])) {
+                $reportKey = (string) $row['norec_exper'];
+                if (!isset($tmpR[$key]['reports'][$reportKey])) {
+                    $tmpR[$key]['reports'][$reportKey] = array(
+                        'norec_exper' => $reportKey,
+                        'namaproduk' => $row['namaproduk'] ?? '',
+                        'expertise' => $row['expertise'] ?? '',
+                        'is_echo' => in_array((int) ($row['objectdetailjenisprodukfk'] ?? 0), $echoDetailJenisProdukIds, true),
+                    );
+                }
+            }
         }
         $radOrders = array_values($tmpR);
+        foreach ($radOrders as &$radOrder) {
+            $radOrder['reports'] = array_values($radOrder['reports']);
+        }
+        unset($radOrder);
     } catch (Exception $e) {
         $diag[] = array('rad','gagal: '.$e->getMessage());
     }
@@ -1946,31 +1986,6 @@ if ($billingUrl !== '') {
             <!-- Lab -->
             <div class="emr-panel">
                 <div class="emr-panel-head"><i class="fas fa-flask text-sky-500"></i> Laboratorium ( <?php echo count($labOrders); ?> ) <span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0;color:#9ca3af;font-size:0.65rem;"><?php echo count($labOrders); ?> order</span></div>
-                <?php
-                    $allRecordsPrintUrl = '';
-                    if ($noregistrasi !== '' && $norec_pd !== '' && $tokenCetak !== '') {
-                        $allRecordsPrintUrl = rtrim($labPdfBaseUrl, '/') . '/service/emr/cetak-all-rekam-medis?'
-                            . http_build_query(array(
-                                'noregistrasi' => $noregistrasi,
-                                'norec_pd' => $norec_pd,
-                                'user' => $userCetak,
-                                'kdprofile' => $kdProfile,
-                                'bangsa' => $bangsaVal,
-                                'token' => $tokenCetak,
-                            ));
-                    }
-                ?>
-                <div style="display:flex;justify-content:flex-end;padding:0.45rem 0.7rem;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
-                    <?php if ($allRecordsPrintUrl !== ''): ?>
-                        <a href="<?php echo htmlspecialchars($allRecordsPrintUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="mini-btn mini-btn-cetak">
-                            <i class="fas fa-file-pdf"></i> Cetak All Rekam Medis
-                        </a>
-                    <?php else: ?>
-                        <span class="mini-btn mini-btn-off" title="Token cetak atau data pendaftaran tidak tersedia">
-                            <i class="fas fa-file-pdf"></i> Cetak All Rekam Medis
-                        </span>
-                    <?php endif; ?>
-                </div>
                 <div class="emr-panel-body scroll-sm">
                     <?php if (empty($labOrders)): ?>
                         <div class="mini-empty"><i class="fas fa-flask"></i>Belum ada order laboratorium</div>
@@ -2031,21 +2046,45 @@ if ($billingUrl !== '') {
                                     <?php foreach ($order['details'] as $d): ?><li><?php echo htmlspecialchars($d['namaproduk']); ?></li><?php endforeach; ?>
                                 </ul>
                                 <?php endif; ?>
-                                <div class="mini-order-actions">
-                                    <?php if (!empty($order['expertise'])): ?>
-                                        <button onclick="showExpertise('<?php echo addslashes(str_replace(array("\r","\n"), array("\\r","\\n"), $order['expertise'])); ?>')" class="mini-btn mini-btn-hasil"><i class="fas fa-file-alt"></i> Hasil</button>
-                                    <?php else: ?>
-                                        <span class="mini-btn mini-btn-off">Hasil</span>
-                                    <?php endif; ?>
-                                    <?php if (!empty($order['norec_exper'])):
-                                        $userName = !empty($order['dokterbaca']) && $order['dokterbaca'] !== '-' ? $order['dokterbaca'] : $order['dokter'];
-                                        $cetakUrl = "http://192.168.22.81/service/radiologi/cetak-ekspertise-manual?".http_build_query(array('echo'=>'true','norec'=>$order['norec_exper'],'user'=>$userName,'kdprofile'=>'1','token'=>$tokenCetak));
-                                    ?>
-                                        <a href="<?php echo htmlspecialchars($cetakUrl); ?>" target="_blank" class="mini-btn mini-btn-cetak"><i class="fas fa-print"></i> Cetak</a>
-                                    <?php else: ?>
+                                <?php if (!empty($order['reports'])): ?>
+                                    <?php foreach ($order['reports'] as $reportIndex => $report): ?>
+                                        <div class="mini-order-actions">
+                                            <span class="mini-btn mini-btn-off" style="cursor:default;">
+                                                <i class="fas fa-file-medical"></i>
+                                                <?php echo htmlspecialchars($report['namaproduk'] !== '' ? $report['namaproduk'] : ('Hasil ' . ($reportIndex + 1))); ?>
+                                            </span>
+                                            <?php if (!empty($report['expertise'])):
+                                                $expertiseJson = json_encode((string) $report['expertise'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                                            ?>
+                                                <button type="button" onclick="showExpertise(<?php echo htmlspecialchars($expertiseJson, ENT_QUOTES, 'UTF-8'); ?>)" class="mini-btn mini-btn-hasil"><i class="fas fa-file-alt"></i> Hasil</button>
+                                            <?php else: ?>
+                                                <span class="mini-btn mini-btn-off">Hasil</span>
+                                            <?php endif; ?>
+                                            <?php if (!empty($report['norec_exper']) && $tokenCetak !== ''):
+                                                $userName = !empty($order['dokterbaca']) && $order['dokterbaca'] !== '-' ? $order['dokterbaca'] : $order['dokter'];
+                                                $cetakParams = array(
+                                                    'norec' => $report['norec_exper'],
+                                                    'user' => $userName,
+                                                    'kdprofile' => $kdProfile,
+                                                    'token' => $tokenCetak,
+                                                );
+                                                if (!empty($report['is_echo'])) {
+                                                    $cetakParams['echo'] = 'true';
+                                                }
+                                                $cetakUrl = rtrim($apiBase, '/') . '/radiologi/cetak-ekspertise-manual?' . http_build_query($cetakParams);
+                                            ?>
+                                                <a href="<?php echo htmlspecialchars($cetakUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="mini-btn mini-btn-cetak"><i class="fas fa-print"></i> Cetak</a>
+                                            <?php else: ?>
+                                                <span class="mini-btn mini-btn-off"><i class="fas fa-print"></i> Cetak</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php else: ?>
+                                    <div class="mini-order-actions">
+                                        <span class="mini-btn mini-btn-off">Hasil belum tersedia</span>
                                         <span class="mini-btn mini-btn-off"><i class="fas fa-print"></i> Cetak</span>
-                                    <?php endif; ?>
-                                </div>
+                                    </div>
+                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     <?php endif; ?>

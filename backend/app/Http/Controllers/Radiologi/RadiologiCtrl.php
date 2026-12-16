@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Radiologi;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\EMR\EMRCtrl;
+use App\Services\DoctorSignatureImage;
 use App\Models\Master\Pegawai;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
 use App\Models\Transaksi\HasilRadiologi;
@@ -875,7 +876,8 @@ class RadiologiCtrl extends Controller
             FROM hasilradiologi_t AS so
             INNER JOIN pelayananpasien_t AS pp ON pp.norec = so.pelayananpasienfk
             INNER JOIN antrianpasiendiperiksa_t AS apd ON apd.norec = pp.noregistrasifk
-            left JOIN strukorder_t as sod ON sod.norec_apd = apd.norec
+            INNER JOIN strukorder_t AS sod ON sod.norec = pp.strukorderfk
+                AND sod.norec_apd = apd.norec
             INNER JOIN pasiendaftar_t AS pd ON pd.norec = apd.noregistrasifk
             INNER JOIN pasien_m AS ps ON ps. ID = pd.nocmfk
             INNER JOIN kelompokpasien_m AS kp ON kp. ID = pd.objectkelompokpasienlastfk
@@ -892,10 +894,10 @@ class RadiologiCtrl extends Controller
             left join propinsi_m as pro on pro.id=alm.objectpropinsifk
             LEFT JOIN pegawai_m AS pg ON pg. ID = pd.objectpegawaifk
             LEFT JOIN pegawai_m AS pg2 ON pg2. ID = so.pegawaifk
-            WHERE so.norec ='$r[norec]'
-            AND sod.kdprofile = $kdProfile
+            WHERE so.norec = ?
+            AND sod.kdprofile = ?
             AND sod.statusenabled = TRUE
-        "))->first();
+        ", [$r->input('norec'), $kdProfile]))->first();
 
         $pageWidth = 950;
         $profile = $this->profile();
@@ -926,6 +928,8 @@ class RadiologiCtrl extends Controller
         
         $res['pdf']  =  true;
         $qrcode = base64_encode(QrCode::format('svg')->size(75)->generate($raw->dokterrad));
+        $doctorSignaturePath = DoctorSignatureImage::forName($raw->dokterrad ?? '');
+        $radiologyStampPath = public_path('img/radiology-stamp.png');
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper')->loadView(
             'report.radiologi.expertise-manual',
@@ -935,6 +939,8 @@ class RadiologiCtrl extends Controller
                 'pageWidth' => $pageWidth,
                 // 'dokterrad_ttd' => $raw->dokterrad_ttd,
                 'dokterrad_ttd' => null,
+                'doctorSignaturePath' => $doctorSignaturePath,
+                'radiologyStampPath' => $radiologyStampPath,
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,
@@ -992,7 +998,11 @@ class RadiologiCtrl extends Controller
             }
         }
 
-        return response($pdfMerger->stream());
+        $mergedPdf = $pdfMerger->output();
+        return response($mergedPdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="expertise-radiologi.pdf"',
+        ]);
     }
 
     public function cetakEkspertiseEcho(Request $r)

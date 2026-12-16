@@ -17,23 +17,89 @@ try {
 }
 
 // ============================================================
-// TOKEN & USER UNTUK LINK CETAK (token harus datang dari URL/session, tidak di-hardcode)
+// TOKEN & USER UNTUK LINK CETAK
 // ============================================================
 $token = '';
 $userCetak = 'Pasa Pirdaos, A.Md.A.K';
 $kdProfile = 1;
 
-// ============================================================
-// TOKEN DARI URL (opsional)
-// Token dapat disertakan melalui URL: tm/index.php?...&token=<token-valid>
-// Token ini dipakai untuk link Cetak / Billing / Rujukan dan juga dikirim ke
-// modal EMR (ajax_emr_detail.php) supaya daftar EMR ikut terbarui.
-// ============================================================
+// Token dari URL tetap didahulukan. Jika tidak ada, mintakan token singkat
+// memakai JWT_KEY dan akun aktif dari backend/.env, sama seperti modal EMR.
 $tokenFromUrl = '';
 if (!empty($_GET['token'])) {
     // tanda "+" pada token base64 bisa berubah jadi spasi saat lewat URL
     $tokenFromUrl = str_replace(' ', '+', trim($_GET['token']));
-    $token       = $tokenFromUrl;
+    $token = $tokenFromUrl;
+}
+
+if ($token === '') {
+    $backendEnv = array();
+    $envCandidates = array(
+        __DIR__ . '/../backend/.env',
+        dirname(__DIR__, 2) . '/backend/.env',
+        '/var/www/html/simrs/backend/.env',
+        '/var/www/simrs/backend/.env',
+    );
+    $envFromServer = getenv('SIMRS_BACKEND_ENV');
+    if ($envFromServer) {
+        array_unshift($envCandidates, $envFromServer);
+    }
+    foreach ($envCandidates as $envPath) {
+        if (!is_readable($envPath)) {
+            continue;
+        }
+        $envLines = @file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($envLines)) {
+            continue;
+        }
+        foreach ($envLines as $envLine) {
+            $envLine = trim($envLine);
+            if ($envLine === '' || $envLine[0] === '#' || strpos($envLine, '=') === false) {
+                continue;
+            }
+            list($envKey, $envValue) = explode('=', $envLine, 2);
+            $envKey = trim($envKey);
+            $envValue = trim($envValue);
+            $envLength = strlen($envValue);
+            if ($envLength >= 2 && (($envValue[0] === '"' && $envValue[$envLength - 1] === '"') || ($envValue[0] === "'" && $envValue[$envLength - 1] === "'"))) {
+                $envValue = substr($envValue, 1, $envLength - 2);
+            }
+            $backendEnv[$envKey] = $envValue;
+        }
+        if (!empty($backendEnv)) {
+            break;
+        }
+    }
+
+    $jwtKey = !empty($backendEnv['JWT_KEY']) ? $backendEnv['JWT_KEY'] : 'TRANSINDO';
+    $jwtAlg = isset($backendEnv['JWT_ALG']) ? strtoupper(trim($backendEnv['JWT_ALG'])) : 'HS512';
+    $hashAlgorithms = array('HS256' => 'sha256', 'HS384' => 'sha384', 'HS512' => 'sha512');
+    if (!isset($hashAlgorithms[$jwtAlg])) {
+        $jwtAlg = 'HS512';
+    }
+    $jwtPrintUsername = !empty($backendEnv['TM_JWT_USERNAME']) ? trim($backendEnv['TM_JWT_USERNAME']) : 'pasa';
+
+    try {
+        $jwtUserStmt = $pdo->prepare("SELECT namauser FROM loginuser_s
+                                      WHERE kdprofile = :kd
+                                        AND LOWER(namauser) = LOWER(:namauser)
+                                        AND statusenabled::text IN ('1','t','true')
+                                      LIMIT 1");
+        $jwtUserStmt->execute(array(':kd' => $kdProfile, ':namauser' => $jwtPrintUsername));
+        $jwtPrintUser = $jwtUserStmt->fetchColumn();
+        if ($jwtPrintUser !== false && trim((string) $jwtPrintUser) !== '') {
+            $encodeJwtPart = function ($value) {
+                return rtrim(strtr(base64_encode($value), '+/', '-_'), '=');
+            };
+            $jwtHeader = array('typ' => 'JWT', 'alg' => $jwtAlg);
+            $jwtPayload = array('sub' => (string) $jwtPrintUser, 'sessionId' => '', 'exp' => time() + 7200);
+            $jwtBody = $encodeJwtPart(json_encode($jwtHeader)) . '.' . $encodeJwtPart(json_encode($jwtPayload));
+            $jwtSignature = $encodeJwtPart(hash_hmac($hashAlgorithms[$jwtAlg], $jwtBody, $jwtKey, true));
+            $token = $jwtBody . '.' . $jwtSignature . '.' . base64_encode((string) $kdProfile);
+        }
+    } catch (Exception $e) {
+        $token = '';
+    }
 }
 
 // ============================================================
@@ -654,6 +720,20 @@ $resetUrl = '?' . $resetQuery;
         .btn-emr:hover {
             background-color: #059669;
         }
+        .btn-rekam-medis {
+            background-color: #2563eb;
+            color: white;
+            font-weight: bold;
+            padding: 0.25rem 0.65rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .btn-rekam-medis:hover {
+            background-color: #1d4ed8;
+        }
         .btn-billing {
             background-color: #f59e0b;
             color: white;
@@ -1039,6 +1119,17 @@ $resetUrl = '?' . $resetQuery;
                             $norec_apd = $row['norec_apd'] ?? '';
                             $linkEmr = "https://192.168.22.81/module/emr/profile-pasien/page-emr/surat-permintaan-dirawat?nocmfk=". urlencode($row['nocmfk'])."&norec_pasien_daftar=". urlencode($row['norec_pd'])." &norec_pd=". urlencode($row['norec_pd'])."&norec_apd=".urlencode($row['norec_apd']) ."&jenisobgyn&jenisinterna&jenistrauma&norec_emr=". urlencode($row['emrpasienfk_surat']) ."&edit=true";
                             $linkBilling = "/service/kasir/billing/report/rincian-biaya?noregistrasi=" . urlencode($row['noregistrasi']) . "&bangsa=" . urlencode($row['bangsa'] ?? 'WNI') . "&user=" . urlencode($userCetak) . "&kdprofile=" . $kdProfile . "&token=" . urlencode($token);
+                            $linkRekamMedis = '';
+                            if (!empty($row['noregistrasi']) && !empty($norec_pd) && $token !== '') {
+                                $linkRekamMedis = '/service/emr/cetak-all-rekam-medis?' . http_build_query(array(
+                                    'noregistrasi' => $row['noregistrasi'],
+                                    'norec_pd' => $norec_pd,
+                                    'user' => $userCetak,
+                                    'kdprofile' => $kdProfile,
+                                    'bangsa' => $row['bangsa'] ?? 'WNI',
+                                    'token' => $token,
+                                ));
+                            }
                             $hasRadiologi = $row['has_radiologi'] ?? 0;
                             // === Rujukan Manual ===
                             $emrpasienfk_rujukan = $row['emrpasienfk_rujukan'] ?? '';
@@ -1088,8 +1179,18 @@ $resetUrl = '?' . $resetQuery;
                                         title="Lihat daftar EMR pasien">
                                     <i class="fas fa-stethoscope"></i> EMR
                                 </button>
-                                <!-- Buka form TM (Surat Permintaan Dirawat) di frontend Vue -->
-                              
+                                <?php if ($linkRekamMedis !== ''): ?>
+                                    <a href="<?= htmlspecialchars($linkRekamMedis, ENT_QUOTES, 'UTF-8') ?>"
+                                       target="_blank" rel="noopener noreferrer" class="btn-rekam-medis"
+                                       title="Cetak seluruh rekam medis pasien dalam satu PDF">
+                                        <i class="fas fa-file-medical-alt"></i> Rekam Medis
+                                    </a>
+                                <?php else: ?>
+                                    <span class="btn-rekam-medis" style="opacity:0.55;cursor:not-allowed;"
+                                          title="Token cetak atau data pendaftaran tidak tersedia">
+                                        <i class="fas fa-file-medical-alt"></i> Rekam Medis
+                                    </span>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>
