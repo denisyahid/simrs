@@ -73,8 +73,8 @@
             z-index: 3;
             right: 0;
             bottom: 46px;
-            max-width: 130px;
-            max-height: 85px;
+            max-width: 156px;
+            max-height: 102px;
             transform-origin: center center;
         }
 
