@@ -111,8 +111,8 @@
             position: absolute;
             left: 10px;
             bottom: 18px;
-            max-width: 156px;
-            max-height: 114px;
+            max-width: 130px;
+            max-height: 95px;
             transform-origin: center center;
         }
 
@@ -130,8 +130,8 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            max-width: 120px;
-            max-height: 90px;
+            max-width: 100px;
+            max-height: 75px;
             transform-origin: center center;
         }
 
@@ -185,6 +185,8 @@
             'labStampRotation' => $labStampRotation ?? 0,
             'examinerSignatureRotation' => $examinerSignatureRotation ?? 0,
             'doctorSignatureRotation' => $doctorSignatureRotation ?? 0,
+            'examinerSignatureScale' => $examinerSignatureScale ?? 1,
+            'doctorSignatureScale' => $doctorSignatureScale ?? 1,
             'dataRegis' => $dataRegis,
         ]];
         $isMultiReport = count($reportPages) > 1;
@@ -204,6 +206,8 @@
             $labStampRotation = (int) ($reportPage['labStampRotation'] ?? 0);
             $examinerSignatureRotation = (int) ($reportPage['examinerSignatureRotation'] ?? 0);
             $doctorSignatureRotation = (int) ($reportPage['doctorSignatureRotation'] ?? 0);
+            $examinerSignatureScale = $reportPage['examinerSignatureScale'] ?? 1;
+            $doctorSignatureScale = $reportPage['doctorSignatureScale'] ?? 1;
             $dataRegis = $reportPage['dataRegis'];
         @endphp
         <div class="report-page{{ $isMultiReport ? ' report-page-multi' : '' }}" style="{{ $loop->last ? '' : 'page-break-after: always;' }}">
@@ -473,7 +477,7 @@
                                     @endif
                                     @if (!empty($examinerSignatureImage))
                                         <div class="lab-verifier-signature-overlay">
-                                            <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" style="transform: rotate({{ $examinerSignatureRotation }}deg);" alt="Tanda tangan pemeriksa laboratorium">
+                                            <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" style="transform: rotate({{ $examinerSignatureRotation }}deg) scale({{ $examinerSignatureScale ?? 1 }});" alt="Tanda tangan pemeriksa laboratorium">
                                         </div>
                                     @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
@@ -494,7 +498,7 @@
                                     <img src="data:image/png;base64, {!! $ttedokterverif !!}" class="lab-code-image lab-doctor-code" alt="Kode verifikasi dokter">
                                     @if (!empty($doctorSignatureImage))
                                         <div class="lab-doctor-signature-overlay">
-                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" style="transform: rotate({{ $doctorSignatureRotation }}deg);" alt="Tanda tangan dokter laboratorium">
+                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" style="transform: rotate({{ $doctorSignatureRotation }}deg) scale({{ $doctorSignatureScale ?? 1 }});" alt="Tanda tangan dokter laboratorium">
                                         </div>
                                     @endif
                                 </div>

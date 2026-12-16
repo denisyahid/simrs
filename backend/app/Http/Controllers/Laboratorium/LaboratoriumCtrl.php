@@ -1812,6 +1812,8 @@ class LaboratoriumCtrl extends Controller
         $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
         $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
         $doctorSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+        $examinerSignatureScale = random_int(100, 130) / 100;
+        $doctorSignatureScale = random_int(100, 130) / 100;
 
         $pageWidth = 950;
         $dataReport = array(
@@ -1846,6 +1848,8 @@ class LaboratoriumCtrl extends Controller
                     'labStampRotation' => $labStampRotation,
                     'examinerSignatureRotation' => $examinerSignatureRotation,
                     'doctorSignatureRotation' => $doctorSignatureRotation,
+                    'examinerSignatureScale' => $examinerSignatureScale,
+                    'doctorSignatureScale' => $doctorSignatureScale,
                     'dataRegis' => $dataRegis
                 )
             );
@@ -2090,6 +2094,8 @@ class LaboratoriumCtrl extends Controller
             $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
             $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
             $doctorSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+            $examinerSignatureScale = random_int(100, 130) / 100;
+            $doctorSignatureScale = random_int(100, 130) / 100;
 
             $dataReport = [
                 'namaprofile' => $profile->namalengkap,
@@ -2114,6 +2120,8 @@ class LaboratoriumCtrl extends Controller
                 'labStampRotation' => $labStampRotation,
                 'examinerSignatureRotation' => $examinerSignatureRotation,
                 'doctorSignatureRotation' => $doctorSignatureRotation,
+                'examinerSignatureScale' => $examinerSignatureScale,
+                'doctorSignatureScale' => $doctorSignatureScale,
                 'dataRegis' => $dataRegis,
             ];
             if ($combinedPdf) {

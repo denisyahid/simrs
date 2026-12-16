@@ -925,6 +925,7 @@ class RadiologiCtrl extends Controller
         );
         $radiologyStampRotation = random_int(30, 90) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiologistSignatureRotation = random_int(8, 30) * (random_int(0, 1) === 0 ? -1 : 1);
+        $radiologistSignatureScale = random_int(100, 130) / 100;
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
         if ($monochrome) {
@@ -942,6 +943,7 @@ class RadiologiCtrl extends Controller
                 'radiologyStampPath' => $radiologyStampPath,
                 'radiologyStampRotation' => $radiologyStampRotation,
                 'radiologistSignatureRotation' => $radiologistSignatureRotation,
+                'radiologistSignatureScale' => $radiologistSignatureScale,
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,

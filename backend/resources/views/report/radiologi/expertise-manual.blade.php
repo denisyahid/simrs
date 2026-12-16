@@ -73,8 +73,8 @@
             z-index: 3;
             right: 0;
             bottom: 46px;
-            max-width: 156px;
-            max-height: 102px;
+            max-width: 130px;
+            max-height: 85px;
             transform-origin: center center;
         }
 
@@ -235,7 +235,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg);" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>

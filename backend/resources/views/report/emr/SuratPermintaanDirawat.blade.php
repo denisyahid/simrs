@@ -159,8 +159,9 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            max-width: 76.8pt;
-            max-height: 55.2pt;
+            max-width: 64pt;
+            max-height: 46pt;
+            transform-origin: center center;
         }
 
         .doctor-signature-code {
@@ -406,7 +407,7 @@
                 <img src="data:image/png;base64, {!! $tte !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
                 @if (!empty($doctorSignaturePath))
                     <div class="doctor-signature-overlay">
-                        <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
+                        <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" style="transform: rotate({{ $admissionSignatureRotation ?? 0 }}deg) scale({{ $admissionSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
                     </div>
                 @endif
             </div>

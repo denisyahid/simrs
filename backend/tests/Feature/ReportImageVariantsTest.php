@@ -8,41 +8,36 @@ use Tests\TestCase;
 
 class ReportImageVariantsTest extends TestCase
 {
-    public function testItSelectsFromFiftyVariantsForEveryConfiguredSignature()
+    public function testItUsesTheOriginalDefaultImageForEveryConfiguredSignature()
     {
         $signatures = [
-            ['Adrina', 'Adrina_50', 'adrina'],
-            ['Atep', 'Atep_50', 'atep'],
-            ['dr. Asih', 'dr_Asih_50', 'dr.asih'],
-            ['dr. Deden', 'dr_Deden_50', 'dr.deden'],
-            ['dr. Dicky Radiologi', 'dr_Dicky_Radiologi_50', 'dr.dicky_radiologi'],
-            ['dr. Ferry', 'dr_Ferry_50', 'dr.ferry'],
-            ['dr. Hendi', 'dr_Hendi_50', 'dr.hendi'],
-            ['dr. Kevin', 'dr_Kevin_50', 'dr.kevin'],
-            ['dr. Neng', 'dr_Neng_50', 'dr.neng'],
-            ['dr. Richard Laboratorium', 'dr_Richard_Laboratorium_50', 'dr.richard_laboratorium'],
-            ['dr. Sandi', 'dr_Sandi_50', 'dr.sandi'],
-            ['dr. Yayu', 'dr_Yayu_100', 'dr.yayu'],
-            ['Firdaus', 'Firdaus_50', 'firdaus'],
-            ['Nanda', 'Nanda_50', 'nanda'],
-            ['Pandi', 'Pandi_50', 'pandi'],
-            ['Panji', 'Panji_50', 'panji'],
-            ['Reja', 'Reja_50', 'reja'],
-            ['Rizki', 'Rizki_50', 'rizki'],
+            ['Adrina', 'adrina.png'],
+            ['Azri', 'adrina.png'],
+            ['dr. Asih', 'dr-asih.png'],
+            ['dr. Deden', 'dr-deden.png'],
+            ['Atep', 'atep.png'],
+            ['dr. Ferry', 'dr-ferry.png'],
+            ['dr. Hendi', 'dr-hendi.png'],
+            ['dr. Kevin', 'dr-kevin.png'],
+            ['dr. Neng', 'dr-neng.png'],
+            ['dr. Sandi', 'dr-sandi.png'],
+            ['Sylvana', 'dr-sandi.png'],
+            ['dr. Yayu', 'dr-yayu.png'],
+            ['dr. Dicky Radiologi', 'dr-dicky-radiologi.png'],
+            ['Firdaus', 'firdaus.png'],
+            ['Nanda', 'nanda.png'],
+            ['Pandi', 'pandi.png'],
+            ['Panji', 'panji.png'],
+            ['Reja', 'reja.png'],
+            ['Rizki', 'rizki.png'],
+            ['dr. Richard Laboratorium', 'dr-richard-laboratorium.png'],
         ];
 
-        foreach ($signatures as [$name, $directory, $prefix]) {
-            $variantDirectory = public_path('img/doctor-signatures/variants/' . $directory);
-            $variantFiles = glob($variantDirectory . '/' . $prefix . '_*.png');
-            $resolvedPath = DoctorSignatureImage::forName($name);
+        foreach ($signatures as [$name, $filename]) {
+            $expectedPath = public_path('img/doctor-signatures/' . $filename);
 
-            $this->assertCount(50, $variantFiles, $name . ' should have exactly 50 supplied variants.');
-            $this->assertNotFalse(realpath($resolvedPath), $name . ' should resolve to a real image.');
-            $this->assertSame(realpath($variantDirectory), dirname(realpath($resolvedPath)));
-            $this->assertMatchesRegularExpression(
-                '/^' . preg_quote($prefix, '/') . '_(?:[1-9]|[1-4][0-9]|50)\.png$/',
-                basename($resolvedPath)
-            );
+            $this->assertFileExists($expectedPath);
+            $this->assertSame($expectedPath, DoctorSignatureImage::forName($name));
         }
     }
 
