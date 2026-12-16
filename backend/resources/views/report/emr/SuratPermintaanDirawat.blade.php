@@ -98,8 +98,8 @@
         }
 
         .form-intro {
-            margin-left: 15px;
-            padding-top: 4pt;
+            padding-left: 15px;
+            padding-top: 10px;
         }
 
         .form-field {
@@ -131,29 +131,41 @@
             text-align: center;
         }
 
-        .doctor-signature-marks {
+        .doctor-signature-layout {
+            position: relative;
             width: 150pt;
+            height: 56pt;
             margin: 2pt auto 0;
-            border-collapse: collapse;
-            table-layout: fixed;
+            overflow: visible;
         }
 
-        .doctor-signature-marks td {
-            width: 50%;
-            height: 56pt;
-            padding: 0;
-            text-align: center;
-            vertical-align: middle;
+        .doctor-signature-overlay {
+            position: absolute;
+            z-index: 2;
+            top: 50%;
+            left: 50%;
+            width: 64pt;
+            height: 46pt;
+            margin: -23pt 0 0 -83pt;
+            overflow: visible;
         }
 
         .doctor-signature-scan {
+            position: absolute;
+            right: 0;
+            bottom: 0;
             max-width: 64pt;
             max-height: 46pt;
         }
 
         .doctor-signature-code {
+            position: absolute;
+            z-index: 1;
+            top: 50%;
+            left: 50%;
             width: 48pt;
             height: 48pt;
+            margin: -24pt 0 0 -24pt;
         }
 
         .doctor-signature-name {
@@ -384,22 +396,14 @@
 
         <div class="doctor-signature">
             <div>Garut, {{ Carbon::parse($data['tanggal'])->setTimezone('Asia/Jakarta')->translatedFormat('d F Y') }}</div>
-            <table class="doctor-signature-marks" cellspacing="0" cellpadding="0">
-                <tbody>
-                    <tr>
-                        <td>
-                            @if (!empty($doctorSignaturePath))
-                                <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
-                            @else
-                                &nbsp;
-                            @endif
-                        </td>
-                        <td>
-                            <img src="data:image/png;base64, {!! $tte !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="doctor-signature-layout">
+                <img src="data:image/png;base64, {!! $tte !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
+                @if (!empty($doctorSignaturePath))
+                    <div class="doctor-signature-overlay">
+                        <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
+                    </div>
+                @endif
+            </div>
             <div class="doctor-signature-name">{{ isset($data['DDDokter']) ? $data['DDDokter']['label'] : '-' }}</div>
         </div>
         <div class="admission-heading">

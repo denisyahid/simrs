@@ -53,6 +53,48 @@
             padding-bottom: 20mm;
         }
 
+        .lab-code-layout {
+            position: relative;
+            width: 80px;
+            height: 90px;
+            margin: 0 auto;
+            overflow: visible;
+        }
+
+        .lab-code-image {
+            display: block;
+            width: 80px;
+            height: 90px;
+        }
+
+        .lab-marks-overlay {
+            position: absolute;
+            z-index: 2;
+            top: 9px;
+            left: -64px;
+            width: 72px;
+            height: 72px;
+            overflow: visible;
+        }
+
+        .lab-stamp-image {
+            position: absolute;
+            z-index: 1;
+            right: 0;
+            bottom: 0;
+            width: 72px;
+            height: 72px;
+        }
+
+        .lab-doctor-signature {
+            position: absolute;
+            z-index: 2;
+            right: 0;
+            bottom: 16px;
+            max-width: 72px;
+            max-height: 54px;
+        }
+
         @media print {
             header:after {
                 content: "Header Text";
@@ -87,7 +129,6 @@
             'res' => $res ?? [],
             'tte' => $tte ?? '',
             'ttepegawaiverif' => $ttepegawaiverif ?? '',
-            'ttedokterverif' => $ttedokterverif ?? '',
             'doctorSignatureImage' => $doctorSignatureImage ?? null,
             'labStampImage' => $labStampImage ?? null,
             'dataRegis' => $dataRegis,
@@ -102,7 +143,6 @@
             $res = $reportPage['res'] ?? ['pdf' => true];
             $tte = $reportPage['tte'] ?? '';
             $ttepegawaiverif = $reportPage['ttepegawaiverif'] ?? '';
-            $ttedokterverif = $reportPage['ttedokterverif'] ?? '';
             $doctorSignatureImage = $reportPage['doctorSignatureImage'] ?? null;
             $labStampImage = $reportPage['labStampImage'] ?? null;
             $dataRegis = $reportPage['dataRegis'];
@@ -364,18 +404,17 @@
                         <tr>
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle">
-                                <table cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
-                                    <tr>
-                                        <td style="vertical-align: middle; padding-right: 6px;">
-                                            @if (!empty($labStampImage))
-                                                <img src="{{ $labStampImage }}" style="max-width: 70px; max-height: 70px;" alt="Cap Laboratorium RSUD Malangbong">
-                                            @endif
-                                        </td>
-                                        <td style="vertical-align: middle;">
-                                            <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" width="80" height="90" alt="Kode verifikasi pemeriksa">
-                                        </td>
-                                    </tr>
-                                </table>
+                                <div class="lab-code-layout">
+                                    <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image" alt="Kode verifikasi pemeriksa">
+                                    <div class="lab-marks-overlay">
+                                        @if (!empty($labStampImage))
+                                            <img src="{{ $labStampImage }}" class="lab-stamp-image" alt="Cap Laboratorium RSUD Malangbong">
+                                        @endif
+                                        @if (!empty($doctorSignatureImage))
+                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" alt="Tanda tangan dokter laboratorium">
+                                        @endif
+                                    </div>
+                                </div>
                                 <br>
                                 <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
                             </td>
@@ -388,18 +427,7 @@
                                 <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ isset($dataRegis->dokterpemeriksa ) ? $dataRegis->dokterpemeriksa : '-'  }}</u></font>
                             </td> --}}
                             <td style="text-align: center;vertical-align: middle">
-                                <table cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
-                                    <tr>
-                                        <td style="vertical-align: middle; padding-right: 6px;">
-                                            @if (!empty($doctorSignatureImage))
-                                                <img src="{{ $doctorSignatureImage }}" style="max-width: 70px; max-height: 58px;" alt="Tanda tangan dokter laboratorium">
-                                            @endif
-                                        </td>
-                                        <td style="vertical-align: middle;">
-                                            <img src="data:image/png;base64, {!! $ttedokterverif !!}" width="80" height="90" alt="Kode verifikasi dokter">
-                                        </td>
-                                    </tr>
-                                </table>
+                                <div class="lab-code-layout" aria-hidden="true"></div>
                                 <br>
                                 <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
                             </td>

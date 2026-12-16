@@ -9,6 +9,7 @@ class DoctorSignatureImage
 {
     private const SIGNATURES = [
         'adrina' => 'adrina.png',
+        'azri' => 'adrina.png',
         'asih' => 'dr-asih.png',
         'deden' => 'dr-deden.png',
         'atep' => 'atep.png',
@@ -17,6 +18,7 @@ class DoctorSignatureImage
         'kevin' => 'dr-kevin.png',
         'neng' => 'dr-neng.png',
         'sandi' => 'dr-sandi.png',
+        'sylvana' => 'dr-sandi.png',
         'yayu' => 'dr-yayu.png',
         'dicky' => 'dr-dicky-radiologi.png',
         'firdaus' => 'firdaus.png',
