@@ -517,9 +517,17 @@
                 <tr>
                     <th>
                         <div
-                            style="position: relative; width: 700px; height: 460px; background-image: url('img/outline-human-body.jpg'); background-size: cover;">
-                            <img src="{{ isset($data['GambarTubuh']) ? $data['GambarTubuh'] : '' }}" height="460"
-                                width="700">
+                            style="position: relative; width: 700px; height: 460px; background-image: url('{{ !empty($monochrome) ? public_path('img/outline-human-body-report-bw.jpg') : 'img/outline-human-body.jpg' }}'); background-size: cover;">
+                            @php
+                                $bodyImageSource = !empty($data['GambarTubuh'])
+                                    ? (!empty($monochrome)
+                                        ? \App\Services\MonochromeReportImage::asDataUri($data['GambarTubuh'])
+                                        : $data['GambarTubuh'])
+                                    : null;
+                            @endphp
+                            @if (!empty($bodyImageSource))
+                                <img src="{{ $bodyImageSource }}" height="460" width="700">
+                            @endif
                         </div>
                         <span
                             style="font-weight: lighter">{{ isset($data['TAStatusLokalis']) ? $data['TAStatusLokalis'] : '-' }}</span>
@@ -617,7 +625,7 @@
                     : ': ' . asesmenAwalUTCtoID($data['DtanggalForm']))
                 : '-'
             }}
-            <br><img style="width: 140px;height: 140px;" src="data:image/png;base64, {!! $qrcode !!}"><br>
+            <br><img style="width: 140px;height: 140px;" src="data:image/svg+xml;base64, {!! $qrcode !!}"><br>
             {{ $data['registrasi']['dokter'] }}
         </td>
     </tr>

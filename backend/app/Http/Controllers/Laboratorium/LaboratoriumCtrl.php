@@ -1849,6 +1849,8 @@ class LaboratoriumCtrl extends Controller
 
         $noregistrasi = trim((string) $request->input('noregistrasi', ''));
         $norecPd = trim((string) $request->input('norec_pd', ''));
+        $monochrome = filter_var($request->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
+        $combinedPdf = filter_var($request->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
         if ($noregistrasi === '' || $norecPd === '') {
             abort(422, 'Nomor registrasi dan data pendaftaran wajib diisi.');
         }
@@ -1915,7 +1917,8 @@ class LaboratoriumCtrl extends Controller
         }
 
         $reportPages = [];
-        foreach ($orders as $order) {
+        foreach ($orders as $orderIndex => $order) {
+            $orderStartedAt = microtime(true);
             $dataBrid = DB::table('pelayananpasien_t as pp')
                 ->join('strukorder_t as so', 'so.norec', '=', 'pp.strukorderfk')
                 ->join('produk_m as prd', 'prd.id', '=', 'pp.produkfk')
@@ -2075,12 +2078,19 @@ class LaboratoriumCtrl extends Controller
                 'dataReport' => $dataReport,
                 'pageWidth' => 950,
                 'tglhasillab' => $tglhasillab,
-                'res' => ['pdf' => true],
+                'res' => ['pdf' => true, 'monochrome' => $monochrome],
                 'tte' => $qrcode,
                 'ttepegawaiverif' => $qrcodepegawaiverif,
                 'ttedokterverif' => $qrcode,
                 'dataRegis' => $dataRegis,
             ];
+            if ($combinedPdf) {
+                Log::info('Combined report laboratory page performance', [
+                    'page_index' => $orderIndex + 1,
+                    'duration_ms' => round((microtime(true) - $orderStartedAt) * 1000, 2),
+                    'peak_memory_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
+                ]);
+            }
         }
 
         if (empty($reportPages)) {
@@ -2088,13 +2098,17 @@ class LaboratoriumCtrl extends Controller
         }
 
         $pdf = App::make('dompdf.wrapper');
+        if ($monochrome) {
+            $pdf->setOption('isRemoteEnabled', false);
+        }
         $pdf->setpaper([0, 0, 595.28, 935.43], 'portrait');
         $pdf->loadView('report.laboratorium.hasil-lab-invitro', [
             'profile' => $profile,
             'reportPages' => $reportPages,
+            'monochrome' => $monochrome,
         ]);
 
-        return $pdf->stream('hasil-laboratorium.pdf');
+        return $combinedPdf ? $pdf : $pdf->stream('hasil-laboratorium.pdf');
     }
 
     public function cetakHasilLabManualKlaim(Request $request)

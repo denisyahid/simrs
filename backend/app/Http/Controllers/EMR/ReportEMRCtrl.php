@@ -292,6 +292,8 @@ class ReportEMRCtrl extends Controller
      */
     public function cetakAllRekamMedis(Request $request)
     {
+        set_time_limit(600);
+        $combinedStartedAt = microtime(true);
         $kdProfile = (int) $this->kdProfile;
         if ($kdProfile <= 0) {
             abort(401, 'Sesi profil tidak tersedia. Silakan login kembali.');
@@ -303,6 +305,7 @@ class ReportEMRCtrl extends Controller
             abort(422, 'Nomor registrasi dan data pendaftaran wajib diisi.');
         }
 
+        $registrationQueryStartedAt = microtime(true);
         $registration = DB::table('pasiendaftar_t as pd')
             ->join('pasien_m as ps', 'ps.id', '=', 'pd.nocmfk')
             ->leftJoin('kebangsaan_m as kb', 'kb.id', '=', 'ps.objectkebangsaanfk')
@@ -317,6 +320,7 @@ class ReportEMRCtrl extends Controller
         if (!$registration) {
             abort(404, 'Data pendaftaran pasien tidak ditemukan.');
         }
+        $this->logCombinedPdfStage('registration', $registrationQueryStartedAt, 1);
 
         $user = trim((string) $request->input('user', ''));
         if ($user === '') {
@@ -330,6 +334,8 @@ class ReportEMRCtrl extends Controller
             'kdprofile' => $kdProfile,
             'bangsa' => !empty($registration->bangsa) ? $registration->bangsa : 'WNI',
             'pdf' => 'true',
+            'monochrome' => true,
+            'combined_pdf' => true,
         ]);
         // Add each generated PDF to the merger immediately. This keeps all
         // source PDFs from being retained in memory until every section has
@@ -344,6 +350,14 @@ class ReportEMRCtrl extends Controller
 
         $pdfMerger = PDFMerger::init();
         $pdfCount = 0;
+        $combinedPdfTempPaths = [];
+        register_shutdown_function(function () use (&$combinedPdfTempPaths) {
+            foreach ($combinedPdfTempPaths as $tempPath) {
+                if (is_file($tempPath)) {
+                    @unlink($tempPath);
+                }
+            }
+        });
 
         // Keep the sequence in sync with the requested combined-record order.
         $emrCollections = [
@@ -353,6 +367,7 @@ class ReportEMRCtrl extends Controller
             'AsesmenAwalMedisGawatDarurat',
         ];
         foreach ($emrCollections as $collection) {
+            $stageStartedAt = microtime(true);
             try {
                 $emrDocumentQuery = DB::connection('mongodb')
                     ->table($collection)
@@ -371,6 +386,7 @@ class ReportEMRCtrl extends Controller
                     ->first();
 
                 if (!$emrDocument) {
+                    $this->logCombinedPdfStage('emr.' . $collection, $stageStartedAt, 0);
                     continue;
                 }
 
@@ -383,8 +399,9 @@ class ReportEMRCtrl extends Controller
                 }
 
                 $emrPdf = $this->cetakEMR($collection, new Request($emrParams));
-                $this->appendCombinedPdf($pdfMerger, $emrPdf, $collection);
+                $this->appendCombinedPdf($pdfMerger, $emrPdf, $collection, $combinedPdfTempPaths);
                 $pdfCount++;
+                $this->logCombinedPdfStage('emr.' . $collection, $stageStartedAt, 1);
                 unset($emrPdf, $emrParams);
             } catch (\MongoDB\Driver\Exception\Exception $exception) {
                 \Illuminate\Support\Facades\Log::error(
@@ -399,6 +416,8 @@ class ReportEMRCtrl extends Controller
         }
 
         // Death certificates use the configured SuratKematian jenis surat.
+        $deathCertificateStartedAt = microtime(true);
+        $deathCertificateCount = 0;
         $jenisSuratKematian = (int) $this->settingFix('SuratKematian');
         if ($jenisSuratKematian > 0) {
             $suratKematian = DB::table('suratketerangan_t')
@@ -414,13 +433,16 @@ class ReportEMRCtrl extends Controller
                 $deathParams['norec'] = $registration->norec;
                 $deathParams['norec_sk'] = $suratKematian->norec;
                 $deathCertificate = App::make(ReportCtrl::class)->cetakSuratKematian(new Request($deathParams));
-                $this->appendCombinedPdf($pdfMerger, $deathCertificate, 'Surat kematian');
+                $this->appendCombinedPdf($pdfMerger, $deathCertificate, 'Surat kematian', $combinedPdfTempPaths);
                 $pdfCount++;
+                $deathCertificateCount++;
                 unset($deathCertificate, $deathParams);
             }
         }
+        $this->logCombinedPdfStage('death_certificate', $deathCertificateStartedAt, $deathCertificateCount);
 
         // The all-lab report already contains every eligible lab result in order.
+        $labStartedAt = microtime(true);
         $hasLabResults = DB::table('strukorder_t as so')
             ->join('pelayananpasien_t as pp', 'pp.strukorderfk', '=', 'so.norec')
             ->join('hasillaboratorium_t as hh', 'hh.norecpelayanan', '=', 'pp.norec')
@@ -434,18 +456,21 @@ class ReportEMRCtrl extends Controller
             ->whereColumn('pp.noregistrasifk', 'so.norec_apd')
             ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk')
             ->exists();
+        $labDocumentCount = $hasLabResults ? 1 : 0;
 
         if ($hasLabResults) {
             $labParams = $commonParams;
             $labResults = App::make(LaboratoriumCtrl::class)->cetakHasilLabManualAll(new Request($labParams));
-            $this->appendCombinedPdf($pdfMerger, $labResults, 'Hasil laboratorium');
+            $this->appendCombinedPdf($pdfMerger, $labResults, 'Hasil laboratorium', $combinedPdfTempPaths);
             $pdfCount++;
             unset($labResults, $labParams);
         }
+        $this->logCombinedPdfStage('laboratory', $labStartedAt, $labDocumentCount);
 
         // Include each radiology expertise in chronological order, if available.
         // The manual report uses the echo flag only to label echocardiography
         // reports, so identify those from the configured product-detail IDs.
+        $radiologyStartedAt = microtime(true);
         $echoDetailJenisProdukIds = array_map(
             'intval',
             preg_split('/\D+/', (string) $this->settingFix('KdDetailJenisProdukEcho'), -1, PREG_SPLIT_NO_EMPTY)
@@ -475,7 +500,8 @@ class ReportEMRCtrl extends Controller
 
         if ($radiologyResults->isNotEmpty()) {
             $radiologyController = App::make(RadiologiCtrl::class);
-            foreach ($radiologyResults as $radiologyResult) {
+            foreach ($radiologyResults as $radiologyIndex => $radiologyResult) {
+                $radiologyItemStartedAt = microtime(true);
                 $radiologyParams = $commonParams;
                 $radiologyParams['norec'] = $radiologyResult->norec;
                 if (in_array((int) $radiologyResult->objectdetailjenisprodukfk, $echoDetailJenisProdukIds, true)) {
@@ -485,15 +511,18 @@ class ReportEMRCtrl extends Controller
                 }
 
                 $radiologyPdf = $radiologyController->cetakExpertiseManual(new Request($radiologyParams));
-                $this->appendCombinedPdf($pdfMerger, $radiologyPdf, 'Hasil radiologi');
+                $this->appendCombinedPdf($pdfMerger, $radiologyPdf, 'Hasil radiologi', $combinedPdfTempPaths);
                 $pdfCount++;
+                $this->logCombinedPdfStage('radiology.report.' . ($radiologyIndex + 1), $radiologyItemStartedAt, 1);
                 unset($radiologyPdf, $radiologyParams);
             }
         }
+        $this->logCombinedPdfStage('radiology', $radiologyStartedAt, count($radiologyResults));
 
         // Billing is deliberately appended after lab and radiology. Use the same
         // standard print template as the standalone billing report, not its
         // separate DOMPDF-only layout.
+        $billingStartedAt = microtime(true);
         $billingParams = $commonParams;
         $billingParams['pdf'] = false;
         $billingParams['storage'] = true;
@@ -501,22 +530,35 @@ class ReportEMRCtrl extends Controller
         if (is_object($billingPdf) && method_exists($billingPdf, 'setPaper')) {
             $billingPdf->setPaper('letter', 'portrait');
         }
-        $this->appendCombinedPdf($pdfMerger, $billingPdf, 'Billing');
+        $this->appendCombinedPdf($pdfMerger, $billingPdf, 'Billing', $combinedPdfTempPaths);
         $pdfCount++;
+        $this->logCombinedPdfStage('billing', $billingStartedAt, 1);
         unset($billingPdf, $billingParams);
 
         if ($pdfCount === 0) {
             abort(404, 'Tidak ada dokumen rekam medis yang dapat digabungkan.');
         }
 
-        $pdfMerger->merge();
-        // PDFMerger::stream() sends bytes directly and returns an empty string;
-        // output() returns the binary data for a normal Laravel response.
-        $mergedPdf = $pdfMerger->output();
+        $mergeStartedAt = microtime(true);
+        try {
+            $pdfMerger->merge();
+            // PDFMerger::output() returns the merged binary data for the HTTP response.
+            $mergedPdf = $pdfMerger->output();
+        } finally {
+            foreach ($combinedPdfTempPaths as $tempPath) {
+                if (is_file($tempPath)) {
+                    File::delete($tempPath);
+                }
+            }
+            $combinedPdfTempPaths = [];
+        }
+        $this->logCombinedPdfStage('merge', $mergeStartedAt, $pdfCount);
+
         if (!is_string($mergedPdf) || strpos($mergedPdf, '%PDF-') !== 0) {
             abort(500, 'Gagal menggabungkan dokumen rekam medis.');
         }
 
+        $this->logCombinedPdfStage('total', $combinedStartedAt, $pdfCount);
         $safeNoregistrasi = preg_replace('/[^A-Za-z0-9_-]/', '-', $registration->noregistrasi);
         return response($mergedPdf, 200, [
             'Content-Type' => 'application/pdf',
@@ -524,9 +566,42 @@ class ReportEMRCtrl extends Controller
         ]);
     }
 
-    /** Add a generated PDF response/wrapper to the in-progress merger. */
-    private function appendCombinedPdf($pdfMerger, $result, $section)
+    /** Record stage timings without logging patient or registration identifiers. */
+    private function logCombinedPdfStage($stage, $startedAt, $documentCount)
     {
+        \Illuminate\Support\Facades\Log::info('Combined medical record PDF performance', [
+            'stage' => $stage,
+            'duration_ms' => round((microtime(true) - $startedAt) * 1000, 2),
+            'document_count' => (int) $documentCount,
+            'peak_memory_mb' => round(memory_get_peak_usage(true) / 1024 / 1024, 2),
+        ]);
+    }
+
+    /** Add a generated PDF response/wrapper to the in-progress merger. */
+    private function appendCombinedPdf($pdfMerger, $result, $section, &$combinedPdfTempPaths)
+    {
+        if (is_object($result) && method_exists($result, 'save') && method_exists($result, 'setPaper')) {
+            $tempPath = tempnam(storage_path('tmp'), 'rekam-medis-');
+            if ($tempPath === false) {
+                abort(500, 'Direktori sementara tidak dapat membuat berkas PDF ' . $section . '.');
+            }
+
+            try {
+                $result->save($tempPath);
+                $header = @file_get_contents($tempPath, false, null, 0, 5);
+                if ($header !== '%PDF-') {
+                    abort(500, 'Dokumen ' . $section . ' tidak menghasilkan PDF yang valid.');
+                }
+                $pdfMerger->addPDF($tempPath, 'all');
+                $combinedPdfTempPaths[] = $tempPath;
+            } catch (\Throwable $exception) {
+                File::delete($tempPath);
+                throw $exception;
+            }
+
+            return;
+        }
+
         if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
             $content = $result->getContent();
             if (!is_string($content) && method_exists($result, 'sendContent')) {
@@ -555,7 +630,25 @@ class ReportEMRCtrl extends Controller
             }
         }
 
-        $pdfMerger->addString($content, 'all');
+        $tempPath = tempnam(storage_path('tmp'), 'rekam-medis-');
+        if ($tempPath === false) {
+            abort(500, 'Direktori sementara tidak dapat membuat berkas PDF ' . $section . '.');
+        }
+
+        try {
+            if (file_put_contents($tempPath, $content) !== strlen($content)) {
+                abort(500, 'Gagal menyimpan dokumen PDF ' . $section . ' untuk penggabungan.');
+            }
+            $header = @file_get_contents($tempPath, false, null, 0, 5);
+            if ($header !== '%PDF-') {
+                abort(500, 'Dokumen ' . $section . ' tidak menghasilkan PDF yang valid.');
+            }
+            $pdfMerger->addPDF($tempPath, 'all');
+            $combinedPdfTempPaths[] = $tempPath;
+        } catch (\Throwable $exception) {
+            File::delete($tempPath);
+            throw $exception;
+        }
     }
 
     public function cetakResumeRJ(Request $request)
@@ -1034,6 +1127,9 @@ class ReportEMRCtrl extends Controller
 
     public function cetakEMR($collection, Request $r)
     {
+        $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
+        $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
+
         // start generate parameter kebutuhan save dokumen
 
         if (isset($r['noregistrasi']) && $r['noregistrasi'] != "") {
@@ -1058,6 +1154,7 @@ class ReportEMRCtrl extends Controller
         $qrcode2 = '';
         $qrcode3 = '';
         $qrcode4 = '';
+        $triageQr = null;
         $tte = '';
         $tte2 = '';
         $tte3 = '';
@@ -1845,15 +1942,19 @@ class ReportEMRCtrl extends Controller
                 ? 'report.emr.LaporanOperasi'
                 : 'report.emr.' . $collection;
             $pdf = App::make('dompdf.wrapper');
+            if ($monochrome) {
+                $pdf->setOption('isRemoteEnabled', false);
+            }
             $pdf->setPaper('A4', 'portrait');
             $pdf->loadView($blade, [
                 'profile' => $profile,
                 'pasien' => $data[0]['pasien'],
                 'qrcode' => $dataQR2['qrcode_base64'],
                 'registrasi' => $data[0]['registrasi'],
-                'data' => $data
+                'data' => $data,
+                'monochrome' => $monochrome,
             ]);
-            return $pdf;
+            return $combinedPdf ? $pdf : $pdf->stream();
         } else {
             if (isset($r['noregistrasi'])) {
                 $dataEMR = DB::connection('mongodb')
@@ -2052,6 +2153,24 @@ class ReportEMRCtrl extends Controller
             </script>';
             die;
         }
+        if ($collection === 'TriagePasienIGD') {
+            $triageStaff = $data['CBPetugas'] ?? '';
+            if (is_array($triageStaff)) {
+                $triageStaff = $triageStaff['label'] ?? '';
+            } elseif (is_object($triageStaff)) {
+                $triageStaff = $triageStaff->label ?? '';
+            }
+            $triageStaff = is_scalar($triageStaff) ? trim((string) $triageStaff) : '';
+
+            if ($triageStaff !== '') {
+                $triageQrCode = new Png($triageStaff);
+                $triageQrCode->setMargin(2);
+                $triageQrCode->setSize(100);
+                $triageQrCode->setErrorCorrectionLevel(new ErrorCorrectionLevelLow);
+                $triageQr = base64_encode((new PngWriter())->write($triageQrCode)->getString());
+            }
+        }
+
         // if($collection = 'AsesmenAwalMedisGawatDarurat'){
         //     $dataAsmedIGD = DB::connection('mongodb')
         //         ->table('AsesmenAwalMedisGawatDarurat')
@@ -2282,6 +2401,9 @@ class ReportEMRCtrl extends Controller
                 $doctorSignaturePath = DoctorSignatureImage::forName($doctorName);
 
                 $pdf = App::make('dompdf.wrapper');
+                if ($monochrome) {
+                    $pdf->setOption('isRemoteEnabled', false);
+                }
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
                     'cekWargaNegaraWNA' => $cekWargaNegaraWNA,
@@ -2294,9 +2416,10 @@ class ReportEMRCtrl extends Controller
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
                     'header_use' => $header_use,
-                    'ttdSono' => $qrcodeSono
+                    'ttdSono' => $qrcodeSono,
+                    'monochrome' => $monochrome,
                 ]);
-                return $pdf->stream();
+                return $combinedPdf ? $pdf : $pdf->stream();
             } else if ($collection == 'JadwalKunjunganRehabDanFisio' || $collection == 'PenjadwalanRadioterapi') {
                 foreach ($data['details'] as $key => $d) {
                     $stringQR1 = $d['parafDokter']['label'];
@@ -2468,6 +2591,9 @@ class ReportEMRCtrl extends Controller
                 }
                 // dd($data);
                 $pdf = App::make('dompdf.wrapper');
+                if ($monochrome) {
+                    $pdf->setOption('isRemoteEnabled', false);
+                }
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
                     'cekWargaNegaraWNA' => $cekWargaNegaraWNA,
@@ -2477,9 +2603,10 @@ class ReportEMRCtrl extends Controller
                     'qrcode' => $qrcode ?? null,
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
+                    'monochrome' => $monochrome,
                 ]);
                 // dd($data);
-                return $pdf->stream();
+                return $combinedPdf ? $pdf : $pdf->stream();
             } else if ($collection == 'FormulirTransferPasienIntraRS') {
                 // // dd($data);
                 $dataQR2 = $this->generateDataQR(
@@ -3212,6 +3339,9 @@ class ReportEMRCtrl extends Controller
             } else {
                 // return $qrcode2;
                 $pdf = App::make('dompdf.wrapper');
+                if ($monochrome) {
+                    $pdf->setOption('isRemoteEnabled', false);
+                }
 
                 // Set paper size
                 if ($collection == 'FormulirCatataPemberianObatKemoterapi') {
@@ -3233,6 +3363,8 @@ class ReportEMRCtrl extends Controller
                     'header_use' => $header_use,
                     'ttdSono' => $qrcodeSono,
                     'qrcode2' => $qrcode2 ?? null,
+                    'triageQr' => $triageQr,
+                    'monochrome' => $monochrome,
                 ]);
 
                 if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
@@ -3250,7 +3382,7 @@ class ReportEMRCtrl extends Controller
                     ]);
                 }
 
-                return $pdf->stream();
+                return $combinedPdf ? $pdf : $pdf->stream();
             }
         }
 

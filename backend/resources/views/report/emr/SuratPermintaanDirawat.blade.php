@@ -43,7 +43,7 @@
         }
 
         .record-code {
-            background-color: lightblue;
+            background-color: {{ !empty($monochrome) ? '#fff' : 'lightblue' }};
             padding: 4px 5px;
             font-weight: bold;
         }
@@ -195,6 +195,15 @@
             max-height: 52.5pt;
         }
     </style>
+    @if (!empty($monochrome))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+        </style>
+    @endif
 </head>
 
 <body>
@@ -213,7 +222,7 @@
         <tbody>
             <tr>
                 <td class="emblem-cell">
-                    <img src="{{ public_path('img/logo-kabupaten-garut.png') }}" class="header-logo" alt="Lambang Kabupaten Garut">
+                    <img src="{{ public_path(!empty($monochrome) ? 'img/logo-kabupaten-garut-report-bw.png' : 'img/logo-kabupaten-garut.png') }}" class="header-logo" alt="Lambang Kabupaten Garut">
                 </td>
                 <td class="agency-title">
                     PEMERINTAH KABUPATEN GARUT<br>
@@ -222,7 +231,7 @@
                     Garut, Garut - Jawa Barat
                 </td>
                 <td class="hospital-logo-cell">
-                    <img src="{{ public_path('img/logo-rs-malangbong.png') }}" class="header-logo" alt="Logo RSUD Malangbong">
+                    <img src="{{ public_path(!empty($monochrome) ? 'img/logo-rs-malangbong-report-bw.png' : 'img/logo-rs-malangbong.png') }}" class="header-logo" alt="Logo RSUD Malangbong">
                 </td>
             </tr>
         </tbody>
@@ -380,7 +389,7 @@
                     <tr>
                         <td>
                             @if (!empty($doctorSignaturePath))
-                                <img src="{{ $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
+                                <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
                             @else
                                 &nbsp;
                             @endif
@@ -529,15 +538,29 @@
             </tr>
             <tr>
                 <td class="admission-signature-space">
-                    @if (isset($data['TTDpasien']))
-                        <img src="{{ $data['TTDpasien'] }}" alt="Tanda tangan pasien">
+                    @php
+                        $patientSignatureSource = !empty($data['TTDpasien'])
+                            ? (!empty($monochrome)
+                                ? \App\Services\MonochromeReportImage::asDataUri($data['TTDpasien'])
+                                : $data['TTDpasien'])
+                            : null;
+                    @endphp
+                    @if (!empty($patientSignatureSource))
+                        <img src="{{ $patientSignatureSource }}" alt="Tanda tangan pasien">
                     @else
                         &nbsp;
                     @endif
                 </td>
                 <td class="admission-signature-space">
-                    @if (!empty($data['TTDadmission']))
-                        <img src="{{ $data['TTDadmission'] }}" alt="Tanda tangan petugas admission">
+                    @php
+                        $admissionSignatureSource = !empty($data['TTDadmission'])
+                            ? (!empty($monochrome)
+                                ? \App\Services\MonochromeReportImage::asDataUri($data['TTDadmission'])
+                                : $data['TTDadmission'])
+                            : null;
+                    @endphp
+                    @if (!empty($admissionSignatureSource))
+                        <img src="{{ $admissionSignatureSource }}" alt="Tanda tangan petugas admission">
                     @elseif (!empty($admission))
                         <img src="data:image/png;base64, {!! $admission !!}" alt="QR Petugas Admission">
                     @else

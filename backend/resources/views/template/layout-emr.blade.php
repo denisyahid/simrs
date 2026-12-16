@@ -4,6 +4,15 @@
 <head>
     <title>@yield('title')</title>
     @yield('page-style')
+    @if (!empty($monochrome))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+        </style>
+    @endif
 </head>
 
 <body>
@@ -13,11 +22,11 @@
                 <td colspan="2">
                     <table width="100%" style="border-collapse: collapse;border-bottom: none" class="border">
                         <th
-                            style="background-color: lightblue; padding:5px; font-weight:bold; width: 50%;text-align: left">
+                            style="background-color: {{ !empty($monochrome) ? '#fff' : 'lightblue' }}; padding:5px; font-weight:bold; width: 50%;text-align: left">
                             RSUD MALANGBONG
                         </th>
                         <th
-                            style="background-color: lightblue; padding:5px; font-weight:bold; width: 50%; text-align: right;">
+                            style="background-color: {{ !empty($monochrome) ? '#fff' : 'lightblue' }}; padding:5px; font-weight:bold; width: 50%; text-align: right;">
                             @yield('kode')
                         </th>
                     </table>
@@ -27,7 +36,11 @@
                 <td colspan="2">
                     <table width="100%" style="border-collapse: collapse;">
                         <td width="10%" style="text-align: center;padding: 10px" class="border">
-                            <img src="{{ 'img/logo-rs.png' }}" width="80px" height="80px" style="display: block;">
+                            @if (!empty($monochrome))
+                                <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" height="80px" style="display: block;">
+                            @else
+                                <img src="{{ 'img/logo-rs.png' }}" width="80px" height="80px" style="display: block;">
+                            @endif
                         </td>
                         <td width="40%"
                             style="vertical-align: middle;text-align: center;font-weight: bold;font-size: large"

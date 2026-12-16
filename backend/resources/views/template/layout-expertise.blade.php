@@ -22,7 +22,9 @@
             rel="stylesheet"> --}}
     @endif
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+    @if (empty($res['monochrome']))
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+    @endif
 
     <style>
         /* @font-face {
@@ -38,10 +40,16 @@
     </style>
 
     @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
-        <link rel="stylesheet" href="css/paper.css ">
-        <link rel="stylesheet" href="css/table-v2.css">
-        {{-- <link rel="stylesheet" href="css/tabel.css"> --}}
-        <link rel="stylesheet" href="css/style.css">
+        @if (!empty($res['monochrome']))
+            <link rel="stylesheet" href="{{ public_path('css/paper.css') }}">
+            <link rel="stylesheet" href="{{ public_path('css/table-v2.css') }}">
+            <link rel="stylesheet" href="{{ public_path('css/style.css') }}">
+        @else
+            <link rel="stylesheet" href="css/paper.css ">
+            <link rel="stylesheet" href="css/table-v2.css">
+            {{-- <link rel="stylesheet" href="css/tabel.css"> --}}
+            <link rel="stylesheet" href="css/style.css">
+        @endif
         <style>
             body,
             td,
@@ -65,7 +73,15 @@
         @endif --}}
     @endif
 
-
+    @if (!empty($res['monochrome']))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+        </style>
+    @endif
 </head>
 <style type="text/css" media="print">
     @media print {
@@ -159,7 +175,9 @@
                     <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
                         <tr>
                             <td style="text-align:center" width="10%" rowspan="3">
-                                @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
+                                @if (!empty($res['monochrome']))
+                                    <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
                                     <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0" style="margin-top: -20px;">
                                 @else
                                     <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;">

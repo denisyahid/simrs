@@ -21,7 +21,9 @@
             rel="stylesheet"> --}}
     @endif
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+    @if (empty($res['monochrome']))
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+    @endif
 
     <style>
         /* @font-face {
@@ -37,10 +39,16 @@
     </style>
 
     @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
-        <link rel="stylesheet" href="css/paper.css ">
-        <link rel="stylesheet" href="css/table-v2.css">
-        {{-- <link rel="stylesheet" href="css/tabel.css"> --}}
-        <link rel="stylesheet" href="css/style.css">
+        @if (!empty($res['monochrome']))
+            <link rel="stylesheet" href="{{ public_path('css/paper.css') }}">
+            <link rel="stylesheet" href="{{ public_path('css/table-v2.css') }}">
+            <link rel="stylesheet" href="{{ public_path('css/style.css') }}">
+        @else
+            <link rel="stylesheet" href="css/paper.css ">
+            <link rel="stylesheet" href="css/table-v2.css">
+            {{-- <link rel="stylesheet" href="css/tabel.css"> --}}
+            <link rel="stylesheet" href="css/style.css">
+        @endif
         <style>
             body,
             td,
@@ -64,7 +72,15 @@
         @endif
     @endif
 
-
+    @if (!empty($res['monochrome']))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+        </style>
+    @endif
 </head>
 <style type="text/css" media="print">
     @media print {
@@ -141,9 +157,12 @@
         @endif
 @endif
 @php
-    $tr = new GoogleTranslate();
-    $tr->setSource();
-    $indo = isset($res['indo']) ? $res['indo'] : true;
+    $indo = !empty($res['monochrome']) ? true : (isset($res['indo']) ? $res['indo'] : true);
+    $tr = null;
+    if (!$indo) {
+        $tr = new GoogleTranslate();
+        $tr->setSource();
+    }
 @endphp
 
 <body>
@@ -165,7 +184,9 @@
                             <tr>
                                 <td rowspan="5">
                                     <p class="text-right">
-                                        @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
+                                        @if (!empty($res['monochrome']))
+                                            <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0">
+                                        @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
                                             <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0">
                                         @else
                                             {{-- @if (stripos(\Request::url(), 'localhost') !== false || stripos(\Request::url(), '127.0.0.1') !== false) --}}

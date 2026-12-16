@@ -67,6 +67,15 @@
             }
         }
     </style>
+    @if (!empty($monochrome))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+        </style>
+    @endif
 </head>
 
 <body>
@@ -104,7 +113,9 @@
                             <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
                                 <tr>
                                     <td style="text-align:center" width="10%" rowspan="3">
-                                        @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
+                                        @if (!empty($res['monochrome']))
+                                            <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                        @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
                                             <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0" style="margin-top: -20px;">
                                         @else
                                             <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;">
@@ -273,7 +284,7 @@
                     @forelse ($dataReport['details'] as $data)
                         @php
                             $hasResult = $data->hasil !== null && trim((string) $data->hasil) !== '';
-                            $statusColor = $data->flag == 'H' ? 'red' : ($data->flag == 'L' ? '#0000ff' : '#000000');
+                            $statusColor = !empty($monochrome) ? '#000000' : ($data->flag == 'H' ? 'red' : ($data->flag == 'L' ? '#0000ff' : '#000000'));
                             if ($data->nilaitext) {
                                 $nilai = explode(' ~ ', $data->nilaitext);
                                 $hasil = '';
@@ -349,7 +360,7 @@
                         <tr>
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle" >
-                                <img src="data:image/png;base64, {!! $ttepegawaiverif !!}" width="80" height="90"><br><br>
+                                <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" width="80" height="90"><br><br>
                                 <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
                             </td>
                             {{-- <td style="text-align:center"> --}}

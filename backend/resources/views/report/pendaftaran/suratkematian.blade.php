@@ -267,7 +267,7 @@
                              <font style="font-size: 12pt;font-weight:bold;text-decoration: underline;" color="#000000">
                              </font>
                              <br>
-                             <img src="data:image/jpeg;base64,{{ $qrcode }}" width="80px" border="0">
+                             <img src="data:image/svg+xml;base64,{{ $qrcode }}" width="80px" border="0">
                          </td>
                      </tr>
                      <tr>

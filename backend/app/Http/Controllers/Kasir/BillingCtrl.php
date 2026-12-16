@@ -1038,6 +1038,8 @@ class BillingCtrl extends Controller
         $profile = $this->profile();
         $print = false;
         $pageWidth = 930;
+        $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
+        $res['monochrome'] = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $res['user'] = $r['user'];
         $res['noregistrasi'] = $r['noregistrasi'];
         $res['identitas'] =  DB::table('pasiendaftar_t as pd')
@@ -1163,7 +1165,17 @@ class BillingCtrl extends Controller
         $res['total'] = 0;
         $res['diskon'] = isset($data[0]) ? $data[0]->totaldiskon : 0;
 
+        // Index the related petugas once instead of scanning the complete list
+        // for every billing row. Keep the last matching row, as the legacy loop did.
+        $pelayananPetugasByService = [];
+        foreach ($pelayananpetugas as $itemd) {
+            $pelayananPetugasByService[$itemd->pelayananpasien] = $itemd;
+        }
+
+        // Preserve first-seen billing order and grouping semantics without the
+        // legacy O(rows^2) scan over the accumulated totals.
         $temps = [];
+        $tempIndexByProductPrice = [];
         $res['closer'] = "-";
         foreach ($data as $item) {
             $item->dokter = $item->strukresepfk != null ? $item->penulisresep : '-';
@@ -1171,25 +1183,22 @@ class BillingCtrl extends Controller
             $item->idpemeriksa = null;
             $res['closer'] = $item->closer;
             $res['total']  = (float) $res['total']  + (float) $item->total;
-            foreach ($pelayananpetugas as $itemd) {
-                if ($itemd->pelayananpasien == $item->norec) {
-                    $item->dokter = $itemd->namalengkap;
-                    $item->idpemeriksa = $itemd->idpemeriksa;
-                    $item->pemeriksa = $itemd->pemeriksa;
-                }
+
+            if (isset($pelayananPetugasByService[$item->norec])) {
+                $itemd = $pelayananPetugasByService[$item->norec];
+                $item->dokter = $itemd->namalengkap;
+                $item->idpemeriksa = $itemd->idpemeriksa;
+                $item->pemeriksa = $itemd->pemeriksa;
             }
-            $ada = false;
-            foreach ($temps as $keyTemp => $temp) {
-                if ($temp->idprd == $item->idprd && $temp->hargasatuan == $item->hargasatuan) {
-                    $temps[$keyTemp]->jumlah = (float)$temp->jumlah + (float)$item->jumlah;
-                    $temps[$keyTemp]->total = (float)$temp->total + (float)$item->total;
-                    // $temps[$keyTemp]->hargasatuan = (float)$temp->hargasatuan + (float)$item->hargasatuan;
-                    $ada = true;
-                    break;
-                }
-            }
-            
-            if (!$ada) {
+
+            $productPriceKey = (string) $item->idprd . '|' . sprintf('%.14G', (float) $item->hargasatuan);
+            if (isset($tempIndexByProductPrice[$productPriceKey])) {
+                $keyTemp = $tempIndexByProductPrice[$productPriceKey];
+                $temps[$keyTemp]->jumlah = (float) $temps[$keyTemp]->jumlah + (float) $item->jumlah;
+                $temps[$keyTemp]->total = (float) $temps[$keyTemp]->total + (float) $item->total;
+                // $temps[$keyTemp]->hargasatuan = (float)$temps[$keyTemp]->hargasatuan + (float)$item->hargasatuan;
+            } else {
+                $tempIndexByProductPrice[$productPriceKey] = count($temps);
                 $temps[] = $item;
             }
         }
@@ -1215,7 +1224,9 @@ class BillingCtrl extends Controller
         $res['sisa'] =   round($res['total'])  -  $res['dibayar'] - $res['deposit'] - $res['klaim'] + $res['pengembalian'];
         $res['pdf']  = $r['pdf'];
 
-        $res['indo'] = isset($r['bangsa']) && $r['bangsa'] != 'WNI' ? false : true;
+        // Combined PDFs must never trigger per-string Google Translate requests
+        // from the Blade view. They are rendered in the report's native language.
+        $res['indo'] = $combinedPdf || !isset($r['bangsa']) || $r['bangsa'] == 'WNI';
         // $res['indo'] = true;
 
         //dd($res['billing']);
@@ -1236,6 +1247,9 @@ class BillingCtrl extends Controller
         }
         if ($res['pdf'] == 'true') {
             $pdf = App::make('dompdf.wrapper');
+            if ($res['monochrome']) {
+                $pdf->setOption('isRemoteEnabled', false);
+            }
             $pdf->loadView(
                 $blade . '-dom',
                 array(
@@ -1254,6 +1268,9 @@ class BillingCtrl extends Controller
             $pageWidth = '100%';
             $res['storage']  = true;
             $pdf = App::make('dompdf.wrapper');
+            if ($res['monochrome']) {
+                $pdf->setOption('isRemoteEnabled', false);
+            }
             $pdf->loadView(
                 $blade,
                 array(
