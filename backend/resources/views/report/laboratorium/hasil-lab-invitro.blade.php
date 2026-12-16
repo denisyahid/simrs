@@ -77,14 +77,14 @@
                                     </td>
                                     <td class="text-center">
                                         <span style="font-size: 30pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                            {{ strtoupper($profile->namapemerintah) }}
+                                            {{ strtoupper($profile->namapemerintahan ?? $profile->namapemerintah ?? '') }}
                                         </span>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td class="text-center">
                                         <span style="font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                            {{$profile->alamatlengkap}} <br> {{$profile->fixedphone}} <br> email : rsud.balimandara@gmail.com
+                                            {{$profile->alamatlengkap}} <br> {{$profile->fixedphone}} <br> email : {{$profile->alamatemail ?? ''}}
                                         </span>
                                     </td>
                                 </tr>
@@ -97,7 +97,7 @@
             <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" width="100%" >
                 <thead style="display: table-header-group;">
                     <tr>
-                        <th colspan="5" align="right" style="font-size: 10pt; font-weight: normal;">
+                        <th colspan="6" align="right" style="font-size: 10pt; font-weight: normal;">
                             <div>
                                 <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" width="100%">
                                     <tbody>
@@ -140,7 +140,10 @@
                                             </td>
                                             <td style="padding-right: 10px;  padding-bottom:7px;">
                                                 <font style="font-size: 9pt;  color="#000000">:
-                                                    {{ isset($dataRegis->tglpengambilan) ? $dataRegis->tglpengambilan:$dataRegis->updated_at }}
+                                                    @php
+                                                        $tglPengambilan = $dataRegis->tglpengambilan ?? $dataRegis->updated_at ?? null;
+                                                    @endphp
+                                                    {{ $tglPengambilan ? \Carbon\Carbon::parse($tglPengambilan)->format('d-m-Y H:i:s') : '-' }}
                                                 </font>
                                             </td> 
                                         </tr>
@@ -159,7 +162,7 @@
                                             </td>
                                             <td style="padding-right: 10px;  padding-bottom:7px;">
                                                 <font style="font-size: 9pt;  color="#000000">:
-                                                    {{ $tglhasillab->tglhasil ?? '-' }}
+                                                    {{ !empty($tglhasillab->tglhasil) ? \Carbon\Carbon::parse($tglhasillab->tglhasil)->format('d-m-Y H:i:s') : '-' }}
                                                 </font>
                                             </td>
                                         </tr>
@@ -219,6 +222,9 @@
                             HASIL</th>
                         <th
                             style="padding-top: 1mm; padding-bottom: 1mm; border-top: 1.5px solid black;border-bottom: 1.5px solid black;">
+                            STATUS</th>
+                        <th
+                            style="padding-top: 1mm; padding-bottom: 1mm; border-top: 1.5px solid black;border-bottom: 1.5px solid black;">
                             SATUAN</th>
                         <th
                             style="padding-top: 1mm; padding-bottom: 1mm; border-top: 1.5px solid black;border-bottom: 1.5px solid black;">
@@ -231,6 +237,8 @@
                 <tbody>
                     @forelse ($dataReport['details'] as $data)
                         @php
+                            $hasResult = $data->hasil !== null && trim((string) $data->hasil) !== '';
+                            $statusColor = $data->flag == 'H' ? 'red' : ($data->flag == 'L' ? '#0000ff' : '#000000');
                             if ($data->nilaitext) {
                                 $nilai = explode(' ~ ', $data->nilaitext);
                                 $hasil = '';
@@ -247,40 +255,16 @@
                             }
                         @endphp
                         <tr>
-                            <td colspan="5" style="text-align:left; padding-left: 3px;">{{-- $data->test_group ? $data->test_group :'' --}}</td>
+                            <td colspan="6" style="text-align:left; padding-left: 3px;">{{-- $data->test_group ? $data->test_group :'' --}}</td>
                         </tr>
                         <tr>
                             <td
-                                style="padding-left: {{ $data->hasil ? '20px' : '3px' }}; font-weight: {{ $data->hasil ? 'none' : 'bold' }};border-top: none;">
-                                &nbsp; {{ $data->hasil ? ' - ' : '' }}{{ $data->detailpemeriksaan }}</td>
-                            <td style="text-align:center;">
-                                <table cellspacing="0" cellpadding="0" border="0" style="width: 100%">
-                                    <tr style="padding: 0">
-                                        <td style="padding: 0; width:10%"></td>
-                                        @if ($data->flag == 'H')
-                                            <td style="padding: 0; color: red; font-weight: bold;" align="left">
-                                                {{ $data->hasil }}</td>
-                                        @elseif($data->flag == 'L')
-                                            <td style="padding: 0; color: #0000ff; font-weight: bold;" align="left">
-                                                {{ $data->hasil }}</td>
-                                        @else
-                                            <td style="padding: 0; font-weight: bold;" align="left">
-                                                {{ $data->hasil }}</td>
-                                        @endif
-                                        @if ($data->flag == 'H')
-                                            <td style="padding: 0; color: red; font-weight: bold; padding-right: 5px"
-                                                align="right">{{ $data->flag }}</td>
-                                        @elseif($data->flag == 'L')
-                                            <td style="padding: 0; color: #0000ff; font-weight: bold; padding-right: 5px"
-                                                align="right">{{ $data->flag }}</td>
-                                        @else
-                                            <td style="padding: 0; font-weight: bold; padding-right: 5px"
-                                                align="right">
-                                                {{ $data->flag }}</td>
-                                        @endif
-                                    </tr>
-                                </table>
-                            </td>
+                                style="padding-left: {{ $hasResult ? '20px' : '3px' }}; font-weight: {{ $hasResult ? 'none' : 'bold' }};border-top: none;">
+                                &nbsp; {{ $hasResult ? ' - ' : '' }}{{ $data->detailpemeriksaan }}</td>
+                            <td style="text-align:center; font-weight: bold; color: {{ $statusColor }};">
+                                {{ $data->hasil }}</td>
+                            <td style="text-align:center; font-weight: bold; color: {{ $statusColor }};">
+                                {{ $data->flag }}</td>
                             <td style="text-align:center;">
                                 {{ $data->satuanstandar }}</td>
                             <td style="text-align:center;">
@@ -291,6 +275,16 @@
                     @endforeach
                 </tbody>
             </table>
+            @php
+                $catatan = collect($dataReport['details'] ?? [])
+                    ->pluck('catatan')
+                    ->filter(function ($value) {
+                        return trim((string) $value) !== '';
+                    })
+                    ->unique()
+                    ->implode('; ');
+            @endphp
+            <div style="width: 100%; text-align: left; margin-top: 6px;"><strong>Catatan :</strong> {{ $catatan }}</div>
         </div>
     </main>
     <footer>
@@ -344,7 +338,7 @@
                             </td>
                             <td style="text-align:center;">
                                 <br>
-                                <font style="font-size: 9pt;font-weight: 600" color="#000000" >NIP : {{ isset($dataRegis->nippegawaiverifikator ) ? $dataRegis->nippegawaiverifikator : '-'  }}</font>
+                                <font style="font-size: 9pt;font-weight: 600" color="#000000" >SIP : {{ isset($dataRegis->nippegawaiverifikator ) ? $dataRegis->nippegawaiverifikator : '-'  }}</font>
                             </td>
                         </tr>
                         <tr>
