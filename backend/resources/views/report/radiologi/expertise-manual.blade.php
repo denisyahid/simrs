@@ -25,47 +25,52 @@
             text-align: center;
         }
 
-        .signature-marks {
+        .radiology-mark-layout {
+            position: relative;
             width: 100%;
-            table-layout: fixed;
-            border-collapse: collapse;
-        }
-
-        .signature-marks td {
-            padding: 0;
-            text-align: center;
-            vertical-align: middle;
-        }
-
-        .signature-marks td.signature-ink {
-            width: 40%;
-            padding-right: 10px;
-            text-align: right;
-        }
-
-        .signature-marks td.signature-code {
-            width: 20%;
-        }
-
-        .signature-marks td.signature-spacer {
-            width: 40%;
-        }
-
-        .radiologist-signature {
-            max-width: 120px;
-            max-height: 58px;
-        }
-
-        .radiology-stamp {
-            display: block;
-            width: 48px;
-            height: 48px;
-            margin: 0 0 0 auto;
+            height: 104px;
+            overflow: visible;
         }
 
         .radiologist-code {
+            position: absolute;
+            z-index: 1;
+            top: 50%;
+            left: 50%;
+            display: block;
             width: 72px;
             height: 72px;
+            margin: -36px 0 0 -36px;
+        }
+
+        .radiology-signature-overlay {
+            position: absolute;
+            z-index: 2;
+            top: 50%;
+            left: 50%;
+            width: 96px;
+            height: 96px;
+            margin: -48px 0 0 29px;
+            overflow: visible;
+        }
+
+        .radiology-stamp {
+            position: absolute;
+            z-index: 1;
+            right: 0;
+            bottom: 0;
+            display: block;
+            width: 96px;
+            height: 96px;
+        }
+
+        .radiologist-signature {
+            position: absolute;
+            z-index: 2;
+            right: 0;
+            bottom: 20px;
+            max-width: 96px;
+            max-height: 58px;
         }
     </style>
 @endsection
@@ -207,26 +212,19 @@
                 <tr>
                     <td class="examiner-signature">
                         <span style="font-size: 10pt;">Tanda Tangan Pemeriksa,</span>
-                        <table class="signature-marks" cellspacing="0" cellpadding="0">
-                            <tbody>
-                                <tr>
-                                    <td class="signature-ink">
-                                        @if (!empty($doctorSignaturePath))
-                                            <img src="{{ $doctorSignaturePath }}" class="radiologist-signature" alt="Tanda tangan dokter radiologi">
-                                        @endif
-                                        @if (!empty($radiologyStampPath))
-                                            <img src="{{ $radiologyStampPath }}" class="radiology-stamp" alt="Cap Radiologi RSUD Malangbong">
-                                        @endif
-                                    </td>
-                                    <td class="signature-code">
-                                        @if (!empty($ttde))
-                                            <img src="data:image/svg+xml;base64, {!! $ttde !!}" class="radiologist-code" alt="Kode verifikasi dokter radiologi">
-                                        @endif
-                                    </td>
-                                    <td class="signature-spacer"></td>
-                                </tr>
-                            </tbody>
-                        </table>
+                        <div class="radiology-mark-layout">
+                            @if (!empty($ttde))
+                                <img src="data:image/svg+xml;base64, {!! $ttde !!}" class="radiologist-code" alt="Kode verifikasi dokter radiologi">
+                            @endif
+                            <div class="radiology-signature-overlay">
+                                @if (!empty($radiologyStampPath))
+                                    <img src="{{ $radiologyStampPath }}" class="radiology-stamp" alt="Cap Radiologi RSUD Malangbong">
+                                @endif
+                                @if (!empty($doctorSignaturePath))
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature" alt="Tanda tangan dokter radiologi">
+                                @endif
+                            </div>
+                        </div>
                         <i>{{ $dataBridDokter != null ? $dataBridDokter : '' }}</i>
                         @if (!empty($raw->dokterradnosip))
                             <br><i>{{ $raw->dokterradnosip }}</i>
