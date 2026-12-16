@@ -56,7 +56,7 @@
         .lab-code-layout {
             position: relative;
             width: 80px;
-            height: 90px;
+            height: 120px;
             margin: 0 auto;
             overflow: visible;
         }
