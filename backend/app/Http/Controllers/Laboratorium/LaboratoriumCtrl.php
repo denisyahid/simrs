@@ -2099,7 +2099,7 @@ class LaboratoriumCtrl extends Controller
 
         $pdf = App::make('dompdf.wrapper');
         if ($monochrome) {
-            $pdf->setOption('isRemoteEnabled', false);
+            $pdf->setOptions(['isRemoteEnabled' => false]);
         }
         $pdf->setpaper([0, 0, 595.28, 935.43], 'portrait');
         $pdf->loadView('report.laboratorium.hasil-lab-invitro', [

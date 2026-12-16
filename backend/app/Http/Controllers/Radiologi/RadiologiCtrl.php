@@ -921,7 +921,7 @@ class RadiologiCtrl extends Controller
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
         if ($monochrome) {
-            $pdf1->setOption('isRemoteEnabled', false);
+            $pdf1->setOptions(['isRemoteEnabled' => false]);
         }
         $pdf1->loadView(
             'report.radiologi.expertise-manual',
@@ -986,7 +986,7 @@ class RadiologiCtrl extends Controller
                         'imageHeight' => $imageSize[1],
                     ]);
                     if ($monochrome) {
-                        $imagePdf->setOption('isRemoteEnabled', false);
+                        $imagePdf->setOptions(['isRemoteEnabled' => false]);
                     }
                     $tempPdfPath = tempnam(sys_get_temp_dir(), 'img_pdf_');
                     if ($tempPdfPath === false) {
