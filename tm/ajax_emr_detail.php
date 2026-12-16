@@ -485,7 +485,7 @@ function spriTanggalWib($value)
  * sama dengan modal Edit Tanggal SPRI). Keluaran array field => tanggal
  * WIB ('Y-m-d') atau '' bila kosong — semua sudah dinormalisasi ke WIB.
  */
-function emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $emrpasienfk, $preferToken = '', &$diagNote = '')
+function emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $emrpasienfk, $preferToken = '', &$diagNote = '', $jwtAlg = 'HS512')
 {
     $fields = array('tanggal', 'tanggalTindakan', 'tanggalRawatInap', 'tanggalAdmission', 'tglPembuatan');
     $out    = array_fill_keys($fields, '');
@@ -517,14 +517,14 @@ function emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_p
                                  ORDER BY id");
             $st->execute(array(':kd' => $kdProfile));
             foreach (array_slice($st->fetchAll(PDO::FETCH_COLUMN), 0, 3) as $uName) {
-                $tokens[] = emrMintToken($uName, $kdProfile, $jwtKey);
+                $tokens[] = emrMintToken($uName, $kdProfile, $jwtKey, 120, $jwtAlg);
             }
         } catch (Exception $e) {
             // biarkan
         }
     }
     if (empty($tokens)) {
-        $tokens[] = emrMintToken('pasa', $kdProfile, $jwtKey);
+        $tokens[] = emrMintToken('pasa', $kdProfile, $jwtKey, 120, $jwtAlg);
     }
 
     foreach ($tokens as $token) {
@@ -805,19 +805,29 @@ function emrJwtPayload($token)
 }
 
 /**
- * Buat token JWT sendiri (HS512) memakai JWT_KEY Laravel.
- * Middleware JWTAuth membentuk token 4 segmen: header.payload.signature.base64(kdProfile).
+ * Buat JWT sementara memakai JWT_KEY/JWT_ALG Laravel.
+ * Middleware JWTAuth memakai token 4 segmen: header.payload.signature.base64(kdProfile).
  */
-function emrMintToken($username, $kdProfile, $jwtKey, $melebihiMenit = 120)
+function emrMintToken($username, $kdProfile, $jwtKey, $melebihiMenit = 120, $jwtAlg = 'HS512')
 {
-    $header  = array('typ' => 'JWT', 'alg' => 'HS512');
+    $hashAlgorithms = array(
+        'HS256' => 'sha256',
+        'HS384' => 'sha384',
+        'HS512' => 'sha512',
+    );
+    $jwtAlg = strtoupper(trim((string) $jwtAlg));
+    if (!isset($hashAlgorithms[$jwtAlg])) {
+        $jwtAlg = 'HS512';
+    }
+
+    $header  = array('typ' => 'JWT', 'alg' => $jwtAlg);
     $payload = array(
         'sub'       => $username,
         'sessionId' => '',
         'exp'       => time() + ($melebihiMenit * 60),
     );
     $body = emrB64Url(json_encode($header)) . '.' . emrB64Url(json_encode($payload));
-    $sig  = emrB64Url(hash_hmac('sha512', $body, $jwtKey, true));
+    $sig  = emrB64Url(hash_hmac($hashAlgorithms[$jwtAlg], $body, $jwtKey, true));
     return $body . '.' . $sig . '.' . base64_encode((string)$kdProfile);
 }
 
@@ -1229,6 +1239,7 @@ if (isset($env['APP_URL']) && $env['APP_URL'] !== '' && $apiBase === 'https://19
     $diag[] = array('config', 'apiBase dari .env: ' . $apiBase);
 }
 $jwtKey = $jwtKeyManual !== '' ? $jwtKeyManual : (isset($env['JWT_KEY']) && $env['JWT_KEY'] !== '' ? $env['JWT_KEY'] : 'TRANSINDO');
+$jwtAlg = isset($env['JWT_ALG']) && trim($env['JWT_ALG']) !== '' ? strtoupper(trim($env['JWT_ALG'])) : 'HS512';
 $labPdfBaseUrl = isset($env['TM_LAB_PDF_BASE_URL']) && trim($env['TM_LAB_PDF_BASE_URL']) !== ''
     ? rtrim(trim($env['TM_LAB_PDF_BASE_URL']), '/')
     : 'http://192.168.22.251:8002';
@@ -1299,7 +1310,7 @@ if (empty($rawItems)) {
                     continue;
                 }
                 $minted[] = $uName;
-                $tokenCandidates[] = array('label' => 'buatan:' . $uName, 'token' => emrMintToken($uName, $kdProfile, $jwtKey));
+                $tokenCandidates[] = array('label' => 'buatan:' . $uName, 'token' => emrMintToken($uName, $kdProfile, $jwtKey, 120, $jwtAlg));
             }
             $diag[] = array('api', 'kandidat token buatan: ' . implode(', ', $minted));
         } catch (Exception $e) {
@@ -1443,8 +1454,39 @@ if ($qSearch !== '') {
     }));
 }
 
-// token untuk link cetak: pakai token yang terbukti valid (bila ada)
+// Token link cetak: utamakan token URL/session atau token yang berhasil dipakai API.
 $tokenCetak = $workingToken !== '' ? $workingToken : ($tokenFromUrl !== '' ? $tokenFromUrl : $tokenDefault);
+
+// Bila TM dibuka tanpa token URL dan data EMR datang dari MongoDB, buat JWT
+// singkat menggunakan JWT_KEY backend dan akun aktif. Tidak menyimpan JWT
+// statis di source; nama akun dapat diatur lewat backend .env TM_JWT_USERNAME.
+if ($tokenCetak === '' && $pdo) {
+    $jwtPrintUsername = isset($env['TM_JWT_USERNAME']) && trim($env['TM_JWT_USERNAME']) !== ''
+        ? trim($env['TM_JWT_USERNAME'])
+        : 'pasa';
+
+    try {
+        $jwtUserStmt = $pdo->prepare("SELECT namauser FROM loginuser_s
+                                      WHERE kdprofile = :kd
+                                        AND LOWER(namauser) = LOWER(:namauser)
+                                        AND statusenabled::text IN ('1','t','true')
+                                      LIMIT 1");
+        $jwtUserStmt->execute(array(
+            ':kd' => $kdProfile,
+            ':namauser' => $jwtPrintUsername,
+        ));
+        $jwtPrintUser = $jwtUserStmt->fetchColumn();
+
+        if ($jwtPrintUser !== false && trim((string) $jwtPrintUser) !== '') {
+            $tokenCetak = emrMintToken((string) $jwtPrintUser, $kdProfile, $jwtKey, 120, $jwtAlg);
+            $diag[] = array('auth', 'JWT cetak sementara dibuat dari akun aktif.');
+        } else {
+            $diag[] = array('auth', 'JWT cetak tidak dibuat: akun tidak aktif atau tidak ditemukan.');
+        }
+    } catch (Exception $e) {
+        $diag[] = array('auth', 'JWT cetak tidak dapat dibuat dari akun aktif.');
+    }
+}
 
 // cetak cepat (kunci HARUS lowercase — dicocokkan dengan strtolower(nama collection))
 // Label tombol dibuat singkat tanpa penjelasan singkatan; nama lengkap hanya
@@ -1522,7 +1564,7 @@ if (isset($latestByCollection['suratpermintaandirawat'])) {
     // (sumber otoritatif — sama dengan modal Edit Tanggal SPRI). Bila REST
     // gagal, coba baca dari dokumen mentah yang sudah ada di memori.
     $spriRestNote = '';
-    $spriDocDates = emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $spriEmrpasienfk, $tokenFromUrl, $spriRestNote);
+    $spriDocDates = emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $spriEmrpasienfk, $tokenFromUrl, $spriRestNote, $jwtAlg);
     $spriAllEmpty = true;
     foreach ($spriDocDates as $v) {
         if ($v !== '') { $spriAllEmpty = false; break; }
