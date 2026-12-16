@@ -109,15 +109,16 @@
 
         .lab-verifier-signature {
             position: absolute;
-            left: 40px;
-            bottom: 22px;
-            max-width: 100px;
-            max-height: 75px;
+            left: 10px;
+            bottom: 18px;
+            max-width: 130px;
+            max-height: 95px;
+            transform-origin: center center;
         }
 
         .lab-doctor-signature-overlay {
             position: absolute;
-            z-index: 1;
+            z-index: 4;
             top: 8px;
             left: -95px;
             width: 100px;
@@ -131,6 +132,7 @@
             bottom: 0;
             max-width: 100px;
             max-height: 75px;
+            transform-origin: center center;
         }
 
         @media print {
@@ -181,6 +183,8 @@
             'examinerSignatureImage' => $examinerSignatureImage ?? null,
             'labStampImage' => $labStampImage ?? null,
             'labStampRotation' => $labStampRotation ?? 0,
+            'examinerSignatureRotation' => $examinerSignatureRotation ?? 0,
+            'doctorSignatureRotation' => $doctorSignatureRotation ?? 0,
             'dataRegis' => $dataRegis,
         ]];
         $isMultiReport = count($reportPages) > 1;
@@ -198,6 +202,8 @@
             $examinerSignatureImage = $reportPage['examinerSignatureImage'] ?? null;
             $labStampImage = $reportPage['labStampImage'] ?? null;
             $labStampRotation = (int) ($reportPage['labStampRotation'] ?? 0);
+            $examinerSignatureRotation = (int) ($reportPage['examinerSignatureRotation'] ?? 0);
+            $doctorSignatureRotation = (int) ($reportPage['doctorSignatureRotation'] ?? 0);
             $dataRegis = $reportPage['dataRegis'];
         @endphp
         <div class="report-page{{ $isMultiReport ? ' report-page-multi' : '' }}" style="{{ $loop->last ? '' : 'page-break-after: always;' }}">
@@ -207,7 +213,7 @@
                 <tbody>
                     <tr>
                         <td width="100%">
-                            <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
+                            <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: 8px;">
                                 <tr>
                                     <td style="text-align:center" width="10%" rowspan="2">
                                         @if (!empty($res['monochrome']))
@@ -226,8 +232,10 @@
                                 </tr>
                                 <tr>
                                     <td class="text-center" style="text-align:center;">
-                                        <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                            {{ 'Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab Garut, Garut, Jawa Barat 02625705007 email: rsudmalangbonggarut@gmail.com' }}
+                                        <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;line-height:1.25;color:#000000">
+                                            Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab. Garut, Jawa Barat<br>
+                                            02625705007<br>
+                                            E-mail: rsudmalangbonggarut@gmail.com
                                         </span>
                                     </td>
                                 </tr>
@@ -465,7 +473,7 @@
                                     @endif
                                     @if (!empty($examinerSignatureImage))
                                         <div class="lab-verifier-signature-overlay">
-                                            <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" alt="Tanda tangan pemeriksa laboratorium">
+                                            <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" style="transform: rotate({{ $examinerSignatureRotation }}deg);" alt="Tanda tangan pemeriksa laboratorium">
                                         </div>
                                     @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
@@ -486,7 +494,7 @@
                                     <img src="data:image/png;base64, {!! $ttedokterverif !!}" class="lab-code-image lab-doctor-code" alt="Kode verifikasi dokter">
                                     @if (!empty($doctorSignatureImage))
                                         <div class="lab-doctor-signature-overlay">
-                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" alt="Tanda tangan dokter laboratorium">
+                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" style="transform: rotate({{ $doctorSignatureRotation }}deg);" alt="Tanda tangan dokter laboratorium">
                                         </div>
                                     @endif
                                 </div>

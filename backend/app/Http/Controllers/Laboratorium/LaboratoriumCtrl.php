@@ -1808,7 +1808,9 @@ class LaboratoriumCtrl extends Controller
         $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
         $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
         $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
-        $labStampRotation = random_int(1, 8) * (random_int(0, 1) === 0 ? -1 : 1);
+        $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
+        $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+        $doctorSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
 
         $pageWidth = 950;
         $dataReport = array(
@@ -1841,6 +1843,8 @@ class LaboratoriumCtrl extends Controller
                     'examinerSignatureImage' => $examinerSignatureImage,
                     'labStampImage' => $labStampImage,
                     'labStampRotation' => $labStampRotation,
+                    'examinerSignatureRotation' => $examinerSignatureRotation,
+                    'doctorSignatureRotation' => $doctorSignatureRotation,
                     'dataRegis' => $dataRegis
                 )
             );
@@ -2082,7 +2086,9 @@ class LaboratoriumCtrl extends Controller
             $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
             $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
             $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
-            $labStampRotation = random_int(1, 8) * (random_int(0, 1) === 0 ? -1 : 1);
+            $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
+            $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+            $doctorSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
 
             $dataReport = [
                 'namaprofile' => $profile->namalengkap,
@@ -2105,6 +2111,8 @@ class LaboratoriumCtrl extends Controller
                 'examinerSignatureImage' => $examinerSignatureImage,
                 'labStampImage' => $labStampImage,
                 'labStampRotation' => $labStampRotation,
+                'examinerSignatureRotation' => $examinerSignatureRotation,
+                'doctorSignatureRotation' => $doctorSignatureRotation,
                 'dataRegis' => $dataRegis,
             ];
             if ($combinedPdf) {

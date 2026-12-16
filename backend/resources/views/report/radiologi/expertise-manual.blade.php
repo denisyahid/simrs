@@ -34,7 +34,7 @@
             overflow: visible;
         }
 
-        /* Keep the stamp/signature group to the right; Dr Dicky's signature tucks under the stamp. */
+        /* Keep the mark group to the right, with the signature above the stamp and QR code. */
         .radiologist-code {
             position: absolute;
             z-index: 1;
@@ -75,12 +75,13 @@
             bottom: 46px;
             max-width: 130px;
             max-height: 85px;
+            transform-origin: center center;
         }
 
-        /* Place Dr Dicky's signature partly under the stamp (about 30% overlap). */
+        /* Dr Dicky's signature sits left of the stamp and overlaps half of it. */
         .radiologist-signature-dicky {
-            z-index: 1;
-            left: -85px;
+            z-index: 3;
+            left: -55px;
             right: auto;
             bottom: 35px;
         }
@@ -234,7 +235,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg);" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>
