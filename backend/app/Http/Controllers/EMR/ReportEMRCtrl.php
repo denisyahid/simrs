@@ -458,6 +458,15 @@ class ReportEMRCtrl extends Controller
             abort(404, 'Tidak ada dokumen rekam medis yang dapat digabungkan.');
         }
 
+        // PDFMerger::addString() writes each input PDF beneath storage/tmp.
+        $pdfTempDirectory = storage_path('tmp');
+        if (!File::isDirectory($pdfTempDirectory)) {
+            File::makeDirectory($pdfTempDirectory, 0775, true, true);
+        }
+        if (!File::isDirectory($pdfTempDirectory) || !is_writable($pdfTempDirectory)) {
+            abort(500, 'Direktori sementara untuk penggabungan PDF tidak tersedia atau tidak dapat ditulisi.');
+        }
+
         $pdfMerger = PDFMerger::init();
         foreach ($pdfContents as $pdfContent) {
             $pdfMerger->addString($pdfContent, 'all');
