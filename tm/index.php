@@ -1121,7 +1121,7 @@ $resetUrl = '?' . $resetQuery;
                             $linkBilling = "/service/kasir/billing/report/rincian-biaya?noregistrasi=" . urlencode($row['noregistrasi']) . "&bangsa=" . urlencode($row['bangsa'] ?? 'WNI') . "&user=" . urlencode($userCetak) . "&kdprofile=" . $kdProfile . "&token=" . urlencode($token);
                             $linkRekamMedis = '';
                             if (!empty($row['noregistrasi']) && !empty($norec_pd) && $token !== '') {
-                                $linkRekamMedis = '/service/emr/cetak-all-rekam-medis?' . http_build_query(array(
+                                $linkRekamMedis = 'http://192.168.22.251:8002/service/emr/cetak-all-rekam-medis?' . http_build_query(array(
                                     'noregistrasi' => $row['noregistrasi'],
                                     'norec_pd' => $norec_pd,
                                     'user' => $userCetak,
