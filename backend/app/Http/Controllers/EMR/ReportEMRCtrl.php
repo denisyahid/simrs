@@ -331,7 +331,19 @@ class ReportEMRCtrl extends Controller
             'bangsa' => !empty($registration->bangsa) ? $registration->bangsa : 'WNI',
             'pdf' => 'true',
         ]);
-        $pdfContents = [];
+        // Add each generated PDF to the merger immediately. This keeps all
+        // source PDFs from being retained in memory until every section has
+        // finished rendering, which can otherwise stall large combined reports.
+        $pdfTempDirectory = storage_path('tmp');
+        if (!File::isDirectory($pdfTempDirectory)) {
+            File::makeDirectory($pdfTempDirectory, 0775, true, true);
+        }
+        if (!File::isDirectory($pdfTempDirectory) || !is_writable($pdfTempDirectory)) {
+            abort(500, 'Direktori sementara untuk penggabungan PDF tidak tersedia atau tidak dapat ditulisi.');
+        }
+
+        $pdfMerger = PDFMerger::init();
+        $pdfCount = 0;
 
         // Keep the sequence in sync with the requested combined-record order.
         $emrCollections = [
@@ -371,7 +383,9 @@ class ReportEMRCtrl extends Controller
                 }
 
                 $emrPdf = $this->cetakEMR($collection, new Request($emrParams));
-                $this->appendCombinedPdf($pdfContents, $emrPdf, $collection);
+                $this->appendCombinedPdf($pdfMerger, $emrPdf, $collection);
+                $pdfCount++;
+                unset($emrPdf, $emrParams);
             } catch (\MongoDB\Driver\Exception\Exception $exception) {
                 \Illuminate\Support\Facades\Log::error(
                     'MongoDB EMR source unavailable while building the combined record PDF.',
@@ -400,7 +414,9 @@ class ReportEMRCtrl extends Controller
                 $deathParams['norec'] = $registration->norec;
                 $deathParams['norec_sk'] = $suratKematian->norec;
                 $deathCertificate = App::make(ReportCtrl::class)->cetakSuratKematian(new Request($deathParams));
-                $this->appendCombinedPdf($pdfContents, $deathCertificate, 'Surat kematian');
+                $this->appendCombinedPdf($pdfMerger, $deathCertificate, 'Surat kematian');
+                $pdfCount++;
+                unset($deathCertificate, $deathParams);
             }
         }
 
@@ -422,7 +438,9 @@ class ReportEMRCtrl extends Controller
         if ($hasLabResults) {
             $labParams = $commonParams;
             $labResults = App::make(LaboratoriumCtrl::class)->cetakHasilLabManualAll(new Request($labParams));
-            $this->appendCombinedPdf($pdfContents, $labResults, 'Hasil laboratorium');
+            $this->appendCombinedPdf($pdfMerger, $labResults, 'Hasil laboratorium');
+            $pdfCount++;
+            unset($labResults, $labParams);
         }
 
         // Include each radiology expertise in chronological order, if available.
@@ -467,7 +485,9 @@ class ReportEMRCtrl extends Controller
                 }
 
                 $radiologyPdf = $radiologyController->cetakExpertiseManual(new Request($radiologyParams));
-                $this->appendCombinedPdf($pdfContents, $radiologyPdf, 'Hasil radiologi');
+                $this->appendCombinedPdf($pdfMerger, $radiologyPdf, 'Hasil radiologi');
+                $pdfCount++;
+                unset($radiologyPdf, $radiologyParams);
             }
         }
 
@@ -481,25 +501,14 @@ class ReportEMRCtrl extends Controller
         if (is_object($billingPdf) && method_exists($billingPdf, 'setPaper')) {
             $billingPdf->setPaper('letter', 'portrait');
         }
-        $this->appendCombinedPdf($pdfContents, $billingPdf, 'Billing');
+        $this->appendCombinedPdf($pdfMerger, $billingPdf, 'Billing');
+        $pdfCount++;
+        unset($billingPdf, $billingParams);
 
-        if (empty($pdfContents)) {
+        if ($pdfCount === 0) {
             abort(404, 'Tidak ada dokumen rekam medis yang dapat digabungkan.');
         }
 
-        // PDFMerger::addString() writes each input PDF beneath storage/tmp.
-        $pdfTempDirectory = storage_path('tmp');
-        if (!File::isDirectory($pdfTempDirectory)) {
-            File::makeDirectory($pdfTempDirectory, 0775, true, true);
-        }
-        if (!File::isDirectory($pdfTempDirectory) || !is_writable($pdfTempDirectory)) {
-            abort(500, 'Direktori sementara untuk penggabungan PDF tidak tersedia atau tidak dapat ditulisi.');
-        }
-
-        $pdfMerger = PDFMerger::init();
-        foreach ($pdfContents as $pdfContent) {
-            $pdfMerger->addString($pdfContent, 'all');
-        }
         $pdfMerger->merge();
         // PDFMerger::stream() sends bytes directly and returns an empty string;
         // output() returns the binary data for a normal Laravel response.
@@ -515,8 +524,8 @@ class ReportEMRCtrl extends Controller
         ]);
     }
 
-    /** Add a generated PDF response/wrapper to the combined PDF list. */
-    private function appendCombinedPdf(array &$pdfContents, $result, $section)
+    /** Add a generated PDF response/wrapper to the in-progress merger. */
+    private function appendCombinedPdf($pdfMerger, $result, $section)
     {
         if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
             $content = $result->getContent();
@@ -546,7 +555,7 @@ class ReportEMRCtrl extends Controller
             }
         }
 
-        $pdfContents[] = $content;
+        $pdfMerger->addString($content, 'all');
     }
 
     public function cetakResumeRJ(Request $request)
