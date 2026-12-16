@@ -1943,7 +1943,7 @@ class ReportEMRCtrl extends Controller
                 : 'report.emr.' . $collection;
             $pdf = App::make('dompdf.wrapper');
             if ($monochrome) {
-                $pdf->setOption('isRemoteEnabled', false);
+                $pdf->setOptions(['isRemoteEnabled' => false]);
             }
             $pdf->setPaper('A4', 'portrait');
             $pdf->loadView($blade, [
@@ -2402,7 +2402,7 @@ class ReportEMRCtrl extends Controller
 
                 $pdf = App::make('dompdf.wrapper');
                 if ($monochrome) {
-                    $pdf->setOption('isRemoteEnabled', false);
+                    $pdf->setOptions(['isRemoteEnabled' => false]);
                 }
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
@@ -2592,7 +2592,7 @@ class ReportEMRCtrl extends Controller
                 // dd($data);
                 $pdf = App::make('dompdf.wrapper');
                 if ($monochrome) {
-                    $pdf->setOption('isRemoteEnabled', false);
+                    $pdf->setOptions(['isRemoteEnabled' => false]);
                 }
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
@@ -3340,7 +3340,7 @@ class ReportEMRCtrl extends Controller
                 // return $qrcode2;
                 $pdf = App::make('dompdf.wrapper');
                 if ($monochrome) {
-                    $pdf->setOption('isRemoteEnabled', false);
+                    $pdf->setOptions(['isRemoteEnabled' => false]);
                 }
 
                 // Set paper size

@@ -2091,7 +2091,7 @@ class ReportCtrl extends Controller
         if ($res['pdf'] == 'true') {
             $pdf = App::make('dompdf.wrapper');
             if ($res['monochrome']) {
-                $pdf->setOption('isRemoteEnabled', false);
+                $pdf->setOptions(['isRemoteEnabled' => false]);
             }
             $pdf->loadView(
                 'report.pendaftaran.suratkematian',

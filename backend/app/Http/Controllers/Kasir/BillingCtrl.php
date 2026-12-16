@@ -1248,7 +1248,7 @@ class BillingCtrl extends Controller
         if ($res['pdf'] == 'true') {
             $pdf = App::make('dompdf.wrapper');
             if ($res['monochrome']) {
-                $pdf->setOption('isRemoteEnabled', false);
+                $pdf->setOptions(['isRemoteEnabled' => false]);
             }
             $pdf->loadView(
                 $blade . '-dom',
@@ -1269,7 +1269,7 @@ class BillingCtrl extends Controller
             $res['storage']  = true;
             $pdf = App::make('dompdf.wrapper');
             if ($res['monochrome']) {
-                $pdf->setOption('isRemoteEnabled', false);
+                $pdf->setOptions(['isRemoteEnabled' => false]);
             }
             $pdf->loadView(
                 $blade,
