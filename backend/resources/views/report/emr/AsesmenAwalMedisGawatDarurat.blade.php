@@ -69,7 +69,7 @@
 @endsection
 
 @php
-    function convertToWITA($utcTime) {
+    function asesmenAwalConvertToWITA($utcTime) {
         if (empty($utcTime)) {
             return '-';
         }
@@ -82,7 +82,7 @@
             return '-';
         }
     }
-    function UTCtoID($utcTime) {
+    function asesmenAwalUTCtoID($utcTime) {
         if (empty($utcTime)) {
             return '-';
         }
@@ -94,24 +94,24 @@
             return '-';
         }
     }
-    function isConvertedToRegularDate($date) {
+    function asesmenAwalIsConvertedToRegularDate($date) {
         // Contoh: Cek format tanggal yang sudah dikonversi
         return preg_match('/\d{2}-\d{2}-\d{4}/', $date);
     }
 
-    function convertToRegularDate($isoDateString)
+    function asesmenAwalConvertToRegularDate($isoDateString)
     {
         $date = new DateTime($isoDateString);
         return $date->format('d-m-Y');
     }
 
-    function convertToRegularTime($isoDateString)
+    function asesmenAwalConvertToRegularTime($isoDateString)
     {
         $date = new DateTime($isoDateString);
         return $date->format('H:i');
     }
 
-    function formatKU($data)
+    function asesmenAwalFormatKU($data)
     {
         switch ($data) {
             case 1:
@@ -128,7 +128,7 @@
         }
     }
 
-    function formatAllo($data)
+    function asesmenAwalFormatAllo($data)
     {
         switch ($data) {
             case 1:
@@ -165,32 +165,32 @@
                 <tr>
                     <td style="width: 33%;border-right: 1px solid black">
                         <b>Tanggal</b>
-                        {{-- {{ isset($data['DtanggalForm']) ? ': ' . convertToRegularDate($data['DtanggalForm']) : '-' }} --}}
-                        {{-- {{ isset($data['DtanggalForm']) ? ': ' . UTCtoID($data['DtanggalForm']) : '-' }} --}}
+                        {{-- {{ isset($data['DtanggalForm']) ? ': ' . asesmenAwalConvertToRegularDate($data['DtanggalForm']) : '-' }} --}}
+                        {{-- {{ isset($data['DtanggalForm']) ? ': ' . asesmenAwalUTCtoID($data['DtanggalForm']) : '-' }} --}}
                         {{ isset($data['DtanggalForm'])
-                            ? (isConvertedToRegularDate($data['DtanggalForm'])
-                                ? ': ' . convertToRegularDate($data['DtanggalForm'])
-                                : ': ' . UTCtoID($data['DtanggalForm']))
+                            ? (asesmenAwalIsConvertedToRegularDate($data['DtanggalForm'])
+                                ? ': ' . asesmenAwalConvertToRegularDate($data['DtanggalForm'])
+                                : ': ' . asesmenAwalUTCtoID($data['DtanggalForm']))
                             : '-'
                         }}
 
                     </td>
                     {{-- <td style="width: 33%;border-right: 1px solid black">
                         <b>Jam Kedatangan</b>
-                        {{ isset($data['HjamKedatangan']) ? ': ' . convertToRegularTime($data['HjamKedatangan']) : '-' }}
+                        {{ isset($data['HjamKedatangan']) ? ': ' . asesmenAwalConvertToRegularTime($data['HjamKedatangan']) : '-' }}
                         WIB
                     </td>
                     <td style="width: 33%;">
-                        <b>Jam Triage</b> {{ isset($data['HjamAW']) ? ': ' . convertToRegularTime($data['HjamAW']) : '-' }}
+                        <b>Jam Triage</b> {{ isset($data['HjamAW']) ? ': ' . asesmenAwalConvertToRegularTime($data['HjamAW']) : '-' }}
                         WIB
                     </td> --}}
                     <td style="width: 33%;border-right: 1px solid black">
                         <b>Jam Kedatangan</b>
-                        {{ isset($data['HjamKedatangan']) ? ': ' . convertToWITA($data['HjamKedatangan']) : '-' }}
+                        {{ isset($data['HjamKedatangan']) ? ': ' . asesmenAwalConvertToWITA($data['HjamKedatangan']) : '-' }}
                         WIB
                     </td>
                     <td style="width: 33%;">
-                        <b>Jam Triage</b> {{ isset($data['HjamAW']) ? ': ' . convertToWITA($data['HjamAW']) : '-' }}
+                        <b>Jam Triage</b> {{ isset($data['HjamAW']) ? ': ' . asesmenAwalConvertToWITA($data['HjamAW']) : '-' }}
                         WIB
                     </td>
                 </tr>
@@ -202,7 +202,7 @@
             <table class="fnt">
                 <tr>
                     <td>
-                        <b>Alloanamnesis</b> : {{ isset($data['Select_Allo']) ? formatAllo($data['Select_Allo']) : '-' }}
+                        <b>Alloanamnesis</b> : {{ isset($data['Select_Allo']) ? asesmenAwalFormatAllo($data['Select_Allo']) : '-' }}
                         {{ isset($data['TBLainnya_Allo']) ? ', ' . $data['TBLainnya_Allo'] : '' }}
                     </td>
                 </tr>
@@ -281,7 +281,7 @@
                 </tr>
                 <tr>
                     <td style="width: 25%">
-                        Keadaan Umum : {{ isset($data['keadaanumum']) ? formatKU($data['keadaanumum']) : '-' }}
+                        Keadaan Umum : {{ isset($data['keadaanumum']) ? asesmenAwalFormatKU($data['keadaanumum']) : '-' }}
                     </td>
                     <td style="width: 25%">
                         GCS : E {{ isset($data['TBeGCS']) ? $data['TBeGCS'] : '-' }} V
@@ -610,11 +610,11 @@
     </tr>
     <tr>
         <td style="border-top: 1px solid black;font-size:9pt;padding:3px" align="center">
-            {{-- Garut, {{ isset($data['DtanggalForm']) ? convertToRegularDate($data['DtanggalForm']) : '-' }} --}}
+            {{-- Garut, {{ isset($data['DtanggalForm']) ? asesmenAwalConvertToRegularDate($data['DtanggalForm']) : '-' }} --}}
             Garut, {{ isset($data['DtanggalForm'])
-                ? (isConvertedToRegularDate($data['DtanggalForm'])
-                    ? ': ' . convertToRegularDate($data['DtanggalForm'])
-                    : ': ' . UTCtoID($data['DtanggalForm']))
+                ? (asesmenAwalIsConvertedToRegularDate($data['DtanggalForm'])
+                    ? ': ' . asesmenAwalConvertToRegularDate($data['DtanggalForm'])
+                    : ': ' . asesmenAwalUTCtoID($data['DtanggalForm']))
                 : '-'
             }}
             <br><img style="width: 140px;height: 140px;" src="data:image/png;base64, {!! $qrcode !!}"><br>

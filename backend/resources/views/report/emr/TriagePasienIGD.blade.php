@@ -55,19 +55,19 @@
 @endsection
 
 @php
-    function convertToRegularDate($isoDateString)
+    function triageConvertToRegularDate($isoDateString)
     {
         $date = new DateTime($isoDateString);
         return $date->format('d-m-Y');
     }
 
-    function convertToRegularTime($isoDateString)
+    function triageConvertToRegularTime($isoDateString)
     {
         $date = new DateTime($isoDateString);
         return $date->format('H:i');
     }
 
-    function formatKU($ku)
+    function triageFormatKU($ku)
     {
         switch ($ku) {
             case 1:
@@ -91,14 +91,14 @@
             <table class="pd">
                 <td style="width: 33%;border-right: 1px solid black">
                     Tanggal
-                    {{ isset($data['DTanggalKedatangan']) ? ': ' . convertToRegularDate($data['DTanggalKedatangan']) : '-' }}
+                    {{ isset($data['DTanggalKedatangan']) ? ': ' . triageConvertToRegularDate($data['DTanggalKedatangan']) : '-' }}
                 </td>
                 <td style="width: 33%;border-right: 1px solid black">
                     Jam Kedatangan
-                    {{ isset($data['TjamKedatangan']) ? ': ' . convertToRegularTime($data['TjamKedatangan']) : '-' }} WIB
+                    {{ isset($data['TjamKedatangan']) ? ': ' . triageConvertToRegularTime($data['TjamKedatangan']) : '-' }} WIB
                 </td>
                 <td style="width: 33%;">
-                    Jam Triage {{ isset($data['TjamTriage']) ? ': ' . convertToRegularTime($data['TjamTriage']) : '-' }}
+                    Jam Triage {{ isset($data['TjamTriage']) ? ': ' . triageConvertToRegularTime($data['TjamTriage']) : '-' }}
                     WIB
                 </td>
             </table>
@@ -235,7 +235,7 @@
                 <tr>
                     <td style="border-top:1px solid black" colspan="4">
                         <span class="bold">
-                            Keadaan umum : <span style="font-weight: lighter">{{ isset($data['keadaanumum']) ? formatKU($data['keadaanumum']) : '-' }}</span>
+                            Keadaan umum : <span style="font-weight: lighter">{{ isset($data['keadaanumum']) ? triageFormatKU($data['keadaanumum']) : '-' }}</span>
                         </span><br>
                         <span class="bold">GCS : </span><span><b>E</b> {{ isset($data['TBeGCS']) ? $data['TBeGCS'] : '-' }} <b>V</b> {{ isset($data['TBvGCS']) ? $data['TBvGCS'] : '-' }} <b>M</b> {{ isset($data['TBmGCS']) ? $data['TBmGCS'] : '-' }}</span><br>
                         <span class="bold">Tanda-tanda Vital</span><br>
@@ -255,7 +255,7 @@
                                 <td width="60%" colspan="3"></td>
                                 <td style="text-align: center" width="40%">
                                     <br>
-                                    Garut, {{ isset($data['DTanggalKedatangan']) ? ': ' . convertToRegularDate($data['DTanggalKedatangan']) : '-' }}
+                                    Garut, {{ isset($data['DTanggalKedatangan']) ? ': ' . triageConvertToRegularDate($data['DTanggalKedatangan']) : '-' }}
                                 </td>
                             </tr>
                             <tr>
