@@ -1830,7 +1830,11 @@ class ReportEMRCtrl extends Controller
 
             $dataQR2 = $this->generateDataQR($data[0], $collection, 'dokumen.signature', ['a' => '0'], ['dpjp' => isset($data['dokterBedah']['label']) ? $data['dokterBedah']['label'] : ''], 5, 130);
             $profile = $this->profile();
-            $blade = 'report.emr.' . $collection;
+            // The Mongo collection is lower-camel-case, while the Blade filename
+            // is capitalized on Linux filesystems.
+            $blade = $collection === 'laporanOperasi'
+                ? 'report.emr.LaporanOperasi'
+                : 'report.emr.' . $collection;
             $pdf = App::make('dompdf.wrapper');
             $pdf->setPaper('A4', 'portrait');
             $pdf->loadView($blade, [
