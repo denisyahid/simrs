@@ -22,17 +22,19 @@
         }
 
         .examiner-signature {
-            text-align: center;
+            text-align: right;
         }
 
         .radiology-mark-layout {
             position: relative;
-            width: 100%;
+            width: 190px;
             height: 170px;
+            margin-left: auto;
+            margin-right: 0;
             overflow: visible;
         }
 
-        /* Keep the stamp/signature group above the QR, with signature above stamp. */
+        /* Keep the stamp/signature group to the right; Dr Dicky's signature tucks under the stamp. */
         .radiologist-code {
             position: absolute;
             z-index: 1;
@@ -57,7 +59,7 @@
 
         .radiology-stamp {
             position: absolute;
-            z-index: 1;
+            z-index: 2;
             right: 0;
             bottom: 0;
             display: block;
@@ -71,8 +73,16 @@
             z-index: 3;
             right: 0;
             bottom: 46px;
-            max-width: 96px;
-            max-height: 58px;
+            max-width: 130px;
+            max-height: 85px;
+        }
+
+        /* Place Dr Dicky's signature partly under the stamp (about 30% overlap). */
+        .radiologist-signature-dicky {
+            z-index: 1;
+            left: -85px;
+            right: auto;
+            bottom: 35px;
         }
     </style>
 @endsection
@@ -86,6 +96,7 @@
     } else {
         $raw->jeniskelamin = '-';
     }
+    $isDickyRadiologist = stripos((string) ($raw->dokterrad ?? ''), 'dicky') !== false;
 @endphp
 
 @section('content')
@@ -223,7 +234,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>

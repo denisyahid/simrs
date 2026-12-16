@@ -110,18 +110,18 @@
         .lab-verifier-signature {
             position: absolute;
             left: 40px;
-            bottom: 26px;
-            max-width: 70px;
-            max-height: 58px;
+            bottom: 22px;
+            max-width: 100px;
+            max-height: 75px;
         }
 
         .lab-doctor-signature-overlay {
             position: absolute;
             z-index: 1;
-            top: 16px;
-            left: -65px;
-            width: 70px;
-            height: 58px;
+            top: 8px;
+            left: -95px;
+            width: 100px;
+            height: 75px;
             overflow: visible;
         }
 
@@ -129,8 +129,8 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            max-width: 70px;
-            max-height: 58px;
+            max-width: 100px;
+            max-height: 75px;
         }
 
         @media print {
@@ -209,7 +209,7 @@
                         <td width="100%">
                             <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
                                 <tr>
-                                    <td style="text-align:center" width="10%" rowspan="3">
+                                    <td style="text-align:center" width="10%" rowspan="2">
                                         @if (!empty($res['monochrome']))
                                             <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" border="0" style="margin-top: -20px;" alt="Logo RSUD Malangbong">
                                         @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))

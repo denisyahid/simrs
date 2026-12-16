@@ -180,7 +180,7 @@
                 <td width="100%">
                     <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
                         <tr>
-                            <td style="text-align:center" width="10%" rowspan="3">
+                            <td style="text-align:center" width="10%" rowspan="2">
                                 @if (!empty($res['monochrome']))
                                     <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" height="80px" border="0" style="display: block; margin: -20px auto 0;" alt="Logo RSUD Malangbong">
                                 @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
@@ -190,15 +190,15 @@
                                 @endif
                             </td>
                             <td class="text-center">
-                                <span style="font-size: 30pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                    {{ strtoupper($profile->namapemerintah) }}
+                                <span style="display:block;text-align:center;font-size: 30pt;font-weight: 600;letter-spacing: 0px;color:#000000">
+                                    {{ strtoupper($profile->namapemerintahan ?? $profile->namapemerintah ?? 'UOBK RSUD MALANGBONG') }}
                                 </span>
                             </td>
                         </tr>
                         <tr>
                             <td class="text-center">
-                                <span style="font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                    {{$profile->alamatlengkap}} <br> {{$profile->fixedphone}} <br> email : rsudmalangbonggarut@gmail.com
+                                <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
+                                    {{ 'Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab Garut, Garut, Jawa Barat 02625705007 email: rsudmalangbonggarut@gmail.com' }}
                                 </span>
                             </td>
                         </tr>

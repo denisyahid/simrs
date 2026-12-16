@@ -19,6 +19,11 @@
             font-size: 11pt;
         }
 
+        .spri-page {
+            box-sizing: border-box;
+            padding: 12pt 14pt 0;
+        }
+
         .record-strip,
         .record-strip td,
         .spri-header,
@@ -222,6 +227,7 @@
     @php
         use Carbon\Carbon;
     @endphp
+    <div class="spri-page">
     <table class="record-strip" cellspacing="0" cellpadding="0">
         <tbody>
             <tr>
@@ -582,6 +588,7 @@
             </tr>
         </tbody>
     </table>
+    </div>
 </body>
 
 </html>
