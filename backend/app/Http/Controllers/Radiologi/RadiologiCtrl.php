@@ -30,7 +30,6 @@ use Illuminate\Support\Facades\Storage;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
-use Webklex\PDFMerger\Facades\PDFMergerFacade as PDFMerger;
 
 class RadiologiCtrl extends Controller
 {
@@ -1009,7 +1008,9 @@ class RadiologiCtrl extends Controller
                 }
             }
 
-            $pdfMerger = PDFMerger::init();
+            // The PDFMerger facade is a shared singleton. Use a fresh instance so
+            // this nested merge cannot reset the combined report's merger state.
+            $pdfMerger = new \Webklex\PDFMerger\PDFMerger(App::make('files'));
             foreach ($pdfFiles as $pdfPath) {
                 $pdfMerger->addPDF($pdfPath, 'all');
             }

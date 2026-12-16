@@ -348,7 +348,9 @@ class ReportEMRCtrl extends Controller
             abort(500, 'Direktori sementara untuk penggabungan PDF tidak tersedia atau tidak dapat ditulisi.');
         }
 
-        $pdfMerger = PDFMerger::init();
+        // The facade is singleton-bound; keep this request's combined merge isolated
+        // from nested radiology merges that use the same package.
+        $pdfMerger = new \Webklex\PDFMerger\PDFMerger(App::make('files'));
         $pdfCount = 0;
         $combinedPdfTempPaths = [];
         register_shutdown_function(function () use (&$combinedPdfTempPaths) {
