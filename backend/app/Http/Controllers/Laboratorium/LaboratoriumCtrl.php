@@ -1833,6 +1833,7 @@ class LaboratoriumCtrl extends Controller
                     'res' => $res,
                     'tte' => $qrcode,
                     'ttepegawaiverif' => $qrcodepegawaiverif,
+                    'ttedokterverif' => $qrcode,
                     'doctorSignatureImage' => $doctorSignatureImage,
                     'labStampImage' => $labStampImage,
                     'dataRegis' => $dataRegis
@@ -2091,6 +2092,7 @@ class LaboratoriumCtrl extends Controller
                 'res' => ['pdf' => true, 'monochrome' => $monochrome],
                 'tte' => $qrcode,
                 'ttepegawaiverif' => $qrcodepegawaiverif,
+                'ttedokterverif' => $qrcode,
                 'doctorSignatureImage' => $doctorSignatureImage,
                 'labStampImage' => $labStampImage,
                 'dataRegis' => $dataRegis,

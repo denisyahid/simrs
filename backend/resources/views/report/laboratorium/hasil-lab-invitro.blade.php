@@ -62,37 +62,54 @@
         }
 
         .lab-code-image {
+            position: relative;
             display: block;
             width: 80px;
             height: 90px;
         }
 
-        .lab-marks-overlay {
-            position: absolute;
+        .lab-verifier-code {
             z-index: 2;
-            top: 9px;
-            left: -64px;
-            width: 72px;
-            height: 72px;
+        }
+
+        .lab-doctor-code {
+            z-index: 1;
+        }
+
+        .lab-stamp-overlay {
+            position: absolute;
+            z-index: 1;
+            top: -30px;
+            left: -120px;
+            width: 150px;
+            height: 150px;
             overflow: visible;
         }
 
         .lab-stamp-image {
             position: absolute;
-            z-index: 1;
             right: 0;
             bottom: 0;
-            width: 72px;
-            height: 72px;
+            width: 150px;
+            height: 150px;
+        }
+
+        .lab-doctor-signature-overlay {
+            position: absolute;
+            z-index: 2;
+            top: 16px;
+            left: -65px;
+            width: 70px;
+            height: 58px;
+            overflow: visible;
         }
 
         .lab-doctor-signature {
             position: absolute;
-            z-index: 2;
             right: 0;
-            bottom: 16px;
-            max-width: 72px;
-            max-height: 54px;
+            bottom: 0;
+            max-width: 70px;
+            max-height: 58px;
         }
 
         @media print {
@@ -129,6 +146,7 @@
             'res' => $res ?? [],
             'tte' => $tte ?? '',
             'ttepegawaiverif' => $ttepegawaiverif ?? '',
+            'ttedokterverif' => $ttedokterverif ?? '',
             'doctorSignatureImage' => $doctorSignatureImage ?? null,
             'labStampImage' => $labStampImage ?? null,
             'dataRegis' => $dataRegis,
@@ -143,6 +161,7 @@
             $res = $reportPage['res'] ?? ['pdf' => true];
             $tte = $reportPage['tte'] ?? '';
             $ttepegawaiverif = $reportPage['ttepegawaiverif'] ?? '';
+            $ttedokterverif = $reportPage['ttedokterverif'] ?? '';
             $doctorSignatureImage = $reportPage['doctorSignatureImage'] ?? null;
             $labStampImage = $reportPage['labStampImage'] ?? null;
             $dataRegis = $reportPage['dataRegis'];
@@ -405,15 +424,12 @@
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle">
                                 <div class="lab-code-layout">
-                                    <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image" alt="Kode verifikasi pemeriksa">
-                                    <div class="lab-marks-overlay">
+                                    <div class="lab-stamp-overlay">
                                         @if (!empty($labStampImage))
                                             <img src="{{ $labStampImage }}" class="lab-stamp-image" alt="Cap Laboratorium RSUD Malangbong">
                                         @endif
-                                        @if (!empty($doctorSignatureImage))
-                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" alt="Tanda tangan dokter laboratorium">
-                                        @endif
                                     </div>
+                                    <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
                                 </div>
                                 <br>
                                 <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
@@ -427,7 +443,14 @@
                                 <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ isset($dataRegis->dokterpemeriksa ) ? $dataRegis->dokterpemeriksa : '-'  }}</u></font>
                             </td> --}}
                             <td style="text-align: center;vertical-align: middle">
-                                <div class="lab-code-layout" aria-hidden="true"></div>
+                                <div class="lab-code-layout">
+                                    <img src="data:image/png;base64, {!! $ttedokterverif !!}" class="lab-code-image lab-doctor-code" alt="Kode verifikasi dokter">
+                                    @if (!empty($doctorSignatureImage))
+                                        <div class="lab-doctor-signature-overlay">
+                                            <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" alt="Tanda tangan dokter laboratorium">
+                                        </div>
+                                    @endif
+                                </div>
                                 <br>
                                 <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
                             </td>
