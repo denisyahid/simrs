@@ -141,7 +141,7 @@
 
         .doctor-signature-overlay {
             position: absolute;
-            z-index: 2;
+            z-index: 1;
             top: 50%;
             left: 50%;
             width: 64pt;
@@ -160,7 +160,7 @@
 
         .doctor-signature-code {
             position: absolute;
-            z-index: 1;
+            z-index: 2;
             top: 50%;
             left: 50%;
             width: 48pt;

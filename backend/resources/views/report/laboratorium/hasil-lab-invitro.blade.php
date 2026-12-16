@@ -69,16 +69,16 @@
         }
 
         .lab-verifier-code {
-            z-index: 2;
+            z-index: 3;
         }
 
         .lab-doctor-code {
-            z-index: 1;
+            z-index: 3;
         }
 
         .lab-stamp-overlay {
             position: absolute;
-            z-index: 1;
+            z-index: 2;
             top: -30px;
             left: -120px;
             width: 150px;
@@ -96,7 +96,7 @@
 
         .lab-doctor-signature-overlay {
             position: absolute;
-            z-index: 2;
+            z-index: 1;
             top: 16px;
             left: -65px;
             width: 70px;
