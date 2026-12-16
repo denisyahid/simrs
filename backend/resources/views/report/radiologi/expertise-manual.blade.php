@@ -57,14 +57,15 @@
             overflow: visible;
         }
 
+        /* 25% larger than the original 150px mark, centered within its overlay. */
         .radiology-stamp {
             position: absolute;
             z-index: 2;
-            right: 0;
-            bottom: 0;
+            right: -18.75px;
+            bottom: -18.75px;
             display: block;
-            width: 150px;
-            height: 150px;
+            width: 187.5px;
+            height: 187.5px;
             transform-origin: center center;
         }
 
@@ -72,18 +73,18 @@
             position: absolute;
             z-index: 3;
             right: 0;
-            bottom: 46px;
+            bottom: 35px;
             max-width: 130px;
             max-height: 85px;
             transform-origin: center center;
         }
 
-        /* Dr Dicky's signature overlaps roughly 65% of the stamp. */
+        /* Move Dr Dicky's signature closer to center while keeping its intentional left offset. */
         .radiologist-signature-dicky {
             z-index: 3;
-            left: -32px;
+            left: -18px;
             right: auto;
-            bottom: 35px;
+            bottom: 32px;
         }
     </style>
 @endsection

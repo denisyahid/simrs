@@ -56,7 +56,7 @@
         .lab-code-layout {
             position: relative;
             width: 80px;
-            height: 130px;
+            height: 115px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -77,29 +77,31 @@
             z-index: 3;
         }
 
+        /* Raise the examiner mark layers to clear the closer name line. */
         .lab-stamp-overlay {
             position: absolute;
             z-index: 2;
-            top: -30px;
+            top: -45px;
             left: -120px;
             width: 150px;
             height: 150px;
             overflow: visible;
         }
 
+        /* 25% larger than the original 150px mark; preserve horizontal centering and keep the lower edge above the name. */
         .lab-stamp-image {
             position: absolute;
-            right: 0;
+            right: -18.75px;
             bottom: 0;
-            width: 150px;
-            height: 150px;
+            width: 187.5px;
+            height: 187.5px;
             transform-origin: center center;
         }
 
         .lab-verifier-signature-overlay {
             position: absolute;
             z-index: 3;
-            top: -30px;
+            top: -45px;
             left: -120px;
             width: 150px;
             height: 150px;
@@ -482,7 +484,6 @@
                                     @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
                                 </div>
-                                <br>
                                 <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
                             </td>
                             {{-- <td style="text-align:center"> --}}
@@ -502,7 +503,6 @@
                                         </div>
                                     @endif
                                 </div>
-                                <br>
                                 <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
                             </td>
                         </tr>
