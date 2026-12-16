@@ -1161,7 +1161,7 @@ class BillingCtrl extends Controller
             ->where('ptu.noregistrasi', $r['noregistrasi'])
             ->get();
         $res['total'] = 0;
-        $res['diskon'] = $data[0]->totaldiskon;
+        $res['diskon'] = isset($data[0]) ? $data[0]->totaldiskon : 0;
 
         $temps = [];
         $res['closer'] = "-";

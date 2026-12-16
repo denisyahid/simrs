@@ -22,6 +22,10 @@ use App\Models\Master\Profile;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelLow;
 use App\Http\Controllers\Bridging\BridgingBPJSCtrl;
+use App\Http\Controllers\Kasir\BillingCtrl;
+use App\Http\Controllers\Laboratorium\LaboratoriumCtrl;
+use App\Http\Controllers\Radiologi\RadiologiCtrl;
+use App\Http\Controllers\Report\ReportCtrl;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\File;
@@ -280,6 +284,221 @@ class ReportEMRCtrl extends Controller
         $pasien = $datas['pasien'];
         $profile = $this->profile();
         return view('report.emr.triase', compact('profile', 'data', 'pasien'));
+    }
+
+    /**
+     * Cetak seluruh dokumen utama rekam medis menjadi satu PDF berurutan.
+     */
+    public function cetakAllRekamMedis(Request $request)
+    {
+        $kdProfile = (int) $this->kdProfile;
+        if ($kdProfile <= 0) {
+            abort(401, 'Sesi profil tidak tersedia. Silakan login kembali.');
+        }
+
+        $noregistrasi = trim((string) $request->input('noregistrasi', ''));
+        $norecPd = trim((string) $request->input('norec_pd', ''));
+        if ($noregistrasi === '' || $norecPd === '') {
+            abort(422, 'Nomor registrasi dan data pendaftaran wajib diisi.');
+        }
+
+        $registration = DB::table('pasiendaftar_t as pd')
+            ->join('pasien_m as ps', 'ps.id', '=', 'pd.nocmfk')
+            ->leftJoin('kebangsaan_m as kb', 'kb.id', '=', 'ps.objectkebangsaanfk')
+            ->select('pd.norec', 'pd.noregistrasi', 'kb.name as bangsa')
+            ->where('pd.norec', $norecPd)
+            ->where('pd.noregistrasi', $noregistrasi)
+            ->where('pd.kdprofile', $kdProfile)
+            ->where('pd.statusenabled', true)
+            ->where('ps.statusenabled', true)
+            ->first();
+
+        if (!$registration) {
+            abort(404, 'Data pendaftaran pasien tidak ditemukan.');
+        }
+
+        $user = trim((string) $request->input('user', ''));
+        if ($user === '') {
+            $user = (string) ($this->getUsername() ?: '');
+        }
+
+        $commonParams = array_merge($request->all(), [
+            'noregistrasi' => $registration->noregistrasi,
+            'norec_pd' => $registration->norec,
+            'user' => $user,
+            'kdprofile' => $kdProfile,
+            'bangsa' => !empty($registration->bangsa) ? $registration->bangsa : 'WNI',
+            'pdf' => 'true',
+        ]);
+        $pdfContents = [];
+
+        // Keep the sequence in sync with the requested combined-record order.
+        $emrCollections = [
+            'SuratPermintaanDirawat',
+            'TriagePasienIGD',
+            'AsesmenAwalMedisGawatDarurat',
+        ];
+        foreach ($emrCollections as $collection) {
+            $emrDocument = DB::connection('mongodb')
+                ->table($collection)
+                ->where('profile.kdprofile', $kdProfile)
+                ->where('statusenabled', true)
+                ->where('registrasi.noregistrasi', $registration->noregistrasi)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            if (!$emrDocument) {
+                continue;
+            }
+
+            $emrParams = $commonParams;
+            if (isset($emrDocument['emrpasienfk'])) {
+                $emrParams['emrpasienfk'] = $emrDocument['emrpasienfk'];
+            }
+            if (isset($emrDocument['id'])) {
+                $emrParams['id'] = $emrDocument['id'];
+            }
+
+            $this->appendCombinedPdf(
+                $pdfContents,
+                $this->cetakEMR($collection, new Request($emrParams)),
+                $collection
+            );
+        }
+
+        // Death certificates use the configured SuratKematian jenis surat.
+        $jenisSuratKematian = (int) $this->settingFix('SuratKematian');
+        if ($jenisSuratKematian > 0) {
+            $suratKematian = DB::table('suratketerangan_t')
+                ->where('pasiendaftarfk', $registration->norec)
+                ->where('kdprofile', $kdProfile)
+                ->where('jenissuratfk', $jenisSuratKematian)
+                ->where('statusenabled', true)
+                ->orderBy('tglsurat', 'desc')
+                ->first();
+
+            if ($suratKematian) {
+                $deathParams = $commonParams;
+                $deathParams['norec'] = $registration->norec;
+                $deathParams['norec_sk'] = $suratKematian->norec;
+                $deathCertificate = App::make(ReportCtrl::class)->cetakSuratKematian(new Request($deathParams));
+                $this->appendCombinedPdf($pdfContents, $deathCertificate, 'Surat kematian');
+            }
+        }
+
+        // The all-lab report already contains every eligible lab result in order.
+        $hasLabResults = DB::table('strukorder_t as so')
+            ->join('pelayananpasien_t as pp', 'pp.strukorderfk', '=', 'so.norec')
+            ->join('hasillaboratorium_t as hh', 'hh.norecpelayanan', '=', 'pp.norec')
+            ->where('so.noregistrasifk', $registration->norec)
+            ->where('so.kdprofile', $kdProfile)
+            ->where('so.keteranganorder', 'Order Laboratorium')
+            ->where('so.statusenabled', true)
+            ->where('pp.kdprofile', $kdProfile)
+            ->where('pp.statusenabled', true)
+            ->where('hh.statusenabled', true)
+            ->whereColumn('pp.noregistrasifk', 'so.norec_apd')
+            ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk')
+            ->exists();
+
+        if ($hasLabResults) {
+            $labParams = $commonParams;
+            $labResults = App::make(LaboratoriumCtrl::class)->cetakHasilLabManualAll(new Request($labParams));
+            $this->appendCombinedPdf($pdfContents, $labResults, 'Hasil laboratorium');
+        }
+
+        // Include each radiology expertise in chronological order, if available.
+        $radiologyResults = DB::table('hasilradiologi_t as hr')
+            ->join('pelayananpasien_t as pp', 'pp.norec', '=', 'hr.pelayananpasienfk')
+            ->join('antrianpasiendiperiksa_t as apd', 'apd.norec', '=', 'pp.noregistrasifk')
+            ->join('pasiendaftar_t as pd', 'pd.norec', '=', 'apd.noregistrasifk')
+            ->join('strukorder_t as so', 'so.norec', '=', 'pp.strukorderfk')
+            ->where('pd.norec', $registration->norec)
+            ->where('so.noregistrasifk', $registration->norec)
+            ->where('pd.kdprofile', $kdProfile)
+            ->where('pd.statusenabled', true)
+            ->where('pp.kdprofile', $kdProfile)
+            ->where('pp.statusenabled', true)
+            ->where('hr.kdprofile', $kdProfile)
+            ->where('hr.statusenabled', true)
+            ->where('so.kdprofile', $kdProfile)
+            ->where('so.keteranganorder', 'Order Radiologi')
+            ->where('so.statusenabled', true)
+            ->select('hr.norec', 'hr.tanggal')
+            ->distinct()
+            ->orderBy('hr.tanggal', 'asc')
+            ->orderBy('hr.norec', 'asc')
+            ->get();
+
+        if ($radiologyResults->isNotEmpty()) {
+            $radiologyController = App::make(RadiologiCtrl::class);
+            foreach ($radiologyResults as $radiologyResult) {
+                $radiologyParams = $commonParams;
+                $radiologyParams['norec'] = $radiologyResult->norec;
+                unset($radiologyParams['echo']);
+
+                $radiologyPdf = $radiologyController->cetakExpertiseManual(new Request($radiologyParams));
+                $this->appendCombinedPdf($pdfContents, $radiologyPdf, 'Hasil radiologi');
+            }
+        }
+
+        // Billing is deliberately appended after lab and radiology.
+        $billingPdf = App::make(BillingCtrl::class)->cetakBilling(new Request($commonParams));
+        $this->appendCombinedPdf($pdfContents, $billingPdf, 'Billing');
+
+        if (empty($pdfContents)) {
+            abort(404, 'Tidak ada dokumen rekam medis yang dapat digabungkan.');
+        }
+
+        $pdfMerger = PDFMerger::init();
+        foreach ($pdfContents as $pdfContent) {
+            $pdfMerger->addString($pdfContent, 'all');
+        }
+        $pdfMerger->merge();
+        $mergedPdf = $pdfMerger->stream();
+        if (!is_string($mergedPdf) || strpos($mergedPdf, '%PDF-') !== 0) {
+            abort(500, 'Gagal menggabungkan dokumen rekam medis.');
+        }
+
+        $safeNoregistrasi = preg_replace('/[^A-Za-z0-9_-]/', '-', $registration->noregistrasi);
+        return response($mergedPdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="rekam-medis-' . $safeNoregistrasi . '.pdf"',
+        ]);
+    }
+
+    /** Add a generated PDF response/wrapper to the combined PDF list. */
+    private function appendCombinedPdf(array &$pdfContents, $result, $section)
+    {
+        if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
+            $content = $result->getContent();
+            if (!is_string($content) && method_exists($result, 'sendContent')) {
+                ob_start();
+                $result->sendContent();
+                $content = ob_get_clean();
+            }
+        } elseif (is_object($result) && method_exists($result, 'output')) {
+            $content = $result->output();
+        } elseif (is_string($result)) {
+            $content = $result;
+        } else {
+            $content = null;
+        }
+
+        if (!is_string($content)) {
+            abort(500, 'Gagal mengambil dokumen PDF ' . $section . '.');
+        }
+
+        if (strncmp($content, '%PDF-', 5) !== 0) {
+            $trimmedContent = ltrim($content);
+            if (strncmp($trimmedContent, '%PDF-', 5) === 0) {
+                $content = $trimmedContent;
+            } else {
+                abort(500, 'Dokumen ' . $section . ' tidak menghasilkan PDF yang valid.');
+            }
+        }
+
+        $pdfContents[] = $content;
     }
 
     public function cetakResumeRJ(Request $request)
@@ -1624,12 +1843,17 @@ class ReportEMRCtrl extends Controller
             }
         }
         if ($collection == 'AsesmenAwalMedisGawatDarurat') {
-            $data = DB::connection('mongodb')
+            $dataQuery = DB::connection('mongodb')
                 ->table('AsesmenAwalMedisGawatDarurat')
                 ->where('profile.kdprofile', $this->kdProfile)
                 ->where('statusenabled', true)
-                ->where('registrasi.noregistrasi', $r['noregistrasi'])
-                ->first();
+                ->where('registrasi.noregistrasi', $r['noregistrasi']);
+            if (isset($r['id']) && $r['id'] !== '' && $r['id'] !== 'null') {
+                $dataQuery->where('id', $r['id']);
+            } else {
+                $dataQuery->orderBy('created_at', 'desc');
+            }
+            $data = $dataQuery->first();
             $dataDOOD = DB::table('antrianpasiendiperiksa_t as apd')
                 ->join('pasiendaftar_t as pd', 'apd.noregistrasifk', '=', 'pd.norec')
                 ->leftjoin('pegawai_m as dod', 'pd.objectpegawaifk_dod', '=', 'dod.id')
@@ -1640,7 +1864,7 @@ class ReportEMRCtrl extends Controller
                 ->first();
 
             // $data['registrasi']['dokter'] = $dataDOOD['dod'];
-            $data['registrasi']['dokter'] = $dataDOOD->dod;
+            $data['registrasi']['dokter'] = $dataDOOD ? $dataDOOD->dod : null;
         }
 
         if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
@@ -1725,13 +1949,18 @@ class ReportEMRCtrl extends Controller
             $data['tanggal'] = $SEP_DATE->tglsep;
 
         }
-        if($collection == 'SuratPermintaanDirawat'){
-            $data = DB::connection('mongodb')
+        if ($collection == 'SuratPermintaanDirawat') {
+            $dataQuery = DB::connection('mongodb')
                 ->table($collection)
                 ->where('profile.kdprofile', $this->kdProfile)
                 ->where('statusenabled', true)
-                ->where('registrasi.noregistrasi', $r['noregistrasi'])
-                ->first();
+                ->where('registrasi.noregistrasi', $r['noregistrasi']);
+            if (isset($r['id']) && $r['id'] !== '' && $r['id'] !== 'null') {
+                $dataQuery->where('id', $r['id']);
+            } else {
+                $dataQuery->orderBy('created_at', 'desc');
+            }
+            $data = $dataQuery->first();
             // dd($data);
 
             // $SEP_DATE = DB::table('pemakaianasuransi_t as pa')
@@ -1741,14 +1970,16 @@ class ReportEMRCtrl extends Controller
             // $data['tanggalRawatInap'] = $SEP_DATE->tglsep;
             // $data['tanggal'] = $SEP_DATE->tglsep;
             // $data['tanggalAdmission'] = $SEP_DATE->tglsep;
-            if($data['registrasi']['kelompokpasien'] !== 'UMUM/PRIBADI'){
+            if (isset($data['registrasi']['kelompokpasien']) && $data['registrasi']['kelompokpasien'] !== 'UMUM/PRIBADI') {
                 $SEP_DATE = DB::table('pemakaianasuransi_t as pa')
                     ->select('pa.tglsep')
                     ->where('pa.noregistrasifk', $data['registrasi']['norec_pd'])
                     ->first();
-                $data['tanggalRawatInap'] = $SEP_DATE->tglsep;
-                $data['tanggal'] = $SEP_DATE->tglsep;
-                $data['tanggalAdmission'] = $SEP_DATE->tglsep;
+                if ($SEP_DATE) {
+                    $data['tanggalRawatInap'] = $SEP_DATE->tglsep;
+                    $data['tanggal'] = $SEP_DATE->tglsep;
+                    $data['tanggalAdmission'] = $SEP_DATE->tglsep;
+                }
             }
 
         }

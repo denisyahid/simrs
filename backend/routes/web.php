@@ -1660,6 +1660,7 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
             Route::get('emr/cetak-lembar-bantu-pengamatan-menyusui', 'cetakLembarBantuPengamatanMenyusui');
             Route::get('emr/cetak/cetak-cppt', 'cetakCPPT');
             Route::get('emr/cetak/cetak-cppt-klaim', 'cetakCPPTKlaim');
+            Route::get('emr/cetak-all-rekam-medis', 'cetakAllRekamMedis');
             Route::get('emr/cetak/{collection}', 'cetakEMR');
             Route::get('emr/cetak2/{collection}', 'cetakEMR2');
             Route::get('emr/cetak-detail/{collection}', 'cetakEMRDetail');
