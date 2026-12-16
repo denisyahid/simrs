@@ -65,6 +65,32 @@
         .font {
             font-size: 10pt !important;
         }
+
+        .status-lokalis-canvas {
+            position: relative;
+            width: 700px;
+            height: 460px;
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .status-lokalis-outline,
+        .status-lokalis-drawing {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .status-lokalis-outline {
+            z-index: 0;
+        }
+
+        .status-lokalis-drawing {
+            z-index: 1;
+        }
     </style>
 @endsection
 
@@ -516,17 +542,25 @@
                 </tr>
                 <tr>
                     <th>
-                        <div
-                            style="position: relative; width: 700px; height: 460px; background-image: url('{{ !empty($monochrome) ? public_path('img/outline-human-body-report-bw.jpg') : 'img/outline-human-body.jpg' }}'); background-size: cover;">
-                            @php
-                                $bodyImageSource = !empty($data['GambarTubuh'])
-                                    ? (!empty($monochrome)
-                                        ? \App\Services\MonochromeReportImage::asDataUri($data['GambarTubuh'])
-                                        : $data['GambarTubuh'])
-                                    : null;
-                            @endphp
+                        @php
+                            $bodyOutlinePath = public_path(
+                                !empty($monochrome)
+                                    ? 'img/outline-human-body-report-bw.jpg'
+                                    : 'img/outline-human-body.jpg'
+                            );
+                            $bodyOutlineSource = \App\Services\ReportImageDataUri::fromPath($bodyOutlinePath);
+                            $bodyImageSource = !empty($data['GambarTubuh'])
+                                ? (!empty($monochrome)
+                                    ? \App\Services\MonochromeReportImage::asDataUri($data['GambarTubuh'])
+                                    : $data['GambarTubuh'])
+                                : null;
+                        @endphp
+                        <div class="status-lokalis-canvas">
+                            @if (!empty($bodyOutlineSource))
+                                <img src="{{ $bodyOutlineSource }}" class="status-lokalis-outline" alt="Ilustrasi tubuh untuk status lokalis">
+                            @endif
                             @if (!empty($bodyImageSource))
-                                <img src="{{ $bodyImageSource }}" height="460" width="700">
+                                <img src="{{ $bodyImageSource }}" class="status-lokalis-drawing" alt="Foto atau gambar status lokalis">
                             @endif
                         </div>
                         <span
