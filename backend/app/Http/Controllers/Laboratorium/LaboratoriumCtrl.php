@@ -1893,13 +1893,13 @@ class LaboratoriumCtrl extends Controller
             ->where('so.statusenabled', true)
             ->where('apd.noregistrasifk', $norecPd)
             ->where('apd.kdprofile', $kdProfile)
-            ->whereExists(function ($query) use ($kdProfile, $norecPd) {
+            // PP stores the APD record ID in noregistrasifk, not the PD ID.
+            ->whereExists(function ($query) use ($kdProfile) {
                 $query->select(DB::raw('1'))
                     ->from('pelayananpasien_t as pp')
                     ->join('hasillaboratorium_t as hh', 'hh.norecpelayanan', '=', 'pp.norec')
                     ->whereColumn('pp.strukorderfk', 'so.norec')
                     ->whereColumn('pp.noregistrasifk', 'so.norec_apd')
-                    ->where('pp.noregistrasifk', $norecPd)
                     ->where('pp.kdprofile', $kdProfile)
                     ->where('pp.statusenabled', true)
                     ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk')
