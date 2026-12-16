@@ -76,19 +76,20 @@
 
         .status-lokalis-outline,
         .status-lokalis-drawing {
-            position: absolute;
-            top: 0;
-            left: 0;
             display: block;
-            width: 100%;
-            height: 100%;
+            width: 700px;
+            height: 460px;
         }
 
         .status-lokalis-outline {
+            position: relative;
             z-index: 0;
         }
 
         .status-lokalis-drawing {
+            position: absolute;
+            top: 0;
+            left: 0;
             z-index: 1;
         }
     </style>
@@ -557,10 +558,10 @@
                         @endphp
                         <div class="status-lokalis-canvas">
                             @if (!empty($bodyOutlineSource))
-                                <img src="{{ $bodyOutlineSource }}" class="status-lokalis-outline" alt="Ilustrasi tubuh untuk status lokalis">
+                                <img src="{{ $bodyOutlineSource }}" width="700" height="460" class="status-lokalis-outline" alt="Ilustrasi tubuh untuk status lokalis">
                             @endif
                             @if (!empty($bodyImageSource))
-                                <img src="{{ $bodyImageSource }}" class="status-lokalis-drawing" alt="Foto atau gambar status lokalis">
+                                <img src="{{ $bodyImageSource }}" width="700" height="460" class="status-lokalis-drawing" alt="Foto atau gambar status lokalis">
                             @endif
                         </div>
                         <span

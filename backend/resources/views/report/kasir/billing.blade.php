@@ -65,6 +65,10 @@
             border: 1px solid #000000;
         }
 
+        .billing-header-rule {
+            margin: 2px 0;
+        }
+
         .garishalus {
             border: 0.01em solid #9a9a9a;
         }
@@ -176,7 +180,7 @@
                     <table width="100%" cellspacing="0" cellpadding="0" border="0">
                         <tbody>
                             <tr>
-                                <td rowspan="5">
+                                <td rowspan="2">
                                     <p class="text-right">
                                         @if (!empty($res['monochrome']))
                                             <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" border="0" alt="Logo RSUD Malangbong">
@@ -195,7 +199,7 @@
                                     <span style="font-size: 14pt;font-weight: 600;letter-spacing: 0px;color:#000000">
                                         {!! strtoupper($profile->namapemerintahan) !!}
                                     </span>
-                                </td>s
+                                </td>
                             </tr>
                             <!-- <tr>
                                 <td class="text-center" style="text-align: center">
@@ -207,19 +211,17 @@
                             </tr> -->
                             <tr>
                                 <td class="text-center" style="text-align: center">
-                                    <span style="font-size: 12pt;color:#000000">
+                                    <span style="font-size: 12pt;line-height:1.2;color:#000000">
                                         {!! $profile->alamatlengkap !!}<br>
-
                                         {{ $profile->fixedphone }}<br>
-
-                                        Email : <a href="#"> {!! $profile->alamatemail !!} </a>
+                                        Email : <a href="#">{!! $profile->alamatemail !!}</a>
                                     </span>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
-                    <hr class="baris1">
-                    <hr class="baris2">
+                    <hr class="baris1 billing-header-rule">
+                    <hr class="baris2 billing-header-rule">
                 </td>
                 {{-- <td>
                 </td> --}}
