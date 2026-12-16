@@ -1119,8 +1119,11 @@ $resetUrl = '?' . $resetQuery;
                             $norec_apd = $row['norec_apd'] ?? '';
                             $linkEmr = "https://192.168.22.81/module/emr/profile-pasien/page-emr/surat-permintaan-dirawat?nocmfk=". urlencode($row['nocmfk'])."&norec_pasien_daftar=". urlencode($row['norec_pd'])." &norec_pd=". urlencode($row['norec_pd'])."&norec_apd=".urlencode($row['norec_apd']) ."&jenisobgyn&jenisinterna&jenistrauma&norec_emr=". urlencode($row['emrpasienfk_surat']) ."&edit=true";
                             $linkBilling = "/service/kasir/billing/report/rincian-biaya?noregistrasi=" . urlencode($row['noregistrasi']) . "&bangsa=" . urlencode($row['bangsa'] ?? 'WNI') . "&user=" . urlencode($userCetak) . "&kdprofile=" . $kdProfile . "&token=" . urlencode($token);
+                            $penjamin = (string) ($row['penjamin'] ?? '');
+                            $canShowRekamMedis = stripos($penjamin, 'BPJS') !== false
+                                || stripos($penjamin, 'LAPAD') !== false;
                             $linkRekamMedis = '';
-                            if (!empty($row['noregistrasi']) && !empty($norec_pd) && $token !== '') {
+                            if ($canShowRekamMedis && !empty($row['noregistrasi']) && !empty($norec_pd) && $token !== '') {
                                 $linkRekamMedis = 'http://192.168.22.251:8002/service/emr/cetak-all-rekam-medis?' . http_build_query(array(
                                     'noregistrasi' => $row['noregistrasi'],
                                     'norec_pd' => $norec_pd,
@@ -1179,17 +1182,19 @@ $resetUrl = '?' . $resetQuery;
                                         title="Lihat daftar EMR pasien">
                                     <i class="fas fa-stethoscope"></i> EMR
                                 </button>
-                                <?php if ($linkRekamMedis !== ''): ?>
-                                    <a href="<?= htmlspecialchars($linkRekamMedis, ENT_QUOTES, 'UTF-8') ?>"
-                                       target="_blank" rel="noopener noreferrer" class="btn-rekam-medis"
-                                       title="Cetak seluruh rekam medis pasien dalam satu PDF">
-                                        <i class="fas fa-file-medical-alt"></i> Rekam Medis
-                                    </a>
-                                <?php else: ?>
-                                    <span class="btn-rekam-medis" style="opacity:0.55;cursor:not-allowed;"
-                                          title="Token cetak atau data pendaftaran tidak tersedia">
-                                        <i class="fas fa-file-medical-alt"></i> Rekam Medis
-                                    </span>
+                                <?php if ($canShowRekamMedis): ?>
+                                    <?php if ($linkRekamMedis !== ''): ?>
+                                        <a href="<?= htmlspecialchars($linkRekamMedis, ENT_QUOTES, 'UTF-8') ?>"
+                                           target="_blank" rel="noopener noreferrer" class="btn-rekam-medis"
+                                           title="Cetak seluruh rekam medis pasien dalam satu PDF">
+                                            <i class="fas fa-file-medical-alt"></i> Rekam Medis
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="btn-rekam-medis" style="opacity:0.55;cursor:not-allowed;"
+                                              title="Token cetak atau data pendaftaran tidak tersedia">
+                                            <i class="fas fa-file-medical-alt"></i> Rekam Medis
+                                        </span>
+                                    <?php endif; ?>
                                 <?php endif; ?>
                             </td>
                         </tr>

@@ -181,6 +181,37 @@
 </head>
 
 <body class="A4" style="font-family:DejaVu Sans, sans-serif;;height: auto" onload="window.print()">
+    @php
+        $formatOperationText = function ($value) use (&$formatOperationText) {
+            if (is_scalar($value)) {
+                return trim((string) $value);
+            }
+
+            if (is_object($value)) {
+                $value = (array) $value;
+            }
+
+            if (!is_array($value)) {
+                return '';
+            }
+
+            foreach (['label', 'name', 'nama', 'value'] as $labelKey) {
+                if (isset($value[$labelKey]) && is_scalar($value[$labelKey])) {
+                    return trim((string) $value[$labelKey]);
+                }
+            }
+
+            $parts = [];
+            foreach ($value as $item) {
+                $text = $formatOperationText($item);
+                if ($text !== '') {
+                    $parts[] = $text;
+                }
+            }
+
+            return implode(', ', $parts);
+        };
+    @endphp
     @foreach ($data as $key => $d)
         @if ($key > 0)
             <div class="page-break"></div>
@@ -370,7 +401,7 @@
                         <span>&nbsp;Nama Operasi</span>
                     </td>
                     <td colspan="3">
-                        {{ isset($d['namaOperasi']) ? $d['namaOperasi'] : '' }}
+                        {{ $formatOperationText($d['namaOperasi'] ?? '') }}
                     </td>
                 </tr>
                 <tr>
