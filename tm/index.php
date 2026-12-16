@@ -17,16 +17,15 @@ try {
 }
 
 // ============================================================
-// TOKEN & USER UNTUK LINK CETAK (digunakan juga di Billing & Rujukan)
+// TOKEN & USER UNTUK LINK CETAK (token harus datang dari URL/session, tidak di-hardcode)
 // ============================================================
-$token = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJwYXNhIiwic2Vzc2lvbklkIjoiN2FlODRkMWQtODE0Ny00Yzg2LTk3YmYtMjczZDQ4ZjhlNjZlIiwiZXhwIjoxNzgyMjc0NTk1fQ.s1y3_kHquIMFXLUrySNuyXWQarceI6VhAqUveszO9uhpnGoT_peADF4hdNAiZxhN7uycLVvuicgk_6XgkY3WOQ.MQ==';
+$token = '';
 $userCetak = 'Pasa Pirdaos, A.Md.A.K';
 $kdProfile = 1;
 
 // ============================================================
 // TOKEN DARI URL (opsional)
-// Bila token di bawah sudah kadaluarsa, token baru bisa "disuntik" lewat URL:
-//     tm/index.php?...&token=<token-baru>
+// Token dapat disertakan melalui URL: tm/index.php?...&token=<token-valid>
 // Token ini dipakai untuk link Cetak / Billing / Rujukan dan juga dikirim ke
 // modal EMR (ajax_emr_detail.php) supaya daftar EMR ikut terbarui.
 // ============================================================
