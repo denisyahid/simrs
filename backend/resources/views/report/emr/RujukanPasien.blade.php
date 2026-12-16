@@ -399,10 +399,8 @@
                             </td>
                             <td class="tc" style="width: 33%;vertical-align: top">
                                 <span>Diserahkan</span><br>
-                                @if(isset($data['diserahkanOleh']['label']))
-                                    <br><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data={{ $data['diserahkanOleh']['label'] }}"><br/>
-                                @elseif (isset($data['diserahkanOleh']))
-                                    <br><img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data={{ $data['diserahkanOleh'] }}"><br/>
+                                @if (!empty($qrcodeDiserahkan))
+                                    <br><img style="width: 80px;height: 80px;" src="data:image/png;base64, {!! $qrcodeDiserahkan !!}"><br>
                                 @else
                                     <br><br><br>
                                 @endif

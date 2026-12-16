@@ -27,9 +27,11 @@ use App\Http\Controllers\Laboratorium\LaboratoriumCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\ScannedPdf;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Webklex\PDFMerger\Facades\PDFMergerFacade as PDFMerger;
 
 
@@ -367,6 +369,7 @@ class ReportEMRCtrl extends Controller
             'laporanOperasi',
             'TriagePasienIGD',
             'AsesmenAwalMedisGawatDarurat',
+            'RujukanPasien', // Include the manual referral form only when one is saved.
         ];
         foreach ($emrCollections as $collection) {
             $stageStartedAt = microtime(true);
@@ -559,6 +562,43 @@ class ReportEMRCtrl extends Controller
         if (!is_string($mergedPdf) || strpos($mergedPdf, '%PDF-') !== 0) {
             abort(500, 'Gagal menggabungkan dokumen rekam medis.');
         }
+
+        $scanEffectStartedAt = microtime(true);
+        $scanSourcePath = tempnam($pdfTempDirectory, 'scan-source-');
+        if ($scanSourcePath === false) {
+            Log::warning('Unable to create a temporary PDF for the scan-style effect.');
+        } else {
+            // The existing shutdown cleanup also covers this sensitive temporary PDF.
+            $combinedPdfTempPaths[] = $scanSourcePath;
+            try {
+                $sourcePdfBytes = strlen($mergedPdf);
+                $writtenBytes = file_put_contents($scanSourcePath, $mergedPdf);
+                if ($writtenBytes !== $sourcePdfBytes) {
+                    throw new \RuntimeException('Unable to write the combined PDF for scan styling.');
+                }
+
+                // Release the merged bytes while FPDI imports and reassembles pages.
+                unset($mergedPdf);
+                $mergedPdf = ScannedPdf::applyToFile($scanSourcePath);
+            } catch (\Throwable $exception) {
+                Log::warning('Could not apply the scan-style effect to the combined medical record PDF.', [
+                    'exception_class' => get_class($exception),
+                ]);
+
+                $fallbackPdf = @file_get_contents($scanSourcePath);
+                if (is_string($fallbackPdf) && strpos($fallbackPdf, '%PDF-') === 0) {
+                    $mergedPdf = $fallbackPdf;
+                }
+                if (!isset($mergedPdf) || !is_string($mergedPdf) || strpos($mergedPdf, '%PDF-') !== 0) {
+                    abort(500, 'Gagal memulihkan PDF rekam medis setelah proses efek scan.');
+                }
+            } finally {
+                if (is_file($scanSourcePath)) {
+                    File::delete($scanSourcePath);
+                }
+            }
+        }
+        $this->logCombinedPdfStage('scan_effect', $scanEffectStartedAt, $pdfCount);
 
         $this->logCombinedPdfStage('total', $combinedStartedAt, $pdfCount);
         $sepNumber = DB::table('pemakaianasuransi_t as pa')
@@ -2527,7 +2567,6 @@ class ReportEMRCtrl extends Controller
                 ]);
                 return $pdf->stream();
             } else if ($collection == 'RujukanPasien') {
-                // dd($data);
                 $dataQR2 = $this->generateDataQR(
                     $data,
                     $collection,
@@ -2537,6 +2576,17 @@ class ReportEMRCtrl extends Controller
                     5,
                     130
                 );
+                $handoffStaff = isset($data['diserahkanOleh']['label'])
+                    ? $data['diserahkanOleh']['label']
+                    : (isset($data['diserahkanOleh']) ? $data['diserahkanOleh'] : '');
+                $qrcodeDiserahkan = null;
+                if (is_scalar($handoffStaff) && trim((string) $handoffStaff) !== '') {
+                    $handoffQr = new Png((string) $handoffStaff);
+                    $handoffQr->setMargin(5);
+                    $handoffQr->setSize(80);
+                    $handoffQr->setErrorCorrectionLevel(new ErrorCorrectionLevelLow());
+                    $qrcodeDiserahkan = base64_encode((new PngWriter())->write($handoffQr)->getString());
+                }
 
                 $pdf = App::make('dompdf.wrapper');
                 $pdf->setPaper('A4', 'portrait');
@@ -2549,9 +2599,11 @@ class ReportEMRCtrl extends Controller
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
                     'header_use' => $header_use,
-                    'ttdSono' => $qrcodeSono
+                    'ttdSono' => $qrcodeSono,
+                    'qrcodeDiserahkan' => $qrcodeDiserahkan,
+                    'monochrome' => $monochrome,
                 ]);
-                return $pdf->stream();
+                return $combinedPdf ? $pdf : $pdf->stream();
             } else if ($collection == 'SuratPemakaianAmbulance') {
                 // dd($data);
                 $dataQR2 = $this->generateDataQR(
