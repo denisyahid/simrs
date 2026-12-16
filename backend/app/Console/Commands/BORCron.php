@@ -43,7 +43,7 @@ class BORCron extends Command
          
             $objetoRequest = new \Illuminate\Http\Request();
             $objetoRequest['tanggal'] = date('Y-m-d');
-            $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->saveBORLOS($objetoRequest, true);
+            $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->saveBORLOS($objetoRequest, true);
             if($insert['status'] == 200){
                 Log::info("POST BOR Harian berhasil : " . date('Y-m-d H:i:s') .' ( '.$insert['result']. ' )');
             }else{

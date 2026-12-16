@@ -5,7 +5,7 @@
  * Date: 10/3/2019
  * Time: 4:26 PM
  */
-namespace App\Http\Controllers\KiosK;
+namespace App\Http\Controllers\Kiosk;
 
 use App\Http\Controllers\Controller;
 use App\Models\Master\SlottingKiosk;
