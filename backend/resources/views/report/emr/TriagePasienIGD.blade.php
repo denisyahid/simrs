@@ -268,7 +268,9 @@
                                 <td width="60%" colspan="3"></td>
                                 <td style="text-align: center" width="40%">
                                     {{-- <br> --}}
-                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ $data['CBPetugas']['label'] }}"><br/>
+                                    @if (!empty($triageQr))
+                                        <img src="data:image/png;base64, {!! $triageQr !!}" alt="Kode petugas triage"><br/>
+                                    @endif
                                     {{-- <br><br> --}}
                                 </td>
                             </tr>

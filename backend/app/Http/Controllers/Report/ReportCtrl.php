@@ -2081,6 +2081,8 @@ class ReportCtrl extends Controller
         $umur = $tgl_lahir->diff(Carbon::now());
 
         $res['pdf'] = isset($request['pdf']) ? $request['pdf'] : true;
+        $res['monochrome'] = filter_var($request->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
+        $combinedPdf = filter_var($request->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
         if ($raw->namalengkap) {
             $qrcode = base64_encode(QrCode::format('svg')->size(200)->errorCorrection('H')->generate($raw->namalengkap ?? ""));
         } else {
@@ -2088,6 +2090,9 @@ class ReportCtrl extends Controller
         }
         if ($res['pdf'] == 'true') {
             $pdf = App::make('dompdf.wrapper');
+            if ($res['monochrome']) {
+                $pdf->setOption('isRemoteEnabled', false);
+            }
             $pdf->loadView(
                 'report.pendaftaran.suratkematian',
                 array(
@@ -2100,7 +2105,7 @@ class ReportCtrl extends Controller
                 )
             );
             $pdf->setPaper('A4', 'portrait');
-            return $pdf->stream();
+            return $combinedPdf ? $pdf : $pdf->stream();
         } else {
             return view(
                 'report.pendaftaran.suratkematian',

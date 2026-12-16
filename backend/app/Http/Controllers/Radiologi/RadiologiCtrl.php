@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Radiologi;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\EMR\EMRCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\MonochromeReportImage;
+use App\Services\MonochromePdf;
 use App\Models\Master\Pegawai;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
 use App\Models\Transaksi\HasilRadiologi;
@@ -907,31 +909,21 @@ class RadiologiCtrl extends Controller
         $berkasPasien = $responseBerkas->getData();        
         $berkasPasien = $berkasPasien->response->data; // Extract data
         
-        $images = [];
-        $pdfFiles = [];
-        
-        foreach ($berkasPasien as $berkas) {
-            // Use Storage::path to correctly locate the file in storage/app/public/
-            $filePath = Storage::path('public/' . $berkas->file);
-
-            // dd($filePath);
-            if (File::exists($filePath)) {
-                if (str_ends_with($berkas->file, '.jpg') || str_ends_with($berkas->file, '.png')) {
-                    $images[] = File::get($filePath); // Get image content
-                } elseif (str_ends_with($berkas->file, '.pdf')) {
-                    $pdfFiles[] = File::get($filePath); // Get PDF content
-                }
-            } else {
-                Log::error("File not found: " . $filePath); // Log missing files
-            }
-        }
-        
         $res['pdf']  =  true;
+        $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
+        $res['monochrome'] = $monochrome;
         $qrcode = base64_encode(QrCode::format('svg')->size(75)->generate($raw->dokterrad));
         $doctorSignaturePath = DoctorSignatureImage::forName($raw->dokterrad ?? '');
-        $radiologyStampPath = public_path('img/radiology-stamp.png');
+        if ($monochrome && !empty($doctorSignaturePath)) {
+            $doctorSignaturePath = MonochromeReportImage::asDataUri($doctorSignaturePath);
+        }
+        $radiologyStampPath = public_path($monochrome ? 'img/radiology-stamp-report-bw.png' : 'img/radiology-stamp.png');
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
-        $pdf1 = App::make('dompdf.wrapper')->loadView(
+        $pdf1 = App::make('dompdf.wrapper');
+        if ($monochrome) {
+            $pdf1->setOption('isRemoteEnabled', false);
+        }
+        $pdf1->loadView(
             'report.radiologi.expertise-manual',
             [
                 'raw' => $raw,
@@ -949,56 +941,91 @@ class RadiologiCtrl extends Controller
             ]
         );
 
-        $pdf1Content = $pdf1->output(); // ✅ Get the actual PDF content
-        $pdf1Path = tempnam(sys_get_temp_dir(), 'pdf1_') . '.pdf'; // ✅ Create temporary file for pdf1
-        File::put($pdf1Path, $pdf1Content); // ✅ Write PDF content to file
+        $pdfFiles = [];
+        $hasPdfAttachment = false;
+        try {
+            $pdf1Path = tempnam(sys_get_temp_dir(), 'pdf1_');
+            if ($pdf1Path === false) {
+                throw new Exception('Unable to create a temporary PDF for the radiology report.');
+            }
+            $pdfFiles[] = $pdf1Path;
+            $pdf1->save($pdf1Path);
 
-        // ✅ Ensure the file is not empty before using it
-        if (file_exists($pdf1Path) && filesize($pdf1Path) > 0) {
-            $pdfFiles = [$pdf1Path];
-        } else {
-            throw new Exception("Failed to generate a valid PDF.");
-        }
+            if (!is_file($pdf1Path) || filesize($pdf1Path) === 0) {
+                throw new Exception('Failed to generate a valid radiology report PDF.');
+            }
 
-        foreach ($berkasPasien as $berkas) {
-            $filePath = storage_path('app/public/' . $berkas->file);
-            if (File::exists($filePath)) {
+            foreach ($berkasPasien as $berkas) {
+                $filePath = Storage::path('public/' . $berkas->file);
+                if (!File::exists($filePath)) {
+                    Log::error('Radiology attachment file not found.', ['file' => $filePath]);
+                    continue;
+                }
+
+                $tempPdfPath = null;
                 if (preg_match('/\.(jpg|jpeg|png|gif|bmp|webp|svg|tiff|tif|ico)$/i', $berkas->file)) {
-                    list($width, $height) = getimagesize($filePath); // ✅ Get image size
-                    // ✅ Generate PDF from Blade View
-                    $pdf = Pdf::loadView('report.radiologi.image-pdf', [
-                        'imagePath' => $filePath,
-                        'imageWidth' => $width,
-                        'imageHeight' => $height
+                    $imageSize = @getimagesize($filePath);
+                    if (!is_array($imageSize) && preg_match('/\.svg$/i', $berkas->file)) {
+                        // DOMPDF scales SVG data URIs to the page width; the
+                        // dimensions are only metadata for this image wrapper.
+                        $imageSize = [1000, 1000];
+                    }
+                    if (!is_array($imageSize)) {
+                        if ($monochrome) {
+                            throw new Exception('A radiology image attachment cannot be decoded for monochrome rendering.');
+                        }
+                        continue;
+                    }
+
+                    $imageSource = $monochrome
+                        ? MonochromeReportImage::asDataUri($filePath)
+                        : $filePath;
+                    $imagePdf = Pdf::loadView('report.radiologi.image-pdf', [
+                        'imagePath' => $imageSource,
+                        'imageWidth' => $imageSize[0],
+                        'imageHeight' => $imageSize[1],
                     ]);
-                    $tempPdfPath = tempnam(sys_get_temp_dir(), 'img_pdf_') . '.pdf'; // ✅ Save temporary PDF
-                    File::put($tempPdfPath, $pdf->output());
-                } elseif (str_ends_with($berkas->file, '.pdf')) {
-                    // ✅ Instead of using the existing PDF, create a temporary copy
-                    $tempPdfPath = tempnam(sys_get_temp_dir(), 'existing_pdf_') . '.pdf';
+                    if ($monochrome) {
+                        $imagePdf->setOption('isRemoteEnabled', false);
+                    }
+                    $tempPdfPath = tempnam(sys_get_temp_dir(), 'img_pdf_');
+                    if ($tempPdfPath === false) {
+                        throw new Exception('Unable to create a temporary PDF for a radiology attachment.');
+                    }
+                    $pdfFiles[] = $tempPdfPath;
+                    $imagePdf->save($tempPdfPath);
+                } elseif (preg_match('/\.pdf$/i', $berkas->file)) {
+                    $hasPdfAttachment = true;
+                    $tempPdfPath = tempnam(sys_get_temp_dir(), 'existing_pdf_');
+                    if ($tempPdfPath === false) {
+                        throw new Exception('Unable to create a temporary copy of a radiology attachment.');
+                    }
+                    $pdfFiles[] = $tempPdfPath;
                     File::copy($filePath, $tempPdfPath);
                 }
-                // ✅ Ensure the temporary file exists and has content before adding it to the array
-                if (isset($tempPdfPath) && file_exists($tempPdfPath) && filesize($tempPdfPath) > 0) {
-                    $pdfFiles[] = $tempPdfPath;
+
+                if ($tempPdfPath !== null && (!is_file($tempPdfPath) || filesize($tempPdfPath) === 0)) {
+                    throw new Exception('Failed to prepare a radiology attachment PDF.');
                 }
             }
-            
-        }
 
-        // Merge all PDFs
-        $pdfMerger = PDFMerger::init();
-        foreach ($pdfFiles as $pdf) { $pdfMerger->addPDF($pdf, 'all'); }
-        $pdfMerger->merge();
-
-        // Delete temporary files (except original PDFs)
-        foreach ($pdfFiles as $pdf) {
-            if (!in_array($pdf, array_column($berkasPasien, 'file'))) {
-                File::delete($pdf);
+            $pdfMerger = PDFMerger::init();
+            foreach ($pdfFiles as $pdfPath) {
+                $pdfMerger->addPDF($pdfPath, 'all');
+            }
+            $pdfMerger->merge();
+            $mergedPdf = $pdfMerger->output();
+        } finally {
+            foreach ($pdfFiles as $pdfPath) {
+                if (is_file($pdfPath)) {
+                    File::delete($pdfPath);
+                }
             }
         }
+        if ($monochrome && $hasPdfAttachment) {
+            $mergedPdf = MonochromePdf::convertContents($mergedPdf);
+        }
 
-        $mergedPdf = $pdfMerger->output();
         return response($mergedPdf, 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="expertise-radiologi.pdf"',

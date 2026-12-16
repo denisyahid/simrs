@@ -178,6 +178,24 @@
             height: 50px;
         }
     </style>
+    @if (!empty($monochrome))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+
+            td.merah,
+            .merah { background-color: #6e6e6e !important; }
+            td.kuning,
+            .kuning { background-color: #bfbfbf !important; }
+            td.hijau,
+            .hijau { background-color: #9b9b9b !important; }
+            td.hitam,
+            .hitam { background-color: #000 !important; }
+        </style>
+    @endif
 </head>
 
 <body class="A4" style="font-family:DejaVu Sans, sans-serif;;height: auto" onload="window.print()">
@@ -224,6 +242,9 @@
                     ? (string) ($laporanOperasiDokter['label'] ?? '')
                     : (is_string($laporanOperasiDokter) ? $laporanOperasiDokter : '');
                 $laporanOperasiDokterSignature = \App\Services\DoctorSignatureImage::forName($laporanOperasiDokterNama);
+                if (!empty($monochrome) && !empty($laporanOperasiDokterSignature)) {
+                    $laporanOperasiDokterSignature = \App\Services\MonochromeReportImage::asDataUri($laporanOperasiDokterSignature);
+                }
             @endphp
             <table width="100%" cellspacing="0" cellpadding="0" border="1">
                 <tr>
@@ -240,7 +261,7 @@
             <table width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                     <td width="10%" style="padding: 5px; border-right: 1px solid black;">
-                        <img src="{{ 'img/logo-rs.png' }}" style="width: 90px;">
+                        <img src="{{ !empty($monochrome) ? public_path('img/logo-rs-report-bw.png') : 'img/logo-rs.png' }}" style="width: 90px;">
                     </td>
                     <td style="text-align: center; border-right: 1px solid black;">
                         <b>
@@ -552,11 +573,14 @@
                     @endif
                     @php
                         $url = storage_path('app/public/' . $d['file']);
+                        $imageSource = !empty($monochrome)
+                            ? \App\Services\MonochromeReportImage::asDataUri($url)
+                            : $url;
                     @endphp
                     <tr>
                         <td style="border: none;border-top: 1px solid black">
                             <span style="font-weight: bold">{{ $d['nama'] }}</span><br>
-                            <img src="{{ $url }}" width="100%" height="33%">
+                            <img src="{{ $imageSource }}" width="100%" height="33%">
                         </td>
                     </tr>
                     @if (($index + 1) % 3 == 0)

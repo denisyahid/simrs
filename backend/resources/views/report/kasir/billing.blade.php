@@ -9,17 +9,22 @@
     <meta name="googlebot" content="noindex">
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
-    @if (stripos(\Request::url(), 'localhost') !== false || stripos(\Request::url(), '127.0.0.1') !== false || stripos(\Request::url(), 'rsudbali') !== false)
-    <link rel="stylesheet" href="{{ asset('css/paper.css') }} ">
-    <link rel="stylesheet" href="{{ asset('css/table-v2.css') }}">
-    {{-- <link rel="stylesheet" href="{{ asset('css/tabel.css') }}"> --}}
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+    @if (empty($res['monochrome']))
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.4.0/jspdf.umd.min.js"></script>
+        @if (stripos(\Request::url(), 'localhost') !== false || stripos(\Request::url(), '127.0.0.1') !== false || stripos(\Request::url(), 'rsudbali') !== false)
+            <link rel="stylesheet" href="{{ asset('css/paper.css') }} ">
+            <link rel="stylesheet" href="{{ asset('css/table-v2.css') }}">
+            {{-- <link rel="stylesheet" href="{{ asset('css/tabel.css') }}"> --}}
+            <link rel="stylesheet" href="{{ asset('css/style.css') }}">
+        @else
+            <link rel="stylesheet" href="{{ asset('service/css/paper.css') }} ">
+            <link rel="stylesheet" href="{{ asset('service/css/table-v2.css') }}">
+            {{-- <link rel="stylesheet" href="{{ asset('service/css/tabel.css') }}"> --}}
+            <link rel="stylesheet" href="{{ asset('service/css/style.css') }}">
+        @endif
     @else
-        <link rel="stylesheet" href="{{ asset('service/css/paper.css') }} ">
-        <link rel="stylesheet" href="{{ asset('service/css/table-v2.css') }}">
-        {{-- <link rel="stylesheet" href="{{ asset('service/css/tabel.css') }}"> --}}
-        <link rel="stylesheet" href="{{ asset('service/css/style.css') }}">
+        <link rel="stylesheet" href="{{ public_path('css/paper.css') }}">
+        <link rel="stylesheet" href="{{ public_path('css/table-v2.css') }}">
     @endif
     {{-- <link rel="stylesheet" href="css/paper.css ">
     <link rel="stylesheet" href="css/table-v2.css">
@@ -127,13 +132,40 @@
             font-size: 14px !important;
         }
     </style>
+    @if (!empty($res['monochrome']))
+        <style>
+            * {
+                color: #000 !important;
+                background-color: #fff !important;
+                border-color: #000 !important;
+            }
+
+            .text-head { font-size: 12pt; font-weight: bold; }
+            .text-judul { font-size: 14pt; font-weight: bold; }
+            .text-normal { font-size: 10pt; }
+            .text-normal-1 { font-size: 9pt; }
+            .th-class { border-top: 1px solid #000; border-bottom: 1px solid #000; }
+            .text-biasa { font-size: 11pt; }
+            .text-115 { font-size: 11.5pt; }
+            .text-biasa-2 { font-size: 10.7pt; }
+            .text-center { text-align: center; }
+            .text-left { text-align: left; }
+            .text-right { text-align: right; }
+            .bold { font-weight: bold; }
+            .text { font-size: 10.5pt; }
+            .text-top { vertical-align: text-top; }
+        </style>
+    @endif
 </head>
 
 <body>
 @php
-    $tr = new GoogleTranslate();
-    $tr->setSource();
-    $indo = $res['indo'];
+    $indo = !empty($res['monochrome']) ? true : !empty($res['indo']);
+    $tr = null;
+    if (!$indo) {
+        $tr = new GoogleTranslate();
+        $tr->setSource();
+    }
 @endphp
 <div align="center">
     <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" style="padding:20px;"
@@ -146,7 +178,9 @@
                             <tr>
                                 <td rowspan="5">
                                     <p class="text-right">
-                                        @if ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
+                                        @if (!empty($res['monochrome']))
+                                            <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0">
+                                        @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
                                             <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0">
                                         @else
                                             {{-- @if (stripos(\Request::url(), 'localhost') !== false || stripos(\Request::url(), '127.0.0.1') !== false) --}}
