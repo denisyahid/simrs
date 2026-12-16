@@ -1893,7 +1893,7 @@ class LaboratoriumCtrl extends Controller
             ->where('so.statusenabled', true)
             ->where('apd.noregistrasifk', $norecPd)
             ->where('apd.kdprofile', $kdProfile)
-            ->whereExists(function ($query) use ($kdProfile) {
+            ->whereExists(function ($query) use ($kdProfile, $norecPd) {
                 $query->select(DB::raw('1'))
                     ->from('pelayananpasien_t as pp')
                     ->join('hasillaboratorium_t as hh', 'hh.norecpelayanan', '=', 'pp.norec')
