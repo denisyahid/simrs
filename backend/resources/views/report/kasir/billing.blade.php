@@ -179,9 +179,9 @@
                                 <td rowspan="5">
                                     <p class="text-right">
                                         @if (!empty($res['monochrome']))
-                                            <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0">
+                                            <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" border="0" alt="Logo RSUD Malangbong">
                                         @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
-                                            <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0">
+                                            <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs.png')) }}" width="80px" border="0" alt="Logo RSUD Malangbong">
                                         @else
                                             {{-- @if (stripos(\Request::url(), 'localhost') !== false || stripos(\Request::url(), '127.0.0.1') !== false) --}}
                                             <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0">

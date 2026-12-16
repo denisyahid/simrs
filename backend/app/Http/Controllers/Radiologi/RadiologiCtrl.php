@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\EMR\EMRCtrl;
 use App\Services\DoctorSignatureImage;
 use App\Services\MonochromeReportImage;
+use App\Services\ReportImageDataUri;
 use App\Services\MonochromePdf;
 use App\Models\Master\Pegawai;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
@@ -913,10 +914,14 @@ class RadiologiCtrl extends Controller
         $res['monochrome'] = $monochrome;
         $qrcode = base64_encode(QrCode::format('svg')->size(75)->generate($raw->dokterrad));
         $doctorSignaturePath = DoctorSignatureImage::forName($raw->dokterrad ?? '');
-        if ($monochrome && !empty($doctorSignaturePath)) {
-            $doctorSignaturePath = MonochromeReportImage::asDataUri($doctorSignaturePath);
+        if (!empty($doctorSignaturePath)) {
+            $doctorSignaturePath = $monochrome
+                ? MonochromeReportImage::asDataUri($doctorSignaturePath)
+                : ReportImageDataUri::fromPath($doctorSignaturePath);
         }
-        $radiologyStampPath = public_path($monochrome ? 'img/radiology-stamp-report-bw.png' : 'img/radiology-stamp.png');
+        $radiologyStampPath = ReportImageDataUri::fromPath(
+            public_path($monochrome ? 'img/radiology-stamp-report-bw.png' : 'img/radiology-stamp.png')
+        );
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
         if ($monochrome) {

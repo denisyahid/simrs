@@ -37,9 +37,9 @@
                     <table width="100%" style="border-collapse: collapse;">
                         <td width="10%" style="text-align: center;padding: 10px" class="border">
                             @if (!empty($monochrome))
-                                <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" height="80px" style="display: block;">
+                                <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" height="80px" style="display: block;" alt="Logo RSUD Malangbong">
                             @else
-                                <img src="{{ 'img/logo-rs.png' }}" width="80px" height="80px" style="display: block;">
+                                <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs.png')) }}" width="80px" height="80px" style="display: block;" alt="Logo RSUD Malangbong">
                             @endif
                         </td>
                         <td width="40%"

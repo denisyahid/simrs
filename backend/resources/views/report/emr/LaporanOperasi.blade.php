@@ -161,7 +161,7 @@
         }
 
         .operator-marks td {
-            width: 50%;
+            width: 100%;
             border: 0;
             padding: 0;
             text-align: center;
@@ -173,10 +173,6 @@
             max-height: 52px;
         }
 
-        .operator-signature-code {
-            width: 50px;
-            height: 50px;
-        }
     </style>
     @if (!empty($monochrome))
         <style>
@@ -241,10 +237,10 @@
                 $laporanOperasiDokterNama = is_array($laporanOperasiDokter)
                     ? (string) ($laporanOperasiDokter['label'] ?? '')
                     : (is_string($laporanOperasiDokter) ? $laporanOperasiDokter : '');
-                $laporanOperasiDokterSignature = \App\Services\DoctorSignatureImage::forName($laporanOperasiDokterNama);
-                if (!empty($monochrome) && !empty($laporanOperasiDokterSignature)) {
-                    $laporanOperasiDokterSignature = \App\Services\MonochromeReportImage::asDataUri($laporanOperasiDokterSignature);
-                }
+                $laporanOperasiDokterSignaturePath = \App\Services\DoctorSignatureImage::forName($laporanOperasiDokterNama);
+                $laporanOperasiDokterSignature = !empty($laporanOperasiDokterSignaturePath)
+                    ? \App\Services\ReportImageDataUri::fromPath($laporanOperasiDokterSignaturePath)
+                    : null;
             @endphp
             <table width="100%" cellspacing="0" cellpadding="0" border="1">
                 <tr>
@@ -261,7 +257,7 @@
             <table width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                     <td width="10%" style="padding: 5px; border-right: 1px solid black;">
-                        <img src="{{ !empty($monochrome) ? public_path('img/logo-rs-report-bw.png') : 'img/logo-rs.png' }}" style="width: 90px;">
+                        <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path(!empty($monochrome) ? 'img/logo-rs-report-bw.png' : 'img/logo-rs.png')) }}" style="width: 90px;" alt="Logo RSUD Malangbong">
                     </td>
                     <td style="text-align: center; border-right: 1px solid black;">
                         <b>
@@ -545,13 +541,10 @@
                                 <tr>
                                     <td>
                                         @if (!empty($laporanOperasiDokterSignature))
-                                            <img src="{{ $laporanOperasiDokterSignature }}" class="operator-signature-scan" alt="Tanda tangan operator">
+                                            <img src="{{ $laporanOperasiDokterSignature }}" class="operator-signature-scan" alt="Tanda tangan dokter bedah">
                                         @else
                                             &nbsp;
                                         @endif
-                                    </td>
-                                    <td>
-                                        <img src="data:image/png;base64, {!! $qrcode !!}" class="operator-signature-code" alt="Kode verifikasi operator">
                                     </td>
                                 </tr>
                             </tbody>

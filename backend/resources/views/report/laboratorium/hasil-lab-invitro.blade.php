@@ -88,6 +88,8 @@
             'tte' => $tte ?? '',
             'ttepegawaiverif' => $ttepegawaiverif ?? '',
             'ttedokterverif' => $ttedokterverif ?? '',
+            'doctorSignatureImage' => $doctorSignatureImage ?? null,
+            'labStampImage' => $labStampImage ?? null,
             'dataRegis' => $dataRegis,
         ]];
         $isMultiReport = count($reportPages) > 1;
@@ -101,6 +103,8 @@
             $tte = $reportPage['tte'] ?? '';
             $ttepegawaiverif = $reportPage['ttepegawaiverif'] ?? '';
             $ttedokterverif = $reportPage['ttedokterverif'] ?? '';
+            $doctorSignatureImage = $reportPage['doctorSignatureImage'] ?? null;
+            $labStampImage = $reportPage['labStampImage'] ?? null;
             $dataRegis = $reportPage['dataRegis'];
         @endphp
         <div class="report-page{{ $isMultiReport ? ' report-page-multi' : '' }}" style="{{ $loop->last ? '' : 'page-break-after: always;' }}">
@@ -114,11 +118,11 @@
                                 <tr>
                                     <td style="text-align:center" width="10%" rowspan="3">
                                         @if (!empty($res['monochrome']))
-                                            <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                            <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" width="80px" border="0" style="margin-top: -20px;" alt="Logo RSUD Malangbong">
                                         @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
-                                            <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0" style="margin-top: -20px;">
+                                            <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs.png')) }}" width="80px" border="0" style="margin-top: -20px;" alt="Logo RSUD Malangbong">
                                         @else
-                                            <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                            <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;" alt="Logo RSUD Malangbong">
                                         @endif
                                     </td>
                                     <td class="text-center" style="text-align:center;">
@@ -359,8 +363,20 @@
                         <br>
                         <tr>
                             <td style="30%"></td>
-                            <td style="text-align: center;vertical-align: middle" >
-                                <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" width="80" height="90"><br><br>
+                            <td style="text-align: center;vertical-align: middle">
+                                <table cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
+                                    <tr>
+                                        <td style="vertical-align: middle; padding-right: 6px;">
+                                            @if (!empty($labStampImage))
+                                                <img src="{{ $labStampImage }}" style="max-width: 70px; max-height: 70px;" alt="Cap Laboratorium RSUD Malangbong">
+                                            @endif
+                                        </td>
+                                        <td style="vertical-align: middle;">
+                                            <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" width="80" height="90" alt="Kode verifikasi pemeriksa">
+                                        </td>
+                                    </tr>
+                                </table>
+                                <br>
                                 <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
                             </td>
                             {{-- <td style="text-align:center"> --}}
@@ -371,8 +387,20 @@
                                 <img src="data:image/png;base64, {!! $tte !!}" width="100" height="100" style="">
                                 <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ isset($dataRegis->dokterpemeriksa ) ? $dataRegis->dokterpemeriksa : '-'  }}</u></font>
                             </td> --}}
-                            <td style="text-align: center;vertical-align: middle" >
-                                <img src="data:image/png;base64, {!! $ttedokterverif !!}" width="80" height="90"><br><br>
+                            <td style="text-align: center;vertical-align: middle">
+                                <table cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
+                                    <tr>
+                                        <td style="vertical-align: middle; padding-right: 6px;">
+                                            @if (!empty($doctorSignatureImage))
+                                                <img src="{{ $doctorSignatureImage }}" style="max-width: 70px; max-height: 58px;" alt="Tanda tangan dokter laboratorium">
+                                            @endif
+                                        </td>
+                                        <td style="vertical-align: middle;">
+                                            <img src="data:image/png;base64, {!! $ttedokterverif !!}" width="80" height="90" alt="Kode verifikasi dokter">
+                                        </td>
+                                    </tr>
+                                </table>
+                                <br>
                                 <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
                             </td>
                         </tr>

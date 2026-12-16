@@ -1936,7 +1936,6 @@ class ReportEMRCtrl extends Controller
                 die;
             }
 
-            $dataQR2 = $this->generateDataQR($data[0], $collection, 'dokumen.signature', ['a' => '0'], ['dpjp' => isset($data['dokterBedah']['label']) ? $data['dokterBedah']['label'] : ''], 5, 130);
             $profile = $this->profile();
             // The Mongo collection is lower-camel-case, while the Blade filename
             // is capitalized on Linux filesystems.
@@ -1951,7 +1950,6 @@ class ReportEMRCtrl extends Controller
             $pdf->loadView($blade, [
                 'profile' => $profile,
                 'pasien' => $data[0]['pasien'],
-                'qrcode' => $dataQR2['qrcode_base64'],
                 'registrasi' => $data[0]['registrasi'],
                 'data' => $data,
                 'monochrome' => $monochrome,
