@@ -34,7 +34,7 @@
 
         .radiologist-code {
             position: absolute;
-            z-index: 1;
+            z-index: 3;
             top: 50%;
             left: 50%;
             display: block;
@@ -56,7 +56,7 @@
 
         .radiology-stamp {
             position: absolute;
-            z-index: 1;
+            z-index: 2;
             right: 0;
             bottom: 0;
             display: block;
@@ -66,7 +66,7 @@
 
         .radiologist-signature {
             position: absolute;
-            z-index: 2;
+            z-index: 1;
             right: 0;
             bottom: 20px;
             max-width: 96px;
