@@ -922,6 +922,7 @@ class RadiologiCtrl extends Controller
         $radiologyStampPath = ReportImageDataUri::fromPath(
             public_path($monochrome ? 'img/radiology-stamp-report-bw.png' : 'img/radiology-stamp.png')
         );
+        $radiologyStampRotation = random_int(1, 8) * (random_int(0, 1) === 0 ? -1 : 1);
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
         if ($monochrome) {
@@ -937,6 +938,7 @@ class RadiologiCtrl extends Controller
                 'dokterrad_ttd' => null,
                 'doctorSignaturePath' => $doctorSignaturePath,
                 'radiologyStampPath' => $radiologyStampPath,
+                'radiologyStampRotation' => $radiologyStampRotation,
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,
