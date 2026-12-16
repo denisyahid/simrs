@@ -169,8 +169,8 @@
         }
 
         .operator-signature-scan {
-            max-width: 68px;
-            max-height: 52px;
+            max-width: 81.6px;
+            max-height: 62.4px;
         }
 
     </style>

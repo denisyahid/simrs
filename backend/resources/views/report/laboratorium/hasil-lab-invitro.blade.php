@@ -111,8 +111,8 @@
             position: absolute;
             left: 10px;
             bottom: 18px;
-            max-width: 130px;
-            max-height: 95px;
+            max-width: 156px;
+            max-height: 114px;
             transform-origin: center center;
         }
 
@@ -130,8 +130,8 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            max-width: 100px;
-            max-height: 75px;
+            max-width: 120px;
+            max-height: 90px;
             transform-origin: center center;
         }
 

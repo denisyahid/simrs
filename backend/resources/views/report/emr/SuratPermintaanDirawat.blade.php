@@ -159,8 +159,8 @@
             position: absolute;
             right: 0;
             bottom: 0;
-            max-width: 64pt;
-            max-height: 46pt;
+            max-width: 76.8pt;
+            max-height: 55.2pt;
         }
 
         .doctor-signature-code {
