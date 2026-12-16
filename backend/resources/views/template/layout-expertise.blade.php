@@ -176,11 +176,11 @@
                         <tr>
                             <td style="text-align:center" width="10%" rowspan="3">
                                 @if (!empty($res['monochrome']))
-                                    <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                    <img src="{{ public_path('img/logo-rs-report-bw.png') }}" width="80px" height="80px" border="0" style="display: block; margin: -20px auto 0;">
                                 @elseif ((isset($res['pdf']) && $res['pdf']) || (isset($res['storage']) && $res['storage']))
-                                    <img src="{{ 'img/logo-rs.png' }}" width="80px" border="0" style="margin-top: -20px;">
+                                    <img src="{{ public_path('img/logo-rs.png') }}" width="80px" height="80px" border="0" style="display: block; margin: -20px auto 0;">
                                 @else
-                                    <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;">
+                                    <img src="{{ asset('img/logo-rs.png') }}" width="80px" height="80px" border="0" style="display: block; margin: -20px auto 0;">
                                 @endif
                             </td>
                             <td class="text-center">
