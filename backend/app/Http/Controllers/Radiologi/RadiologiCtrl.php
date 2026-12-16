@@ -7,6 +7,7 @@ use App\Http\Controllers\EMR\EMRCtrl;
 use App\Services\DoctorSignatureImage;
 use App\Services\MonochromeReportImage;
 use App\Services\ReportImageDataUri;
+use App\Services\ReportStampImage;
 use App\Services\MonochromePdf;
 use App\Models\Master\Pegawai;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
@@ -920,7 +921,7 @@ class RadiologiCtrl extends Controller
                 : ReportImageDataUri::fromPath($doctorSignaturePath);
         }
         $radiologyStampPath = ReportImageDataUri::fromPath(
-            public_path($monochrome ? 'img/radiology-stamp-report-bw.png' : 'img/radiology-stamp.png')
+            ReportStampImage::forType('radiology', $monochrome)
         );
         $radiologyStampRotation = random_int(30, 90) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiologistSignatureRotation = random_int(8, 30) * (random_int(0, 1) === 0 ? -1 : 1);
