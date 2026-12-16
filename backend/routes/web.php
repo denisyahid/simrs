@@ -4041,7 +4041,7 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
                 Route::prefix('report')->group(function () {
                     Route::get('/cetak-antrian', 'cetakAntrianKiosk');
                     Route::get('/cetak-bukti-pendaftaran', 'cetakBuktiPendaftaran');
-                    Route::get('/get-cetak-bukti-pendaftaran', 'Report\ReportController@cetakBuktiPendaftaranGet');
+                    Route::get('/get-cetak-bukti-pendaftaran', 'cetakBuktiPendaftaranGet');
                 });
             });
 
@@ -4076,29 +4076,29 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
                     Route::post('delete-slotting-kiosk', 'deleteSlotting');
 
 
-                    Route::post('kiosk/save-antrian', 'Kiosk\KiosKController@saveAntrianTouchscreen')->name("pasienBaru");
-                    Route::get('kiosk/get-ruanganbykode/{kode}', 'Kiosk\KiosKController@getRuanganByKodeInternal');
-                    Route::get('kiosk/get-diagnosabykode/{kode}', 'Kiosk\KiosKController@getDiagnosaByKode');
-                    Route::get('kiosk/get-view-bed-tea', 'Kiosk\KiosKController@getKetersediaanTempatTidurView');
-                    Route::get('kiosk/get-view-bed', 'Kiosk\KiosKController@viewBed');
-                    Route::get('kiosk/get-combo', 'Kiosk\KiosKController@getDataCombo');
-                    Route::get('kiosk/get-tarif', 'Kiosk\KiosKController@getDaftarTarif');
-                    Route::post('kiosk/save-survey', 'Kiosk\KiosKController@saveSurvey');
-                    Route::get('kiosk/get-combo-dokter-temp', 'Kiosk\KiosKController@getComboDokterKios');
-                    Route::get('kiosk/get-combo-setting', 'Kiosk\KiosKController@getComboSettingKios');
-                    Route::get('kiosk/get-ruangan', 'Kiosk\KiosKController@getComboRuanganKios');
-                    Route::get('kiosk/get-slotting-kosong', 'Kiosk\KiosKController@getSlottingKosong');
-                    Route::get('kiosk/get-list-loket', 'Kiosk\KiosKController@getListLoket');
-                    Route::get('kiosk/get-dokter-internal', 'Kiosk\KiosKController@getDokterInternal');
-                    Route::get('kiosk/get-combo-kiosk2', 'Kiosk\KiosKController@getComboKios2');
-                    Route::get('kiosk/get-daftar-jadwal-dokter', 'Kiosk\KiosKController@getJadwalDokter');
-                    Route::get('kiosk/get-pasien-by-noka', 'Kiosk\KiosKController@getPasienByNoka');
-                    Route::get('kiosk/get-quisoner', 'Kiosk\KiosKController@getQuisonerMaster');
-                    Route::get('kiosk/get-quisoner-transaksi-detail', 'Kiosk\KiosKController@getQuisonerTransaksiDetail');
-                    Route::get('kiosk/get-data-ruangan', 'Kiosk\KiosKController@getDataRuangan');
+                    Route::post('kiosk/save-antrian', 'saveAntrianTouchscreen')->name("pasienBaru");
+                    Route::get('kiosk/get-ruanganbykode/{kode}', 'getRuanganByKodeInternal');
+                    Route::get('kiosk/get-diagnosabykode/{kode}', 'getDiagnosaByKode');
+                    Route::get('kiosk/get-view-bed-tea', 'getKetersediaanTempatTidurView');
+                    Route::get('kiosk/get-view-bed', 'viewBed');
+                    Route::get('kiosk/get-combo', 'getDataCombo');
+                    Route::get('kiosk/get-tarif', 'getDaftarTarif');
+                    Route::post('kiosk/save-survey', 'saveSurvey');
+                    Route::get('kiosk/get-combo-dokter-temp', 'getComboDokterKios');
+                    Route::get('kiosk/get-combo-setting', 'getComboSettingKios');
+                    Route::get('kiosk/get-ruangan', 'getComboRuanganKios');
+                    Route::get('kiosk/get-slotting-kosong', 'getSlottingKosong');
+                    Route::get('kiosk/get-list-loket', 'getListLoket');
+                    Route::get('kiosk/get-dokter-internal', 'getDokterInternal');
+                    Route::get('kiosk/get-combo-kiosk2', 'getComboKios2');
+                    Route::get('kiosk/get-daftar-jadwal-dokter', 'getJadwalDokter');
+                    Route::get('kiosk/get-pasien-by-noka', 'getPasienByNoka');
+                    Route::get('kiosk/get-quisoner', 'getQuisonerMaster');
+                    Route::get('kiosk/get-quisoner-transaksi-detail', 'getQuisonerTransaksiDetail');
+                    Route::get('kiosk/get-data-ruangan', 'getDataRuangan');
 
-                    Route::post('kiosk/save-keluhan-pelanggan', 'Humas\HumasController@SaveKeluhanPelanggan');
-                    Route::post('kiosk/save-quiz', 'Humas\HumasController@saveQuisDinamis');
+                    Route::post('kiosk/save-keluhan-pelanggan', [HumasCtrl::class, 'SaveKeluhanPelanggan']);
+                    Route::post('kiosk/save-quiz', [HumasCtrl::class, 'saveQuisDinamis']);
                 });
             });
 

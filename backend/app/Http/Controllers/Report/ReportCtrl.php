@@ -1651,14 +1651,21 @@ class ReportCtrl extends Controller
         return $pecahkan[2] . ' ' . $bulan[(int) $pecahkan[1]] . ' ' . $pecahkan[0];
     }
 
-    public function cetakBuktiPendaftaran(Request $request)
+    private function getBuktiPendaftaranData(Request $request)
     {
+        $noregistrasi = $request->input('noregistrasi');
+        $norecPd = $request->input('norec_pd');
+        $hasNoRegistrasi = $noregistrasi !== null && $noregistrasi !== '';
+        $hasNoRec = $norecPd !== null && $norecPd !== '';
+
+        if (!$hasNoRegistrasi && !$hasNoRec) {
+            return null;
+        }
+
         $kdProfile = (int) $this->kdProfile;
-        $profile = collect(DB::select("
-                 select * from profile_m where id = $kdProfile limit 1
-            "))->first();
-        // dd($request['norec_pd']);
-        $registrasi = DB::table('pasiendaftar_t AS pd')
+        $profile = collect(DB::select("select * from profile_m where id = $kdProfile limit 1"))->first();
+
+        $query = DB::table('pasiendaftar_t AS pd')
             ->Join('antrianpasiendiperiksa_t as apdp', 'apdp.noregistrasifk', '=', 'pd.norec')
             ->Join('pasien_m as ps', 'pd.nocmfk', '=', 'ps.id')
             ->leftJoin('alamat_m as ap', 'ap.nocmfk', '=', 'ps.id')
@@ -1672,22 +1679,31 @@ class ReportCtrl extends Controller
                      ap.alamatlengkap,ap.mobilephone2,ru.namaruangan AS ruanganperiksa,pp.namalengkap AS namadokter, pd.tglregistrasi::time AS jamregistrasi,
                      kp.kelompokpasien,apdp.noantrian,pd.statuspasien,apr.noreservasi,CASE WHEN apr.tanggalreservasi IS NULL THEN ''
                      ELSE to_char(apr.tanggalreservasi, 'DD-MM-YYYY HH:mm') END AS tanggalreservasi, TO_CHAR(age(ps.tgllahir), 'YY thn MM bln DD hr') as umur,
-                     kb.name as kebangsaan"))
-            ->where('pd.noregistrasi', $request['noregistrasi'])
-            ->orWhere('pd.norec', $request['norec_pd'])
-            ->first();
+                     kb.name as kebangsaan"));
 
+        $query->where(function ($query) use ($noregistrasi, $norecPd, $hasNoRegistrasi, $hasNoRec) {
+            if ($hasNoRegistrasi) {
+                $query->where('pd.noregistrasi', $noregistrasi);
+            }
 
+            if ($hasNoRec) {
+                if ($hasNoRegistrasi) {
+                    $query->orWhere('pd.norec', $norecPd);
+                } else {
+                    $query->where('pd.norec', $norecPd);
+                }
+            }
+        });
 
-        $statusonline = "";
-        $status = "";
-        if ($registrasi->tanggalreservasi != '') {
-            $statusonline = "PASIEN ONLINE";
-            $status = "Kartu ini adalah bukti anda mendaftar hari ini";
-        } else {
-            $statusonline = "Kartu ini adalah bukti anda mendaftar hari ini";
+        $registrasi = $query->first();
+
+        if ($profile === null || $registrasi === null) {
+            return null;
         }
-        $pageWidth = 365;
+
+        $hasReservation = $registrasi->tanggalreservasi !== '';
+        $statusonline = $hasReservation ? 'PASIEN ONLINE' : 'Kartu ini adalah bukti anda mendaftar hari ini';
+        $status = $hasReservation ? 'Kartu ini adalah bukti anda mendaftar hari ini' : '';
         $dataReport = array(
             'namaprofile' => $profile->namalengkap,
             'alamat' => $profile->alamatlengkap,
@@ -1714,6 +1730,36 @@ class ReportCtrl extends Controller
             'status' => $status,
             'kebangsaan' => $registrasi->kebangsaan
         );
+
+        return array(
+            'profile' => $profile,
+            'pageWidth' => 365,
+            'dataReport' => $dataReport
+        );
+    }
+
+    public function cetakBuktiPendaftaranGet(Request $request)
+    {
+        $data = $this->getBuktiPendaftaranData($request);
+
+        if ($data === null) {
+            return response()->json(['message' => 'Data bukti pendaftaran tidak ditemukan'], 404);
+        }
+
+        return response()->json($data['dataReport']);
+    }
+
+    public function cetakBuktiPendaftaran(Request $request)
+    {
+        $data = $this->getBuktiPendaftaranData($request);
+
+        if ($data === null) {
+            abort(404, 'Data bukti pendaftaran tidak ditemukan');
+        }
+
+        $profile = $data['profile'];
+        $pageWidth = $data['pageWidth'];
+        $dataReport = $data['dataReport'];
 
         if (isset($request['pdf']) && $request['pdf'] == 'true') {
             $pdf = App::make('dompdf.wrapper');
