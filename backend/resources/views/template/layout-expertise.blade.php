@@ -178,7 +178,7 @@
         <tbody width="100%">
             <tr>
                 <td width="100%">
-                    <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: -10px;">
+                    <table width="100%" cellspacing="0" cellpadding="0" style="margin-top: 5px; margin-bottom: 8px;">
                         <tr>
                             <td style="text-align:center" width="10%" rowspan="2">
                                 @if (!empty($res['monochrome']))
@@ -197,8 +197,10 @@
                         </tr>
                         <tr>
                             <td class="text-center">
-                                <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                    {{ 'Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab Garut, Garut, Jawa Barat 02625705007 email: rsudmalangbonggarut@gmail.com' }}
+                                <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;line-height:1.25;color:#000000">
+                                    Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab. Garut, Jawa Barat<br>
+                                    02625705007<br>
+                                    E-mail: rsudmalangbonggarut@gmail.com
                                 </span>
                             </td>
                         </tr>
