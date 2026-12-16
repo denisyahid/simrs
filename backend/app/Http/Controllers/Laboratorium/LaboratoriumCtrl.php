@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Laboratorium;
 use App\Http\Controllers\Controller;
 use App\Services\DoctorSignatureImage;
 use App\Services\ReportImageDataUri;
+use App\Services\ReportStampImage;
 use App\Models\Master\Pegawai;
 use App\Models\Master\Profile;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
@@ -1807,7 +1808,7 @@ class LaboratoriumCtrl extends Controller
         $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
         $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
         $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
-        $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
+        $labStampImage = ReportImageDataUri::fromPath(ReportStampImage::forType('laboratory'));
         $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
         $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
         $doctorSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
@@ -1933,9 +1934,9 @@ class LaboratoriumCtrl extends Controller
         }
 
         $reportPages = [];
-        $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
         foreach ($orders as $orderIndex => $order) {
             $orderStartedAt = microtime(true);
+            $labStampImage = ReportImageDataUri::fromPath(ReportStampImage::forType('laboratory'));
             $dataBrid = DB::table('pelayananpasien_t as pp')
                 ->join('strukorder_t as so', 'so.norec', '=', 'pp.strukorderfk')
                 ->join('produk_m as prd', 'prd.id', '=', 'pp.produkfk')
