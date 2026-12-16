@@ -28,13 +28,14 @@
         .radiology-mark-layout {
             position: relative;
             width: 100%;
-            height: 150px;
+            height: 170px;
             overflow: visible;
         }
 
+        /* Keep the stamp/signature group above the QR, with signature above stamp. */
         .radiologist-code {
             position: absolute;
-            z-index: 3;
+            z-index: 1;
             top: 50%;
             left: 50%;
             display: block;
@@ -56,17 +57,18 @@
 
         .radiology-stamp {
             position: absolute;
-            z-index: 2;
+            z-index: 1;
             right: 0;
             bottom: 0;
             display: block;
             width: 150px;
             height: 150px;
+            transform-origin: center center;
         }
 
         .radiologist-signature {
             position: absolute;
-            z-index: 1;
+            z-index: 3;
             right: 0;
             bottom: 46px;
             max-width: 96px;
@@ -218,7 +220,7 @@
                             @endif
                             <div class="radiology-signature-overlay">
                                 @if (!empty($radiologyStampPath))
-                                    <img src="{{ $radiologyStampPath }}" class="radiology-stamp" alt="Cap Radiologi RSUD Malangbong">
+                                    <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
                                     <img src="{{ $doctorSignaturePath }}" class="radiologist-signature" alt="Tanda tangan dokter radiologi">

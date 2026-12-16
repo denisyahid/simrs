@@ -56,7 +56,7 @@
         .lab-code-layout {
             position: relative;
             width: 80px;
-            height: 120px;
+            height: 130px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -68,8 +68,9 @@
             height: 90px;
         }
 
+        /* Examiner stack: verifier QR (1), stamp (2), signature (3). */
         .lab-verifier-code {
-            z-index: 3;
+            z-index: 1;
         }
 
         .lab-doctor-code {
@@ -92,6 +93,26 @@
             bottom: 0;
             width: 150px;
             height: 150px;
+            transform-origin: center center;
+        }
+
+        .lab-verifier-signature-overlay {
+            position: absolute;
+            z-index: 3;
+            top: -30px;
+            left: -120px;
+            width: 150px;
+            height: 150px;
+            overflow: visible;
+            pointer-events: none;
+        }
+
+        .lab-verifier-signature {
+            position: absolute;
+            left: 40px;
+            bottom: 26px;
+            max-width: 70px;
+            max-height: 58px;
         }
 
         .lab-doctor-signature-overlay {
@@ -148,7 +169,9 @@
             'ttepegawaiverif' => $ttepegawaiverif ?? '',
             'ttedokterverif' => $ttedokterverif ?? '',
             'doctorSignatureImage' => $doctorSignatureImage ?? null,
+            'examinerSignatureImage' => $examinerSignatureImage ?? null,
             'labStampImage' => $labStampImage ?? null,
+            'labStampRotation' => $labStampRotation ?? 0,
             'dataRegis' => $dataRegis,
         ]];
         $isMultiReport = count($reportPages) > 1;
@@ -163,7 +186,9 @@
             $ttepegawaiverif = $reportPage['ttepegawaiverif'] ?? '';
             $ttedokterverif = $reportPage['ttedokterverif'] ?? '';
             $doctorSignatureImage = $reportPage['doctorSignatureImage'] ?? null;
+            $examinerSignatureImage = $reportPage['examinerSignatureImage'] ?? null;
             $labStampImage = $reportPage['labStampImage'] ?? null;
+            $labStampRotation = (int) ($reportPage['labStampRotation'] ?? 0);
             $dataRegis = $reportPage['dataRegis'];
         @endphp
         <div class="report-page{{ $isMultiReport ? ' report-page-multi' : '' }}" style="{{ $loop->last ? '' : 'page-break-after: always;' }}">
@@ -424,11 +449,16 @@
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle">
                                 <div class="lab-code-layout">
-                                    <div class="lab-stamp-overlay">
-                                        @if (!empty($labStampImage))
-                                            <img src="{{ $labStampImage }}" class="lab-stamp-image" alt="Cap Laboratorium RSUD Malangbong">
-                                        @endif
-                                    </div>
+                                    @if (!empty($labStampImage))
+                                        <div class="lab-stamp-overlay">
+                                            <img src="{{ $labStampImage }}" class="lab-stamp-image" style="transform: rotate({{ $labStampRotation }}deg);" alt="Cap Laboratorium RSUD Malangbong">
+                                        </div>
+                                    @endif
+                                    @if (!empty($examinerSignatureImage))
+                                        <div class="lab-verifier-signature-overlay">
+                                            <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" alt="Tanda tangan pemeriksa laboratorium">
+                                        </div>
+                                    @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
                                 </div>
                                 <br>

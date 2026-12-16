@@ -1805,7 +1805,10 @@ class LaboratoriumCtrl extends Controller
 
         $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
         $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
+        $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
+        $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
         $labStampImage = ReportImageDataUri::fromPath(public_path('img/laboratory-stamp.png'));
+        $labStampRotation = random_int(1, 8) * (random_int(0, 1) === 0 ? -1 : 1);
 
         $pageWidth = 950;
         $dataReport = array(
@@ -1835,7 +1838,9 @@ class LaboratoriumCtrl extends Controller
                     'ttepegawaiverif' => $qrcodepegawaiverif,
                     'ttedokterverif' => $qrcode,
                     'doctorSignatureImage' => $doctorSignatureImage,
+                    'examinerSignatureImage' => $examinerSignatureImage,
                     'labStampImage' => $labStampImage,
+                    'labStampRotation' => $labStampRotation,
                     'dataRegis' => $dataRegis
                 )
             );
@@ -2075,6 +2080,9 @@ class LaboratoriumCtrl extends Controller
 
             $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
             $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
+            $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
+            $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
+            $labStampRotation = random_int(1, 8) * (random_int(0, 1) === 0 ? -1 : 1);
 
             $dataReport = [
                 'namaprofile' => $profile->namalengkap,
@@ -2094,7 +2102,9 @@ class LaboratoriumCtrl extends Controller
                 'ttepegawaiverif' => $qrcodepegawaiverif,
                 'ttedokterverif' => $qrcode,
                 'doctorSignatureImage' => $doctorSignatureImage,
+                'examinerSignatureImage' => $examinerSignatureImage,
                 'labStampImage' => $labStampImage,
+                'labStampRotation' => $labStampRotation,
                 'dataRegis' => $dataRegis,
             ];
             if ($combinedPdf) {
