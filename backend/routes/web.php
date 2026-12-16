@@ -3528,6 +3528,7 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
             Route::get('laboratorium/layanan-lab-pertindakan', 'LayananLabPerTindakan');
             Route::get('laboratorium/cetakan-hasil-lab', 'cetakHasilLab');
             Route::get('laboratorium/cetakan-hasil-lab-manual', 'cetakHasilLabManual');
+            Route::get('laboratorium/cetakan-hasil-lab-manual-all', 'cetakHasilLabManualAll');
             Route::get('laboratorium/cetakan-hasil-lab-manual-klaim', 'cetakHasilLabManualKlaim');
             Route::get('laboratorium/cetakan-hasil-lab-new', 'cetakHasilLab2');
             Route::get('laboratorium/cetakan-hasil-lab-new-klaim', 'cetakHasilLab2Klaim');

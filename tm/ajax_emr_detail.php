@@ -84,9 +84,8 @@ $apiBase = 'https://192.168.22.81/service';
 // User yang dicetak pada footer cetak EMR
 $userCetak = 'Pasa Pirdaos, A.Md.A.K';
 
-// Token default (dipakai bila token pada URL / session tidak ada).
-// Bila token di URL tm/index.php?token=... diisi, token itulah yang dipakai.
-$tokenDefault = 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJwYXNhIiwic2Vzc2lvbklkIjoiN2FlODRkMWQtODE0Ny00Yzg2LTk3YmYtMjczZDQ4ZjhlNjZlIiwiZXhwIjoxNzgyMjc0NTk1fQ.s1y3_kHquIMFXLUrySNuyXWQarceI6VhAqUveszO9uhpnGoT_peADF4hdNAiZxhN7uycLVvuicgk_6XgkY3WOQ.MQ==';
+// No embedded fallback token: use a valid URL/session token or a token minted from backend auth.
+$tokenDefault = '';
 
 // --- MongoDB (sumber utama daftar EMR) ---
 // Kosongkan = otomatis: dibaca dari backend/.env, lalu dicoba host lokal.
@@ -1230,6 +1229,9 @@ if (isset($env['APP_URL']) && $env['APP_URL'] !== '' && $apiBase === 'https://19
     $diag[] = array('config', 'apiBase dari .env: ' . $apiBase);
 }
 $jwtKey = $jwtKeyManual !== '' ? $jwtKeyManual : (isset($env['JWT_KEY']) && $env['JWT_KEY'] !== '' ? $env['JWT_KEY'] : 'TRANSINDO');
+$labPdfBaseUrl = isset($env['TM_LAB_PDF_BASE_URL']) && trim($env['TM_LAB_PDF_BASE_URL']) !== ''
+    ? rtrim(trim($env['TM_LAB_PDF_BASE_URL']), '/')
+    : 'http://192.168.22.251:8002';
 
 // --- Kandidat URI MongoDB ---
 $mongoDb = $mongoDbManual !== '' ? $mongoDbManual : (isset($env['DB_DATABASE_MONGO']) && $env['DB_DATABASE_MONGO'] !== '' ? $env['DB_DATABASE_MONGO'] : 'transmedic_v3');
@@ -1902,6 +1904,30 @@ if ($billingUrl !== '') {
             <!-- Lab -->
             <div class="emr-panel">
                 <div class="emr-panel-head"><i class="fas fa-flask text-sky-500"></i> Laboratorium ( <?php echo count($labOrders); ?> ) <span style="margin-left:auto;font-weight:600;text-transform:none;letter-spacing:0;color:#9ca3af;font-size:0.65rem;"><?php echo count($labOrders); ?> order</span></div>
+                <?php
+                    $allLabPrintUrl = '';
+                    if (!empty($labOrders) && $noregistrasi !== '' && $norec_pd !== '' && $tokenCetak !== '') {
+                        $allLabPrintUrl = rtrim($labPdfBaseUrl, '/') . '/service/laboratorium/cetakan-hasil-lab-manual-all?'
+                            . http_build_query(array(
+                                'noregistrasi' => $noregistrasi,
+                                'norec_pd' => $norec_pd,
+                                'token' => $tokenCetak,
+                            ));
+                    }
+                ?>
+                <?php if (!empty($labOrders)): ?>
+                <div style="display:flex;justify-content:flex-end;padding:0.45rem 0.7rem;border-bottom:1px solid #e5e7eb;background:#f8fafc;">
+                    <?php if ($allLabPrintUrl !== ''): ?>
+                        <a href="<?php echo htmlspecialchars($allLabPrintUrl, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener noreferrer" class="mini-btn mini-btn-cetak">
+                            <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                        </a>
+                    <?php else: ?>
+                        <span class="mini-btn mini-btn-off" title="Token cetak atau data pendaftaran tidak tersedia">
+                            <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                        </span>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
                 <div class="emr-panel-body scroll-sm">
                     <?php if (empty($labOrders)): ?>
                         <div class="mini-empty"><i class="fas fa-flask"></i>Belum ada order laboratorium</div>
@@ -1910,7 +1936,7 @@ if ($billingUrl !== '') {
                             <div class="mini-order lab">
                                 <div class="mini-order-head">
                                     <span class="badge <?php echo $order['status']=='selesai'?'badge-selesai':($order['status']=='verifikasi'?'badge-verifikasi':'badge-pending'); ?>"> <?= $index + 1 ?> <?php echo htmlspecialchars($order['status']); ?></span>
-                                   <?php if (!empty($order['norec_apd']) && !empty($order['product_ids'])):
+                                   <?php if (!empty($order['norec_apd']) && !empty($order['product_ids']) && $tokenCetak !== ''):
                                         $cetakParams = http_build_query(array(
                                             'noregistrasi' => $order['noregistrasi'],
                                             'norec_apd' => $order['norec_apd'],
@@ -1921,7 +1947,7 @@ if ($billingUrl !== '') {
                                             'kdprofile' => '1',
                                             'token' => $tokenCetak
                                         ));
-                                        $cetakUrl = 'https://192.168.22.81/service/laboratorium/cetakan-hasil-lab-manual?'.$cetakParams;
+                                        $cetakUrl = rtrim($labPdfBaseUrl, '/') . '/service/laboratorium/cetakan-hasil-lab-manual?' . $cetakParams;
                                     ?>
                                         <a href="<?php echo htmlspecialchars($cetakUrl); ?>" target="_blank" class="mini-btn mini-btn-cetak"><i class="fas fa-print"></i> Cetak</a>
                                     <?php else: ?>

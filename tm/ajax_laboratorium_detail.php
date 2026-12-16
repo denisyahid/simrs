@@ -19,6 +19,10 @@ try {
 
 $norec_pd = $_GET['norec_pd'] ?? '';
 $noregistrasi = $_GET['noregistrasi'] ?? '';
+$labPdfBaseUrl = rtrim(getenv('TM_LAB_PDF_BASE_URL') ?: 'http://192.168.22.251:8002', '/');
+$tokenCetak = !empty($_GET['token'])
+    ? str_replace(' ', '+', trim((string) $_GET['token']))
+    : '';
 if (empty($norec_pd) || empty($noregistrasi)) {
     http_response_code(400);
     echo '<p class="text-red-500">Parameter tidak lengkap</p>';
@@ -109,7 +113,31 @@ if (count($orders) == 0): ?>
         <p class="text-gray-400">Pasien ini belum memiliki pemeriksaan laboratorium.</p>
     </div>
 <?php else: ?>
+    <?php
+        $allLabPrintUrl = '';
+        if ($tokenCetak !== '') {
+            $allLabPrintUrl = $labPdfBaseUrl . '/service/laboratorium/cetakan-hasil-lab-manual-all?'
+                . http_build_query(array(
+                    'noregistrasi' => $noregistrasi,
+                    'norec_pd' => $norec_pd,
+                    'token' => $tokenCetak,
+                ));
+        }
+    ?>
     <div class="space-y-4">
+        <?php if (!empty($orders)): ?>
+        <div class="flex justify-end">
+            <?php if ($allLabPrintUrl !== ''): ?>
+                <a href="<?= htmlspecialchars($allLabPrintUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1 bg-yellow-500 text-white rounded-full text-xs font-bold hover:bg-yellow-600">
+                    <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                </a>
+            <?php else: ?>
+                <span class="inline-flex items-center gap-1 px-3 py-1 bg-gray-300 text-gray-500 rounded-full text-xs font-bold cursor-not-allowed" title="Token cetak tidak tersedia">
+                    <i class="fas fa-file-pdf"></i> Cetak Semua Hasil Lab
+                </span>
+            <?php endif; ?>
+        </div>
+        <?php endif; ?>
         <?php foreach ($orders as $order): ?>
             <div class="border-l-4 border-gray-200 pl-4 bg-white rounded-lg shadow-sm p-4">
                 <div class="flex flex-wrap justify-between items-start">
@@ -141,7 +169,7 @@ if (count($orders) == 0): ?>
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-1 mt-2 sm:mt-0">
-                        <?php if (!empty($order['norec_apd']) && !empty($order['product_ids'])): 
+                        <?php if (!empty($order['norec_apd']) && !empty($order['product_ids']) && $tokenCetak !== ''):
                             $cetakParams = http_build_query([
                                 'noregistrasi' => $order['noregistrasi'],
                                 'norec_apd' => $order['norec_apd'],
@@ -150,11 +178,11 @@ if (count($orders) == 0): ?>
                                 'norec_so' => $order['norec_so'],
                                 'user' => 'Pasa Pirdaos, A.Md.A.K',
                                 'kdprofile' => '1',
-                                'token' => 'eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJzdWIiOiJwYXNhIiwic2Vzc2lvbklkIjoiN2FlODRkMWQtODE0Ny00Yzg2LTk3YmYtMjczZDQ4ZjhlNjZlIiwiZXhwIjoxNzgyMjc0NTk1fQ.s1y3_kHquIMFXLUrySNuyXWQarceI6VhAqUveszO9uhpnGoT_peADF4hdNAiZxhN7uycLVvuicgk_6XgkY3WOQ.MQ=='
+                                'token' => $tokenCetak
                             ]);
-                            $cetakUrl = 'https://192.168.22.81/service/laboratorium/cetakan-hasil-lab-manual?' . $cetakParams;
+                            $cetakUrl = $labPdfBaseUrl . '/service/laboratorium/cetakan-hasil-lab-manual?' . $cetakParams;
                         ?>
-                            <a href="<?= $cetakUrl ?>" target="_blank" class="inline-flex items-center gap-1 px-3 py-1 bg-yellow-500 text-white rounded-full text-xs font-bold hover:bg-yellow-600">
+                            <a href="<?= htmlspecialchars($cetakUrl, ENT_QUOTES, 'UTF-8') ?>" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1 bg-yellow-500 text-white rounded-full text-xs font-bold hover:bg-yellow-600">
                                 <i class="fas fa-print"></i> Cetak
                             </a>
                         <?php else: ?>

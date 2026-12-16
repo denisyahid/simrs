@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 @php
-    $profile = App\Http\Controllers\Controller::static_profile();
+    $profile = $profile ?? App\Http\Controllers\Controller::static_profile();
 @endphp
 
 <head>
@@ -38,6 +38,16 @@
             /* page-break-after: always; */
         }
 
+        .report-page-multi .content {
+            padding-bottom: 0;
+        }
+
+        .report-page-multi footer {
+            position: static;
+            margin-top: 10mm;
+            padding: 0;
+        }
+
         .content {
             /* width: 100%; */
             padding-bottom: 20mm;
@@ -60,7 +70,32 @@
 </head>
 
 <body>
-    <main align="center">
+    @php
+        $reportPages = $reportPages ?? [[
+            'dataReport' => $dataReport,
+            'pageWidth' => $pageWidth ?? 950,
+            'tglhasillab' => $tglhasillab ?? null,
+            'res' => $res ?? [],
+            'tte' => $tte ?? '',
+            'ttepegawaiverif' => $ttepegawaiverif ?? '',
+            'ttedokterverif' => $ttedokterverif ?? '',
+            'dataRegis' => $dataRegis,
+        ]];
+        $isMultiReport = count($reportPages) > 1;
+    @endphp
+    @foreach ($reportPages as $reportPage)
+        @php
+            $dataReport = $reportPage['dataReport'];
+            $pageWidth = $reportPage['pageWidth'] ?? 950;
+            $tglhasillab = $reportPage['tglhasillab'] ?? null;
+            $res = $reportPage['res'] ?? ['pdf' => true];
+            $tte = $reportPage['tte'] ?? '';
+            $ttepegawaiverif = $reportPage['ttepegawaiverif'] ?? '';
+            $ttedokterverif = $reportPage['ttedokterverif'] ?? '';
+            $dataRegis = $reportPage['dataRegis'];
+        @endphp
+        <div class="report-page{{ $isMultiReport ? ' report-page-multi' : '' }}" style="{{ $loop->last ? '' : 'page-break-after: always;' }}">
+            <main align="center">
         <div class="content" align="center" style="">
             <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" width="100%">
                 <tbody>
@@ -75,16 +110,16 @@
                                             <img src="{{ asset('img/logo-rs.png') }}" width="80px" border="0" style="margin-top: -20px;">
                                         @endif
                                     </td>
-                                    <td class="text-center">
-                                        <span style="font-size: 30pt;font-weight: 600;letter-spacing: 0px;color:#000000">
+                                    <td class="text-center" style="text-align:center;">
+                                        <span style="display:block;text-align:center;font-size: 30pt;font-weight: 600;letter-spacing: 0px;color:#000000">
                                             {{ strtoupper($profile->namapemerintahan ?? $profile->namapemerintah ?? '') }}
                                         </span>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td class="text-center">
-                                        <span style="font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
-                                            {{$profile->alamatlengkap}} <br> {{$profile->fixedphone}} <br> email : {{$profile->alamatemail ?? ''}}
+                                    <td class="text-center" style="text-align:center;">
+                                        <span style="display:block;text-align:center;font-size: 11pt;font-weight: 600;letter-spacing: 0px;color:#000000">
+                                            {{ 'Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab Garut, Garut, Jawa Barat 02625705007 email: rsudmalangbonggarut@gmail.com' }}
                                         </span>
                                     </td>
                                 </tr>
@@ -352,6 +387,8 @@
             </tr>
         </table>
     </footer>
+        </div>
+    @endforeach
 </body>
 
 </html>

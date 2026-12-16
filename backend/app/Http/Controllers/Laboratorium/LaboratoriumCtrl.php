@@ -1840,6 +1840,263 @@ class LaboratoriumCtrl extends Controller
         );
     }
 
+    public function cetakHasilLabManualAll(Request $request)
+    {
+        $kdProfile = (int) session('kdProfile');
+        if ($kdProfile <= 0) {
+            abort(401, 'Sesi profil tidak tersedia. Silakan login kembali.');
+        }
+
+        $noregistrasi = trim((string) $request->input('noregistrasi', ''));
+        $norecPd = trim((string) $request->input('norec_pd', ''));
+        if ($noregistrasi === '' || $norecPd === '') {
+            abort(422, 'Nomor registrasi dan data pendaftaran wajib diisi.');
+        }
+
+        $profile = Profile::where('id', $kdProfile)->first();
+        if (!$profile) {
+            abort(404, 'Profil tidak ditemukan.');
+        }
+
+        $registration = DB::table('pasiendaftar_t as pd')
+            ->join('pasien_m as ps', 'ps.id', '=', 'pd.nocmfk')
+            ->select('pd.norec', 'pd.noregistrasi', 'ps.tgllahir', 'ps.objectjeniskelaminfk')
+            ->where('pd.norec', $norecPd)
+            ->where('pd.noregistrasi', $noregistrasi)
+            ->where('pd.kdprofile', $kdProfile)
+            ->where('pd.statusenabled', true)
+            ->where('ps.statusenabled', true)
+            ->first();
+
+        if (!$registration || empty($registration->tgllahir)) {
+            abort(404, 'Data pendaftaran pasien tidak ditemukan.');
+        }
+
+        // Use the registration value read from the database in the legacy helper.
+        $header = $this->indentitasCetak($kdProfile, $registration->noregistrasi);
+        if (!$header) {
+            abort(404, 'Identitas pasien tidak ditemukan.');
+        }
+
+        $birthDate = new \DateTime($registration->tgllahir);
+        $ageDays = (int) (new \DateTime())->diff($birthDate)->format('%a');
+        $user = $this->getUsername();
+        if (empty($user)) {
+            $user = (string) $request->input('user', '');
+        }
+
+        $orders = DB::table('strukorder_t as so')
+            ->join('antrianpasiendiperiksa_t as apd', 'apd.norec', '=', 'so.norec_apd')
+            ->where('so.noregistrasifk', $norecPd)
+            ->where('so.kdprofile', $kdProfile)
+            ->where('so.keteranganorder', 'Order Laboratorium')
+            ->where('so.statusenabled', true)
+            ->where('apd.noregistrasifk', $norecPd)
+            ->where('apd.kdprofile', $kdProfile)
+            ->whereExists(function ($query) use ($kdProfile) {
+                $query->select(DB::raw('1'))
+                    ->from('pelayananpasien_t as pp')
+                    ->join('hasillaboratorium_t as hh', 'hh.norecpelayanan', '=', 'pp.norec')
+                    ->whereColumn('pp.strukorderfk', 'so.norec')
+                    ->whereColumn('pp.noregistrasifk', 'so.norec_apd')
+                    ->where('pp.noregistrasifk', $norecPd)
+                    ->where('pp.kdprofile', $kdProfile)
+                    ->where('pp.statusenabled', true)
+                    ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk')
+                    ->where('hh.statusenabled', true);
+            })
+            ->select('so.norec as norec_so', 'so.norec_apd', 'so.noorder', 'so.tglorder')
+            ->orderBy('so.tglorder', 'asc')
+            ->orderBy('so.noorder', 'asc')
+            ->get();
+
+        if ($orders->isEmpty()) {
+            abort(404, 'Belum ada hasil laboratorium yang dapat dicetak.');
+        }
+
+        $reportPages = [];
+        foreach ($orders as $order) {
+            $dataBrid = DB::table('pelayananpasien_t as pp')
+                ->join('strukorder_t as so', 'so.norec', '=', 'pp.strukorderfk')
+                ->join('produk_m as prd', 'prd.id', '=', 'pp.produkfk')
+                ->join('detailjenisproduk_m as djp', 'djp.id', '=', 'prd.objectdetailjenisprodukfk')
+                ->leftJoin('produkdetaillaboratorium_m as pdl', function ($join) {
+                    $join->on('pdl.produkfk', '=', 'prd.id')
+                        ->where('pdl.statusenabled', true);
+                })
+                ->leftJoin('produkdetaillaboratoriumnilainormal_m as pdlm', function ($join) use ($registration, $ageDays) {
+                    $join->on('pdlm.produkdetaillabfk', '=', 'pdl.id')
+                        ->where('pdlm.jeniskelaminfk', '=', $registration->objectjeniskelaminfk)
+                        ->whereRaw('CAST(? AS INTEGER) BETWEEN pdlm.ageminday AND pdlm.agemaxday', [$ageDays]);
+                })
+                ->leftJoin('hasillaboratorium_t as hh', function ($join) {
+                    $join->on('hh.norecpelayanan', '=', 'pp.norec')
+                        ->on('hh.produkdetaillabfk', '=', 'pdl.id')
+                        ->where('hh.statusenabled', true)
+                        ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk');
+                })
+                ->leftJoin('satuanstandar_m as ss', 'ss.id', '=', 'pdlm.satuanstandarfk')
+                ->leftJoin('pegawai_m as pg', function ($join) {
+                    $join->on('pg.id', '=', DB::raw('hh.pegawaifk::integer'));
+                })
+                ->where('so.norec', $order->norec_so)
+                ->where('so.norec_apd', $order->norec_apd)
+                ->where('so.noregistrasifk', $norecPd)
+                ->where('so.kdprofile', $kdProfile)
+                ->where('pp.noregistrasifk', $order->norec_apd)
+                ->where('pp.kdprofile', $kdProfile)
+                ->where('pp.statusenabled', true)
+                ->where('pdl.statusenabled', true)
+                ->select(
+                    'pp.noregistrasifk as norec_apd',
+                    'djp.detailjenisproduk',
+                    'pp.produkfk',
+                    'prd.namaproduk',
+                    'pdl.detailpemeriksaan',
+                    'hh.hasil',
+                    'pdl.nourut',
+                    'pdlm.rangemin as nilaimin',
+                    'pdlm.rangemax as nilaimax',
+                    'pdlm.refrange as nilaitext',
+                    'ss.satuanstandar',
+                    'pdl.id as iddetailproduk',
+                    'prd.metode_lab',
+                    'hh.keterangan',
+                    'hh.flag',
+                    'hh.catatan',
+                    'pg.id as iddokter',
+                    'pg.namalengkap as namadokter'
+                )
+                ->distinct()
+                ->orderBy('prd.namaproduk')
+                ->orderBy('pdl.nourut')
+                ->get();
+
+            if ($dataBrid->isEmpty()) {
+                abort(422, 'Salah satu order tidak memiliki detail pemeriksaan yang dapat dicetak.');
+            }
+
+            $dataRegis = DB::table('strukorder_t as so')
+                ->join('pelayananpasien_t as pp', 'pp.strukorderfk', '=', 'so.norec')
+                ->leftJoin('pelayananpasienpetugas_t as ppp', 'ppp.pelayananpasien', '=', 'pp.norec')
+                ->leftJoin('ruangan_m as ru1', 'ru1.id', '=', 'so.objectruanganfk')
+                ->leftJoin('pegawai_m as peg1', 'peg1.id', '=', 'so.objectpegawaiorderfk')
+                ->leftJoin('pegawai_m as peg2', 'peg2.id', '=', 'ppp.objectpegawaifk')
+                ->leftJoin('pegawai_m as peg3', 'peg3.id', '=', 'ppp.pegawaiverifikatorfk')
+                ->where('so.norec', $order->norec_so)
+                ->where('so.norec_apd', $order->norec_apd)
+                ->where('so.kdprofile', $kdProfile)
+                ->where('so.statusenabled', true)
+                ->where('pp.noregistrasifk', $order->norec_apd)
+                ->where('pp.kdprofile', $kdProfile)
+                ->where('pp.statusenabled', true)
+                ->where('ppp.statusenabled', true)
+                ->whereNotNull('ppp.pegawaiverifikatorfk')
+                ->select(
+                    'so.norec as norec_so',
+                    'so.noorder',
+                    'so.tglverif as tglpengambilan',
+                    'so.updated_at',
+                    'ru1.namaruangan as ruanganasal',
+                    'peg1.namalengkap as dokterpengirim',
+                    'peg2.id as iddokterverif',
+                    'peg2.namalengkap as dokterpemeriksa',
+                    'peg2.nip as nippegawaiverifikator',
+                    'peg3.id as idpegawaiverif',
+                    'peg3.namalengkap as namapegawaiverif',
+                    'peg3.nip as nipverifikator'
+                )
+                ->distinct()
+                ->first();
+
+            if (!$dataRegis || empty($dataRegis->iddokterverif) || empty($dataRegis->idpegawaiverif)) {
+                abort(422, 'Lengkapi dokter dan pegawai verifikator pada seluruh order sebelum mencetak.');
+            }
+
+            $hasilbrid = [];
+            foreach ($dataBrid as $datas) {
+                $hasilbrid[] = [
+                    'namaproduk' => $datas->namaproduk,
+                    'detailpemeriksaan' => $datas->detailpemeriksaan,
+                    'hasil' => $datas->hasil,
+                    'flag' => $datas->flag,
+                    'noregistrasifk' => $datas->norec_apd,
+                    'produkdetaillabfk' => $datas->iddetailproduk,
+                    'produkfk' => $datas->produkfk,
+                    'nilaitext' => $datas->nilaitext,
+                    'satuanstandar' => $datas->satuanstandar,
+                    'nilaimin' => $datas->nilaimin,
+                    'nilaimax' => $datas->nilaimax,
+                    'metode' => $datas->metode_lab,
+                    'catatan' => $datas->catatan,
+                    'iddokter' => $datas->iddokter,
+                    'namadokter' => $datas->namadokter,
+                ];
+            }
+
+            $tglhasillab = DB::table('hasillaboratorium_t as hh')
+                ->join('pelayananpasien_t as pp', 'pp.norec', '=', 'hh.norecpelayanan')
+                ->where('pp.strukorderfk', $order->norec_so)
+                ->where('pp.noregistrasifk', $order->norec_apd)
+                ->where('hh.statusenabled', true)
+                ->whereColumn('hh.noregistrasifk', 'pp.noregistrasifk')
+                ->whereNotNull('hh.tglhasil')
+                ->select('hh.tglhasil')
+                ->orderBy('hh.tglhasil', 'asc')
+                ->first();
+
+            $qrcodepegawaiverif = base64_encode(
+                QrCode::format('svg')->size(75)->generate($dataRegis->namapegawaiverif)
+            );
+            $encryptQR = base64_encode((string) $dataRegis->noorder);
+            $tteUrl = route('dokumen.signature.hasillab') . '?' . http_build_query([
+                'key' => $encryptQR,
+                'a' => 'Lab',
+                'no' => (string) $dataRegis->noorder,
+            ]);
+            $canvasPNG = new Png($tteUrl);
+            $canvasPNG->setMargin(5);
+            $canvasPNG->setSize(130);
+            $canvasPNG->setErrorCorrectionLevel(new ErrorCorrectionLevelLow);
+            $writer = new PngWriter();
+            $resultBarcode = $writer->write($canvasPNG);
+            $qrcode = base64_encode($resultBarcode->getString());
+
+            $dataReport = [
+                'namaprofile' => $profile->namalengkap,
+                'alamat' => $profile->namakota,
+                'user' => $user,
+                'judul' => 'Hasil Laboratorium',
+                'header' => $header,
+                'details' => json_decode(json_encode($hasilbrid), false),
+            ];
+
+            $reportPages[] = [
+                'dataReport' => $dataReport,
+                'pageWidth' => 950,
+                'tglhasillab' => $tglhasillab,
+                'res' => ['pdf' => true],
+                'tte' => $qrcode,
+                'ttepegawaiverif' => $qrcodepegawaiverif,
+                'ttedokterverif' => $qrcode,
+                'dataRegis' => $dataRegis,
+            ];
+        }
+
+        if (empty($reportPages)) {
+            abort(404, 'Tidak ada lembar hasil laboratorium yang dapat dicetak.');
+        }
+
+        $pdf = App::make('dompdf.wrapper');
+        $pdf->setpaper([0, 0, 595.28, 935.43], 'portrait');
+        $pdf->loadView('report.laboratorium.hasil-lab-invitro', [
+            'profile' => $profile,
+            'reportPages' => $reportPages,
+        ]);
+
+        return $pdf->stream('hasil-laboratorium.pdf');
+    }
+
     public function cetakHasilLabManualKlaim(Request $request)
     {
         $kdProfile = $this->kdProfile;
