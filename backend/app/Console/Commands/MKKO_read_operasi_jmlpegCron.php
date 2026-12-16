@@ -48,13 +48,13 @@ class MKKO_read_operasi_jmlpegCron extends Command
             $PARAMETER_BULAN = date('Y-m');
             $objetoRequest['dari'] = $START_DATE;
             $objetoRequest['sampai'] = $END_DATE;
-            $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->persentaseInpatien($objetoRequest, true);
+            $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->persentaseInpatien($objetoRequest, true);
 
 
             $PARAMETER_BULAN = date('Y-m');
             $objetoRequest['tglAwal'] = $START_DATE;
             $objetoRequest['tglAkhir'] = $END_DATE;
-            $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->laporanTindakanOperasi($objetoRequest, true);
+            $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->laporanTindakanOperasi($objetoRequest, true);
 
 
 
@@ -62,7 +62,7 @@ class MKKO_read_operasi_jmlpegCron extends Command
             $objetoRequest['dari'] = $START_DATE;
             $objetoRequest['sampai'] = $END_DATE;
             $objetoRequest['bulan'] = $PARAMETER_BULAN;
-            $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->jmlPegawai($objetoRequest, true);
+            $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->jmlPegawai($objetoRequest, true);
 
 
         } catch (\Exception $e) {

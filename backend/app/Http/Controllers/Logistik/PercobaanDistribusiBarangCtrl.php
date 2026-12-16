@@ -20,7 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 
-class DistribusiBarangCtrl extends Controller
+class PercobaanDistribusiBarangCtrl extends Controller
 {
     use Valet;
     public function __construct()

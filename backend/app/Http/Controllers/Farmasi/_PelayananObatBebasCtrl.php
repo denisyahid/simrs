@@ -18,7 +18,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-class PelayananObatBebasCtrl extends Controller
+class _PelayananObatBebasCtrl extends Controller
 {
     use Valet;
 

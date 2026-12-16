@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Transaksi;
+namespace App\Models\Transaksi;
 
 use Illuminate\Database\Eloquent\Model;
 

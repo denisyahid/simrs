@@ -120,7 +120,7 @@ class MKKOCron extends Command
             JOIN strukpelayanandetail_t AS spd ON spd.nostrukfk = sp.norec
             WHERE sp.tglstruk BETWEEN '$START_DATE' AND '$END_DATE'
             AND substring(sp.nostruk,0,3) = 'NL' AND sp.statusenabled = true";
-            $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->jmlPendapatanQuery($objetoRequest, true);
+            $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->jmlPendapatanQuery($objetoRequest, true);
             // if($insert['status'] == 200){
             //     Log::info("POST Pendapatan MKKO berhasil : " . date('Y-m-d H:i:s') .' ( '.$insert['result']. ' )');
             // }else{
@@ -173,9 +173,9 @@ class MKKOCron extends Command
             AND pd.kdprofile = 1
             AND pd.tglregistrasi between '$START_DATE' AND '$END_DATE';";
 
-        $insert = app('App\Http\Controllers\laporan\MKKOCtrl')->jmlPengunjungQuery($objetoRequest, true);
+        $insert = app('App\Http\Controllers\Laporan\MKKOCtrl')->jmlPengunjungQuery($objetoRequest, true);
 
-        $bor = app('App\Http\Controllers\laporan\MKKOCtrl')->getBORLOS($objetoRequest, true);
+        $bor = app('App\Http\Controllers\Laporan\MKKOCtrl')->getBORLOS($objetoRequest, true);
         // if($insert['status'] == 200){
         //     Log::info("POST Kunjungan MKKO berhasil : " . date('Y-m-d H:i:s') .' ( '.$insert['result']. ' )');
         // }else{
