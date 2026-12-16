@@ -561,10 +561,24 @@ class ReportEMRCtrl extends Controller
         }
 
         $this->logCombinedPdfStage('total', $combinedStartedAt, $pdfCount);
-        $safeNoregistrasi = preg_replace('/[^A-Za-z0-9_-]/', '-', $registration->noregistrasi);
+        $sepNumber = DB::table('pemakaianasuransi_t as pa')
+            ->where('pa.noregistrasifk', $registration->norec)
+            ->where('pa.kdprofile', $kdProfile)
+            ->where('pa.statusenabled', true)
+            ->whereNotNull('pa.nosep')
+            ->where('pa.nosep', '<>', '')
+            ->orderByDesc('pa.tglsep')
+            ->value('pa.nosep');
+        $filenameIdentifier = !empty($sepNumber)
+            ? (string) $sepNumber
+            : 'rekam-medis-' . $registration->noregistrasi;
+        $safeFilename = preg_replace('/[^A-Za-z0-9_-]/', '-', $filenameIdentifier);
+        if ($safeFilename === '') {
+            $safeFilename = 'rekam-medis';
+        }
         return response($mergedPdf, 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="rekam-medis-' . $safeNoregistrasi . '.pdf"',
+            'Content-Disposition' => 'inline; filename="' . $safeFilename . '.pdf"',
         ]);
     }
 

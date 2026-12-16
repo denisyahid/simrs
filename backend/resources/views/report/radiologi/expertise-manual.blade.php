@@ -78,10 +78,10 @@
             transform-origin: center center;
         }
 
-        /* Dr Dicky's signature sits left of the stamp and overlaps half of it. */
+        /* Dr Dicky's signature overlaps roughly 65% of the stamp. */
         .radiologist-signature-dicky {
             z-index: 3;
-            left: -55px;
+            left: -32px;
             right: auto;
             bottom: 35px;
         }
