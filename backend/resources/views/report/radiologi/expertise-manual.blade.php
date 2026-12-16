@@ -28,7 +28,7 @@
         .radiology-mark-layout {
             position: relative;
             width: 100%;
-            height: 104px;
+            height: 150px;
             overflow: visible;
         }
 
@@ -48,9 +48,9 @@
             z-index: 2;
             top: 50%;
             left: 50%;
-            width: 96px;
-            height: 96px;
-            margin: -48px 0 0 29px;
+            width: 150px;
+            height: 150px;
+            margin: -75px 0 0 -156px;
             overflow: visible;
         }
 
@@ -60,15 +60,15 @@
             right: 0;
             bottom: 0;
             display: block;
-            width: 96px;
-            height: 96px;
+            width: 150px;
+            height: 150px;
         }
 
         .radiologist-signature {
             position: absolute;
             z-index: 1;
             right: 0;
-            bottom: 20px;
+            bottom: 46px;
             max-width: 96px;
             max-height: 58px;
         }
