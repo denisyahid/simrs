@@ -1602,9 +1602,12 @@ class LaboratoriumCtrl extends Controller
 
     public function cetakHasilLabManual(Request $request)
     {
-        $kdProfile = $this->kdProfile;
-        $KodeJasaMedis = $this->settingFix('KdKomponenTarifJasaDokter');
-        $kdDepartemenLab = $this->settingFix('KdKomponenTarifJasaDokter');
+        // JWTAuth sets the active profile in the session before dispatching the action.
+        // The controller instance can be constructed before that middleware runs.
+        $kdProfile = (int) session('kdProfile');
+        if ($kdProfile <= 0) {
+            abort(401, 'Sesi profil tidak tersedia. Silakan login kembali.');
+        }
 
 
         // start generate parameter kebutuhan save dokumen
@@ -1630,20 +1633,14 @@ class LaboratoriumCtrl extends Controller
         $noregistrasi = $request['noregistrasi'];
         $norec_apd = $request['norec_apd'];
         $user = $request['user'];
-        $norecPp = '';
-        $datNorec = explode('|', $request['norec']);
-        foreach ($datNorec as $ob) {
-            $norecPp = $norecPp . ",'" . $ob . "'";
+        $profile = Profile::where('id', $kdProfile)->first();
+        if (!$profile) {
+            abort(404, 'Profil tidak ditemukan.');
         }
-        $norecPp = substr($norecPp, 1, strlen($norecPp) - 1);
-        $paramsPp = "";
-        if ($norecPp != '') {
-            $paramsPp = " AND tp.norec IN (" . $norecPp . ")";
-        }
-
-        $profile = $this->profile();
         $data = $this->indentitasCetak($kdProfile, $noregistrasi);
-        // return "disini";
+        if (!$data) {
+            abort(404, 'Data pendaftaran pasien tidak ditemukan.');
+        }
 
         //dd($request['norec_apd']);
         $jenis = DB::table('pasien_m as ps')
@@ -1659,17 +1656,13 @@ class LaboratoriumCtrl extends Controller
             ->where('pd.noregistrasi', $request['noregistrasi'])
             ->where('ps.statusenabled', true)
             ->first();
-        if (!empty($jenis)) {
-
-            $date = new \DateTime($jenis->tgllahir);
-            $now = new \DateTime();
-            $jenis->umur = $now->diff($date)->format("%a");
+        if (!$jenis || empty($jenis->tgllahir)) {
+            abort(404, 'Data pasien tidak ditemukan.');
         }
 
-        $sDokterPemeriksa = $this->settingFix('jenisPetugasDokterPemeriksa');
-        $noorder = explode(',', $request['noorder']);
-        $norec_so = explode(',', $request['norec_so']);
-        $placeholders = implode(',', array_fill(0, count($noorder), '?'));
+        $date = new \DateTime($jenis->tgllahir);
+        $now = new \DateTime();
+        $jenis->umur = $now->diff($date)->format("%a");
         // $dataBrid = DB::select(DB::raw("SELECT hl.detailpemeriksaan as  namaproduk, hl.detailpemeriksaan as detailpemeriksaan,so.tglorder, pg.namalengkap,
         // hl.hasil, hl.flag, hl.nilainormal as nilaitext, hl.satuan as satuanstandar, '' user_validasi, hl.tglhasil as tgl_hasil, hl.metode,so.noorder, hl.flag, so.catatanklinis,
         // ru.namaruangan as ruanganasal, pg1.namalengkap as dokterlab, pg2.namalengkap as pegawaiverifikator, pg1.nip as nipdokterlab, pg2.nip as nippegawaiverifikator
@@ -1757,19 +1750,11 @@ class LaboratoriumCtrl extends Controller
             // ->distinct()
             ->first();
 
-        if (!$dataRegis || empty($dataRegis->iddokterverif)) {
-            echo '
-            <script language="javascript">
-                window.alert("Input ulang dokter verif di halaman input manual hasil laboratorium tersebut.");
-                window.close()
-            </script>';
+        if (!$dataRegis) {
+            abort(404, 'Data verifikasi hasil laboratorium tidak ditemukan.');
         }
-        if (!$dataRegis || empty($dataRegis->idpegawaiverif)) {
-            echo '
-            <script language="javascript">
-                window.alert("Input ulang pegawai verif di halaman input manual hasil laboratorium tersebut.");
-                window.close()
-            </script>';
+        if (empty($dataRegis->iddokterverif) || empty($dataRegis->idpegawaiverif)) {
+            abort(422, 'Lengkapi dokter dan pegawai verifikator sebelum mencetak hasil.');
         }
 
         $hasilbrid = [];
@@ -1797,19 +1782,6 @@ class LaboratoriumCtrl extends Controller
             abort(404, 'data belum di input oleh lab');
         }
 
-
-        $qrpegawaiverif = DB::connection('mongodb')
-            ->table('TandaTangan')
-            ->where('pegawaifk', (int)$dataRegis->idpegawaiverif)
-            ->where('statusenabled', true)
-            ->where('kdprofile', (int) $this->kdProfile)
-            ->first();
-        $qrdokterverif = DB::connection('mongodb')
-            ->table('TandaTangan')
-            ->where('pegawaifk', (int)$dataRegis->iddokterverif)
-            ->where('statusenabled', true)
-            ->where('kdprofile', (int) $this->kdProfile)
-            ->first();
 
         // $qrcodedokterverif = base64_encode(QrCode::format('svg')->size(75)->generate($dataRegis->dokterpemeriksa));
         $qrcodepegawaiverif = base64_encode(QrCode::format('svg')->size(75)->generate($dataRegis->namapegawaiverif));
