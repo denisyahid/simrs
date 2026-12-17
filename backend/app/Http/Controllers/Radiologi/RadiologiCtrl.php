@@ -851,8 +851,18 @@ class RadiologiCtrl extends Controller
                     || ' ' || kk.namakotakabupaten || ' '  || pro.namapropinsi )
                 END AS alamatlengkap,
                 pg.namalengkap as perujuk,
-                pg2.namalengkap as dokterrad, 
-                -- pg2.ttd as dokterrad_ttd, 
+                pg2.namalengkap as dokterrad,
+                (
+                    SELECT pgr.namalengkap
+                    FROM pelayananpasienpetugas_t AS ppp
+                    INNER JOIN pegawai_m AS pgr ON pgr.id = ppp.radiograferfk
+                    WHERE ppp.pelayananpasien = pp.norec
+                      AND ppp.kdprofile = sod.kdprofile
+                      AND ppp.statusenabled = TRUE
+                      AND ppp.radiograferfk IS NOT NULL
+                    ORDER BY ppp.tglpelayanan DESC NULLS LAST, ppp.norec DESC
+                    LIMIT 1
+                ) AS radiografer,
                 sod.tglorder,
                 ps.alamatlengkap as alamatkedua,
                 pr.namaproduk,
@@ -913,13 +923,20 @@ class RadiologiCtrl extends Controller
         $res['pdf']  =  true;
         $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $res['monochrome'] = $monochrome;
-        $qrcode = base64_encode(QrCode::format('svg')->size(75)->generate($raw->dokterrad));
         $doctorSignaturePath = DoctorSignatureImage::forName($raw->dokterrad ?? '');
         if (!empty($doctorSignaturePath)) {
             $doctorSignaturePath = $monochrome
                 ? MonochromeReportImage::asDataUri($doctorSignaturePath)
                 : ReportImageDataUri::fromPath($doctorSignaturePath);
         }
+        $radiographerSignaturePath = DoctorSignatureImage::forName($raw->radiografer ?? '');
+        if (!empty($radiographerSignaturePath)) {
+            $radiographerSignaturePath = $monochrome
+                ? MonochromeReportImage::asDataUri($radiographerSignaturePath)
+                : ReportImageDataUri::fromPath($radiographerSignaturePath);
+        }
+        $radiographerSignatureRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
+        $radiographerSignatureScale = random_int(100, 115) / 100;
         $radiologyStampPath = ReportImageDataUri::fromPath(
             ReportStampImage::forType('radiology', $monochrome)
         );
@@ -940,6 +957,9 @@ class RadiologiCtrl extends Controller
                 // 'dokterrad_ttd' => $raw->dokterrad_ttd,
                 'dokterrad_ttd' => null,
                 'doctorSignaturePath' => $doctorSignaturePath,
+                'radiographerSignaturePath' => $radiographerSignaturePath,
+                'radiographerSignatureRotation' => $radiographerSignatureRotation,
+                'radiographerSignatureScale' => $radiographerSignatureScale,
                 'radiologyStampPath' => $radiologyStampPath,
                 'radiologyStampRotation' => $radiologyStampRotation,
                 'radiologistSignatureRotation' => $radiologistSignatureRotation,
@@ -947,7 +967,6 @@ class RadiologiCtrl extends Controller
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,
-                'ttde' => $qrcode,
                 'title' => $title,
             ]
         );

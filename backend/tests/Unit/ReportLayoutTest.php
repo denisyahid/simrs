@@ -18,19 +18,39 @@ class ReportLayoutTest extends TestCase
         );
     }
 
-    public function testLaboratoryBarcodeNamesHaveLessSpacingAndTheStampIs25PercentLarger()
+    public function testLaboratoryStampIs70MillimetersAndSignatureLayersAreLowered()
     {
         $view = $this->readReportView('laboratorium/hasil-lab-invitro.blade.php');
-        $codeLayoutStyles = $this->cssRule($view, '.lab-code-layout');
+        $signatureLayoutStyles = $this->cssRule($view, '.lab-signature-layout');
+        $labCodeStyles = $this->cssRule($view, '.lab-code-image');
         $stampOverlayStyles = $this->cssRule($view, '.lab-stamp-overlay');
-        $signatureOverlayStyles = $this->cssRule($view, '.lab-verifier-signature-overlay');
         $stampStyles = $this->cssRule($view, '.lab-stamp-image');
+        $verifierSignatureStyles = $this->cssRule($view, '.lab-verifier-signature-overlay');
+        $doctorSignatureOverlayStyles = $this->cssRule($view, '.lab-doctor-signature-overlay');
+        $doctorSignatureStyles = $this->cssRule($view, '.lab-doctor-signature');
 
-        $this->assertMatchesRegularExpression('/height\s*:\s*115px\s*;/i', $codeLayoutStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*-45px\s*;/i', $stampOverlayStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*-45px\s*;/i', $signatureOverlayStyles);
-        $this->assertMatchesRegularExpression('/width\s*:\s*187\.5px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*187\.5px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $signatureLayoutStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*80px\s*;/i', $labCodeStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $labCodeStyles);
+        $this->assertStringContainsString('class="lab-code-image lab-verifier-code"', $view);
+        $this->assertStringContainsString('class="lab-code-image lab-doctor-code"', $view);
+        $this->assertStringContainsString('data:image/svg+xml;base64, {!! $ttepegawaiverif !!}', $view);
+        $this->assertStringContainsString('data:image/png;base64, {!! $ttedokterverif !!}', $view);
+        $this->assertMatchesRegularExpression('/top\s*:\s*31\.3px\s*;/i', $stampOverlayStyles);
+        $this->assertMatchesRegularExpression('/left\s*:\s*-158\.5px\s*;/i', $stampOverlayStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*70mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*70mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/right\s*:\s*-57\.3px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*-7\.2px\s*;/i', $verifierSignatureStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*45\.8px\s*;/i', $doctorSignatureOverlayStyles);
+        $this->assertMatchesRegularExpression(
+            '/background-color\s*:\s*transparent\s*!important\s*;/i',
+            $doctorSignatureOverlayStyles
+        );
+        $this->assertMatchesRegularExpression(
+            '/background-color\s*:\s*transparent\s*!important\s*;/i',
+            $doctorSignatureStyles
+        );
         $this->assertSame(
             0,
             preg_match_all(
@@ -40,13 +60,38 @@ class ReportLayoutTest extends TestCase
         );
     }
 
-    public function testRadiologyStampIs25PercentLargerAndSignatureIsMovedTowardItsCenter()
+    public function testDrKevinSignaturePngHasTransparentPixels()
+    {
+        $path = dirname(__DIR__, 2) . '/public/img/doctor-signatures/dr-kevin.png';
+        $this->assertFileExists($path);
+        $imageBytes = file_get_contents($path);
+        $this->assertNotFalse($imageBytes);
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($imageBytes, 0, 8));
+        $this->assertContains(ord($imageBytes[25]), [4, 6], 'The PNG needs an alpha channel.');
+
+        if (function_exists('imagecreatefrompng')) {
+            $image = imagecreatefrompng($path);
+            $this->assertNotFalse($image);
+            $alpha = (imagecolorat($image, 0, 0) >> 24) & 0x7f;
+            imagedestroy($image);
+
+            $this->assertSame(127, $alpha, 'The image corner should remain fully transparent.');
+        }
+    }
+
+    public function testRadiologyStampAndSignatureGroupIsLoweredByTenMillimeters()
     {
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
+        $layoutStyles = $this->cssRule($view, '.radiology-mark-layout');
+        $overlayStyles = $this->cssRule($view, '.radiology-signature-overlay');
         $stampStyles = $this->cssRule($view, '.radiology-stamp');
         $signatureStyles = $this->cssRule($view, '.radiologist-signature');
         $dickySignatureStyles = $this->cssRule($view, '.radiologist-signature-dicky');
+        $radiographerLayoutStyles = $this->cssRule($view, '.radiographer-signature-layout');
+        $radiographerSignatureStyles = $this->cssRule($view, '.radiographer-signature');
 
+        $this->assertMatchesRegularExpression('/height\s*:\s*208px\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/margin\s*:\s*-56px\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*187\.5px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*187\.5px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-18\.75px\s*;/i', $stampStyles);
@@ -54,6 +99,59 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/bottom\s*:\s*35px\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-18px\s*;/i', $dickySignatureStyles);
         $this->assertMatchesRegularExpression('/bottom\s*:\s*32px\s*;/i', $dickySignatureStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*208px\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $radiographerSignatureStyles);
+        $this->assertStringContainsString('alt="Tanda tangan radiografer"', $view);
+        $this->assertStringContainsString('Radiografer,', $view);
+        $this->assertStringNotContainsString('radiologist-code', $view);
+        $this->assertStringNotContainsString('data:image/svg+xml', $view);
+        $this->assertStringNotContainsString('qrcode', strtolower($view));
+        $this->assertStringNotContainsString('barcode', strtolower($view));
+
+        $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Radiologi/RadiologiCtrl.php';
+        $controller = file_get_contents($controllerPath);
+        $this->assertNotFalse($controller);
+        $this->assertStringContainsString('ppp.radiograferfk', $controller);
+        $this->assertStringContainsString(
+            'INNER JOIN pegawai_m AS pgr ON pgr.id = ppp.radiograferfk',
+            $controller
+        );
+        $this->assertStringContainsString('AS radiografer', $controller);
+        $this->assertStringContainsString('DoctorSignatureImage::forName($raw->radiografer', $controller);
+
+        $signatureMapPath = dirname(__DIR__, 2) . '/app/Services/DoctorSignatureImage.php';
+        $signatureMap = file_get_contents($signatureMapPath);
+        $this->assertNotFalse($signatureMap);
+        $this->assertStringContainsString("'pandi' => 'pandi.png'", $signatureMap);
+    }
+
+    public function testCombinedPdfAddsAHandwrittenReferralSignatureImmediatelyAfterSpri()
+    {
+        $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php';
+        $controller = file_get_contents($controllerPath);
+        $this->assertNotFalse($controller);
+        $this->assertStringContainsString(
+            "'SuratPermintaanDirawat',\n            'RujukanPasien'",
+            $controller
+        );
+        $this->assertStringContainsString('DoctorSignatureImage::forName($referralDoctorName)', $controller);
+        $this->assertStringContainsString("'doctorSignaturePath' => $doctorSignaturePath", $controller);
+        $this->assertStringContainsString('$monochrome = true;', $controller);
+        $this->assertStringContainsString("'monochrome' => $monochrome", $controller);
+        $this->assertStringContainsString("setOptions(['isRemoteEnabled' => false])", $controller);
+
+        $referralView = $this->readReportView('emr/RujukanPasien.blade.php');
+        $this->assertStringContainsString('UOBK RSUD Malangbong', $referralView);
+        $this->assertStringContainsString('logo-rs-malangbong-report-bw.png', $referralView);
+        $this->assertStringContainsString('doctor-signature-layout', $referralView);
+        $this->assertStringContainsString('doctor-signature-code', $referralView);
+        $this->assertStringContainsString('doctor-signature-scan', $referralView);
+        $this->assertStringContainsString('MonochromeReportImage::asDataUri($doctorSignaturePath)', $referralView);
+        $this->assertStringContainsString('alt="Tanda tangan dokter"', $referralView);
+        $this->assertStringNotContainsString('RSUD BALI MANDARA', $referralView);
+        $this->assertStringNotContainsString('#00B0F0', $referralView);
+        $this->assertStringNotContainsString('#d54242', $referralView);
+        $this->assertStringNotContainsString('bg-blue', $referralView);
     }
 
     private function readReportView($relativePath)

@@ -1619,6 +1619,7 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
             Route::post('emr/hapus-penunjang/{collection}', 'hapusPenunjang');
             Route::post('emr/hapus-template', 'deleteEMRTemplate');
             Route::post('emr/simpan-emr', 'saveEMR');
+            Route::post('emr/repair-asesmen-sementara-gadar', 'repairAsesmenSementaraGadar');
             Route::post('emr/simpan-emr-template', 'saveEMRTemplate');
             Route::post('emr/simpan-emr-igd', 'saveEMRIGD');
             Route::post('emr/simpan-emr-surket', 'saveSuratKeterangan');

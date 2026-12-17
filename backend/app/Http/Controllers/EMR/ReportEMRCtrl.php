@@ -365,10 +365,10 @@ class ReportEMRCtrl extends Controller
         // Keep the sequence in sync with the requested combined-record order.
         $emrCollections = [
             'SuratPermintaanDirawat',
+            'RujukanPasien', // Include the saved referral immediately after SPRI.
             'laporanOperasi',
             'TriagePasienIGD',
             'AsesmenAwalMedisGawatDarurat',
-            'RujukanPasien', // Include the manual referral form only when one is saved.
         ];
         foreach ($emrCollections as $collection) {
             $stageStartedAt = microtime(true);
@@ -2533,6 +2533,8 @@ class ReportEMRCtrl extends Controller
                 ]);
                 return $pdf->stream();
             } else if ($collection == 'RujukanPasien') {
+                // The referral template is always rendered in monochrome, including standalone prints.
+                $monochrome = true;
                 $dataQR2 = $this->generateDataQR(
                     $data,
                     $collection,
@@ -2542,19 +2544,15 @@ class ReportEMRCtrl extends Controller
                     5,
                     130
                 );
-                $handoffStaff = isset($data['diserahkanOleh']['label'])
-                    ? $data['diserahkanOleh']['label']
-                    : (isset($data['diserahkanOleh']) ? $data['diserahkanOleh'] : '');
-                $qrcodeDiserahkan = null;
-                if (is_scalar($handoffStaff) && trim((string) $handoffStaff) !== '') {
-                    $handoffQr = new Png((string) $handoffStaff);
-                    $handoffQr->setMargin(5);
-                    $handoffQr->setSize(80);
-                    $handoffQr->setErrorCorrectionLevel(new ErrorCorrectionLevelLow());
-                    $qrcodeDiserahkan = base64_encode((new PngWriter())->write($handoffQr)->getString());
-                }
+                $referralDoctorName = is_array($data['dokterYangMerawat'] ?? null)
+                    ? ($data['dokterYangMerawat']['label'] ?? '')
+                    : '';
+                $doctorSignaturePath = DoctorSignatureImage::forName($referralDoctorName);
+                $referralSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+                $referralSignatureScale = random_int(100, 130) / 100;
 
                 $pdf = App::make('dompdf.wrapper');
+                $pdf->setOptions(['isRemoteEnabled' => false]);
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
                     'cekWargaNegaraWNA' => $cekWargaNegaraWNA,
@@ -2562,11 +2560,13 @@ class ReportEMRCtrl extends Controller
                     'identitas' => $pasien,
                     'pasien' => $pasien,
                     'qrcode' => $dataQR2['qrcode_base64'],
+                    'doctorSignaturePath' => $doctorSignaturePath,
+                    'referralSignatureRotation' => $referralSignatureRotation,
+                    'referralSignatureScale' => $referralSignatureScale,
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
                     'header_use' => $header_use,
                     'ttdSono' => $qrcodeSono,
-                    'qrcodeDiserahkan' => $qrcodeDiserahkan,
                     'monochrome' => $monochrome,
                 ]);
                 return $combinedPdf ? $pdf : $pdf->stream();

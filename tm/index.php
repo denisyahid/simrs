@@ -833,6 +833,17 @@ $resetUrl = '?' . $resetQuery;
     </style>
 </head>
 <body class="bg-gray-100 p-4">
+    <!-- Status proses Rekam Medis: repair SPRI/Asesmen berjalan sebelum PDF dibuka. -->
+    <div id="rekamMedisProgress" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 hidden print-hide" style="z-index:1200;" role="dialog" aria-modal="true" aria-labelledby="rekamMedisProgressTitle">
+        <div class="w-full max-w-md rounded-xl bg-white shadow-2xl p-6 text-center">
+            <div id="rekamMedisProgressIcon" class="text-3xl text-emerald-600 mb-3"><i class="fas fa-spinner fa-spin"></i></div>
+            <h3 id="rekamMedisProgressTitle" class="text-lg font-semibold text-gray-800">Menyiapkan Rekam Medis</h3>
+            <p id="rekamMedisProgressStatus" class="mt-2 text-sm text-gray-600" aria-live="polite">Memeriksa data...</p>
+            <p id="rekamMedisProgressError" class="mt-3 text-sm text-red-700 hidden" role="alert"></p>
+            <button id="closeRekamMedisProgress" type="button" class="mt-4 px-4 py-2 rounded-lg bg-gray-600 hover:bg-gray-700 text-white text-sm hidden">Tutup</button>
+        </div>
+    </div>
+
     <!-- Radiologi & Laboratorium standalone dihapus — sekarang terintegrasi di modal EMR (ajax_emr_detail.php) -->
     <!-- Modal EMR (AJAX) — card LIST_EMR native PHP (port dari frontend Vue t-emr-detail) -->
     <div id="emrModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 hidden print-hide">
@@ -1186,6 +1197,10 @@ $resetUrl = '?' . $resetQuery;
                                     <?php if ($linkRekamMedis !== ''): ?>
                                         <a href="<?= htmlspecialchars($linkRekamMedis, ENT_QUOTES, 'UTF-8') ?>"
                                            target="_blank" rel="noopener noreferrer" class="btn-rekam-medis"
+                                           data-norec_pd="<?= htmlspecialchars($norec_pd, ENT_QUOTES, 'UTF-8') ?>"
+                                           data-noregistrasi="<?= htmlspecialchars($row['noregistrasi'], ENT_QUOTES, 'UTF-8') ?>"
+                                           data-emr_surat_fk="<?= htmlspecialchars($row['emrpasienfk_surat'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                           data-token="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>"
                                            title="Cetak seluruh rekam medis pasien dalam satu PDF">
                                             <i class="fas fa-file-medical-alt"></i> Rekam Medis
                                         </a>
@@ -1621,6 +1636,211 @@ document.addEventListener('DOMContentLoaded', function() {
                 setSpriStatus('Gagal: ' + err.message, 'spri-err');
                 setTimeout(function () { resetSpriBtn(btn); }, 3500);
             });
+    });
+
+    // === Rekam Medis: repair SPRI and Asesmen Sementara before opening PDF ===
+    const rekamMedisProgress = document.getElementById('rekamMedisProgress');
+    const rekamMedisProgressTitle = document.getElementById('rekamMedisProgressTitle');
+    const rekamMedisProgressStatus = document.getElementById('rekamMedisProgressStatus');
+    const rekamMedisProgressIcon = document.getElementById('rekamMedisProgressIcon');
+    const rekamMedisProgressError = document.getElementById('rekamMedisProgressError');
+    const closeRekamMedisProgress = document.getElementById('closeRekamMedisProgress');
+
+    function showRekamMedisProgress() {
+        rekamMedisProgress.classList.remove('hidden');
+        rekamMedisProgressTitle.textContent = 'Menyiapkan Rekam Medis';
+        rekamMedisProgressStatus.textContent = 'Memeriksa data...';
+        rekamMedisProgressError.textContent = '';
+        rekamMedisProgressError.classList.add('hidden');
+        rekamMedisProgressIcon.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        closeRekamMedisProgress.classList.add('hidden');
+    }
+
+    function updateRekamMedisProgress(status) {
+        rekamMedisProgressStatus.textContent = status;
+    }
+
+    function failRekamMedisProgress(message) {
+        rekamMedisProgressTitle.textContent = 'Rekam Medis belum dapat dibuka';
+        rekamMedisProgressIcon.innerHTML = '<i class="fas fa-exclamation-circle text-red-600"></i>';
+        rekamMedisProgressError.textContent = message;
+        rekamMedisProgressError.classList.remove('hidden');
+        closeRekamMedisProgress.classList.remove('hidden');
+    }
+
+    function closeRekamMedisProgressModal() {
+        rekamMedisProgress.classList.add('hidden');
+    }
+
+    if (closeRekamMedisProgress) {
+        closeRekamMedisProgress.addEventListener('click', closeRekamMedisProgressModal);
+    }
+
+    function openRekamMedisLoadingTab() {
+        let tab = null;
+        try {
+            tab = window.open('about:blank', '_blank');
+            if (!tab) return null;
+            tab.document.open();
+            tab.document.write('<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Menyiapkan Rekam Medis</title><style>body{margin:0;background:#f3f4f6;color:#1f2937;font:16px system-ui,-apple-system,Segoe UI,sans-serif;display:grid;min-height:100vh;place-items:center}.card{background:#fff;border-radius:16px;box-shadow:0 12px 36px #0002;padding:32px;max-width:440px;margin:20px;text-align:center}.spinner{width:34px;height:34px;border:4px solid #d1fae5;border-top-color:#059669;border-radius:50%;margin:0 auto 18px;animation:spin .9s linear infinite}p{color:#4b5563;line-height:1.5}#error{color:#b91c1c}button{border:0;border-radius:8px;background:#4b5563;color:#fff;padding:9px 16px;cursor:pointer}@keyframes spin{to{transform:rotate(360deg)}}</style></head><body><main class="card"><div id="spinner" class="spinner"></div><h1>Menyiapkan Rekam Medis</h1><p id="status" aria-live="polite">Memeriksa data...</p><p id="error" hidden></p><button id="close" type="button" hidden onclick="window.close()">Tutup tab</button></main></body></html>');
+            tab.document.close();
+            return tab;
+        } catch (error) {
+            if (tab && !tab.closed) tab.close();
+            return null;
+        }
+    }
+
+    function updateRekamMedisLoadingTab(tab, status, errorMessage) {
+        if (!tab || tab.closed) return;
+        try {
+            const doc = tab.document;
+            const statusNode = doc.getElementById('status');
+            const errorNode = doc.getElementById('error');
+            const spinner = doc.getElementById('spinner');
+            const closeButton = doc.getElementById('close');
+            if (statusNode) statusNode.textContent = status;
+            if (errorMessage) {
+                if (spinner) {
+                    spinner.style.animation = 'none';
+                    spinner.style.border = '0';
+                    spinner.style.width = '34px';
+                    spinner.style.height = '34px';
+                    spinner.textContent = '!';
+                    spinner.style.fontSize = '30px';
+                    spinner.style.color = '#b91c1c';
+                }
+                if (errorNode) {
+                    errorNode.textContent = errorMessage;
+                    errorNode.hidden = false;
+                }
+                if (closeButton) closeButton.hidden = false;
+            }
+        } catch (error) {
+            // The loading tab may have been closed while the repair was running.
+        }
+    }
+
+    async function ensureSpriIsCurrent(button, setStatus) {
+        setStatus('Memeriksa tanggal SPRI...');
+        const params = new URLSearchParams();
+        params.set('action', 'get');
+        params.set('norec_pd', button.dataset.norec_pd || '');
+        if (button.dataset.emr_surat_fk) params.set('emrpasienfk', button.dataset.emr_surat_fk);
+
+        const getResponse = await fetch('ajax_update_spri.php?' + params.toString(), { cache: 'no-store' });
+        const result = await getResponse.json();
+        if (!getResponse.ok || !result || !result.success) {
+            throw new Error((result && result.message) ? result.message : 'Gagal memeriksa tanggal SPRI.');
+        }
+
+        if (result.sesuai === false) {
+            const tglMasuk = result.tgl_masuk || '';
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(tglMasuk)) {
+                throw new Error('Tanggal masuk tidak tersedia; tanggal SPRI yang berbeda tidak dapat diperbaiki otomatis.');
+            }
+            setStatus('Tanggal SPRI berbeda; menyamakan semua tanggal dengan tanggal masuk ' + tglMasuk + '...');
+            const updateBody = {
+                norec_pd: button.dataset.norec_pd || '',
+                tanggal: tglMasuk
+            };
+            if (button.dataset.emr_surat_fk) updateBody.emrpasienfk = button.dataset.emr_surat_fk;
+            const updateResponse = await fetch('ajax_update_spri.php?action=update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(updateBody)
+            });
+            const updateResult = await updateResponse.json();
+            if (!updateResponse.ok || !updateResult || !updateResult.success) {
+                throw new Error((updateResult && updateResult.message) ? updateResult.message : 'Gagal memperbaiki tanggal SPRI.');
+            }
+            setStatus('Tanggal SPRI berhasil disamakan.');
+            return { repaired: true, message: updateResult.message || 'Tanggal SPRI diperbarui.' };
+        }
+
+        const noSpri = result.source === 'fallback';
+        setStatus(noSpri ? 'Tidak ada perbaikan SPRI yang diperlukan.' : 'Tanggal SPRI sudah sesuai.');
+        return { repaired: false, message: noSpri ? 'SPRI tidak memerlukan perbaikan.' : 'Tanggal SPRI sudah sesuai.' };
+    }
+
+    async function ensureAsesmenSementaraIsGadar(button, setStatus) {
+        setStatus('Memeriksa Status Pasien pada Asesmen Sementara...');
+        const response = await fetch('ajax_repair_asesmen_gadar.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                norec_pd: button.dataset.norec_pd || '',
+                noregistrasi: button.dataset.noregistrasi || '',
+                token: button.dataset.token || ''
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result || !result.success) {
+            throw new Error((result && result.message) ? result.message : 'Gagal memeriksa Status Pasien Asesmen Sementara.');
+        }
+        return result.data || {};
+    }
+
+    document.body.addEventListener('click', async function(e) {
+        const button = e.target.closest('.btn-rekam-medis');
+        if (!button || button.tagName !== 'A') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (button.dataset.busy === '1') return;
+
+        const norecPd = button.dataset.norec_pd || '';
+        const noregistrasi = button.dataset.noregistrasi || '';
+        const token = button.dataset.token || '';
+        if (!norecPd || !noregistrasi || !token) {
+            showRekamMedisProgress();
+            failRekamMedisProgress('Data pendaftaran atau token cetak tidak tersedia. Muat ulang halaman dan coba kembali.');
+            return;
+        }
+
+        // Open synchronously from the click gesture so browser popup blockers
+        // do not prevent the PDF tab after the asynchronous repairs finish.
+        const loadingTab = openRekamMedisLoadingTab();
+        button.dataset.busy = '1';
+        button.style.opacity = '0.6';
+        showRekamMedisProgress();
+        const setStatus = function(status) {
+            updateRekamMedisProgress(status);
+            updateRekamMedisLoadingTab(loadingTab, status, '');
+        };
+
+        try {
+            await ensureSpriIsCurrent(button, setStatus);
+            const assessmentResult = await ensureAsesmenSementaraIsGadar(button, setStatus);
+            if (!assessmentResult.found) {
+                setStatus('Asesmen Sementara belum tersedia; melanjutkan tanpa perubahan.');
+            } else if (assessmentResult.repaired) {
+                setStatus('Status Pasien Asesmen Sementara berhasil diperbaiki menjadi Gawat Darurat.');
+            } else {
+                setStatus('Status Pasien Asesmen Sementara sudah Gawat Darurat.');
+            }
+
+            setStatus('Perbaikan selesai. Membuka file Rekam Medis...');
+            if (loadingTab && !loadingTab.closed) {
+                loadingTab.location.replace(button.href);
+                closeRekamMedisProgressModal();
+                button.dataset.busy = '';
+                button.style.opacity = '';
+            } else if (!loadingTab) {
+                // If popups are blocked, preserve the user's request by opening
+                // the existing PDF in the current tab after all repairs finish.
+                window.location.assign(button.href);
+            } else {
+                failRekamMedisProgress('Tab Rekam Medis ditutup sebelum selesai. Klik Rekam Medis kembali untuk mencoba lagi.');
+                button.dataset.busy = '';
+                button.style.opacity = '';
+            }
+        } catch (error) {
+            const message = error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan Rekam Medis.';
+            failRekamMedisProgress(message);
+            updateRekamMedisLoadingTab(loadingTab, 'Perbaikan gagal. Rekam Medis belum dibuka.', message);
+            button.dataset.busy = '';
+            button.style.opacity = '';
+        }
     });
 
     // === Bundle Modal ===
