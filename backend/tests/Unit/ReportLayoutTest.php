@@ -139,9 +139,9 @@ class ReportLayoutTest extends TestCase
         $radiologyControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Radiologi/RadiologiCtrl.php';
         $radiologyController = file_get_contents($radiologyControllerPath);
         $this->assertNotFalse($radiologyController);
-        $this->assertStringContainsString('$radiologyStampRotation = random_int(-90, 90);', $radiologyController);
-        $this->assertStringContainsString('$radiologistSignatureRotation = random_int(-30, 30);', $radiologyController);
-        $this->assertStringContainsString('$radiographerSignatureRotation = random_int(-30, 30);', $radiologyController);
+        $this->assertStringContainsString('$radiologyStampRotation = random_int(-60, 60);', $radiologyController);
+        $this->assertStringContainsString('$radiologistSignatureRotation = random_int(-20, 20);', $radiologyController);
+        $this->assertStringContainsString('$radiographerSignatureRotation = random_int(-20, 20);', $radiologyController);
 
         $radiologyView = $this->readReportView('radiologi/expertise-manual.blade.php');
         $this->assertStringContainsString('transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);', $radiologyView);
@@ -150,14 +150,29 @@ class ReportLayoutTest extends TestCase
         $laboratoryControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Laboratorium/LaboratoriumCtrl.php';
         $laboratoryController = file_get_contents($laboratoryControllerPath);
         $this->assertNotFalse($laboratoryController);
-        $this->assertSame(2, substr_count($laboratoryController, '$labStampRotation = random_int(-90, 90);'));
-        $this->assertSame(2, substr_count($laboratoryController, '$examinerSignatureRotation = random_int(-30, 30);'));
-        $this->assertSame(2, substr_count($laboratoryController, '$doctorSignatureRotation = random_int(-30, 30);'));
+        $this->assertSame(2, substr_count($laboratoryController, '$labStampRotation = random_int(-60, 60);'));
+        $this->assertSame(2, substr_count($laboratoryController, '$examinerSignatureRotation = random_int(-20, 20);'));
+        $this->assertSame(2, substr_count($laboratoryController, '$doctorSignatureRotation = random_int(-20, 20);'));
 
         $laboratoryView = $this->readReportView('laboratorium/hasil-lab-invitro.blade.php');
         $this->assertStringContainsString('transform: rotate({{ $labStampRotation }}deg);', $laboratoryView);
         $this->assertStringContainsString('rotate({{ $examinerSignatureRotation }}deg)', $laboratoryView);
         $this->assertStringContainsString('rotate({{ $doctorSignatureRotation }}deg)', $laboratoryView);
+
+        $emrControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php';
+        $emrController = file_get_contents($emrControllerPath);
+        $this->assertNotFalse($emrController);
+        $this->assertStringContainsString('$admissionSignatureRotation = random_int(-20, 20);', $emrController);
+        $this->assertStringContainsString('$referralSignatureRotation = random_int(-20, 20);', $emrController);
+
+        $admissionView = $this->readReportView('emr/SuratPermintaanDirawat.blade.php');
+        $this->assertStringContainsString('rotate({{ $admissionSignatureRotation ?? 0 }}deg)', $admissionView);
+        $referralView = $this->readReportView('emr/RujukanPasien.blade.php');
+        $this->assertStringContainsString('rotate({{ $referralSignatureRotation ?? 0 }}deg)', $referralView);
+
+        $operationView = $this->readReportView('emr/LaporanOperasi.blade.php');
+        $this->assertStringContainsString('$laporanOperasiDokterSignatureRotation = random_int(-20, 20);', $operationView);
+        $this->assertStringContainsString('rotate({{ $laporanOperasiDokterSignatureRotation }}deg)', $operationView);
     }
 
     public function testReferralReasonHeadingIsNotPrintedTwice()
@@ -393,9 +408,9 @@ class ReportLayoutTest extends TestCase
         $this->assertStringNotContainsString('$radiologistSignatureBottom', $controller);
         $this->assertStringNotContainsString("'radiologistSignatureLeft' =>", $controller);
         $this->assertStringNotContainsString("'radiologistSignatureBottom' =>", $controller);
-        $this->assertStringContainsString('$radiologyStampRotation = random_int(-90, 90);', $controller);
-        $this->assertStringContainsString('$radiologistSignatureRotation = random_int(-30, 30);', $controller);
-        $this->assertStringContainsString('$radiographerSignatureRotation = random_int(-30, 30);', $controller);
+        $this->assertStringContainsString('$radiologyStampRotation = random_int(-60, 60);', $controller);
+        $this->assertStringContainsString('$radiologistSignatureRotation = random_int(-20, 20);', $controller);
+        $this->assertStringContainsString('$radiographerSignatureRotation = random_int(-20, 20);', $controller);
         $this->assertStringContainsString(
             '$radiologistSignatureScale = $isDickyRadiologist ? 1 : random_int(100, 130) / 100;',
             $controller

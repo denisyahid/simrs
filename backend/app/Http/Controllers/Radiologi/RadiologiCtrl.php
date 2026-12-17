@@ -938,13 +938,13 @@ class RadiologiCtrl extends Controller
         }
         $isDickyRadiologist = stripos((string) ($raw->dokterrad ?? ''), 'dicky') !== false;
         // Dr Dicky's position is fixed in CSS; only his signature rotation is randomized.
-        $radiographerSignatureRotation = random_int(-30, 30);
+        $radiographerSignatureRotation = random_int(-20, 20);
         $radiographerSignatureScale = random_int(100, 115) / 100;
         $radiologyStampPath = ReportImageDataUri::fromPath(
             ReportStampImage::forType('radiology', $monochrome)
         );
-        $radiologyStampRotation = random_int(-90, 90);
-        $radiologistSignatureRotation = random_int(-30, 30);
+        $radiologyStampRotation = random_int(-60, 60);
+        $radiologistSignatureRotation = random_int(-20, 20);
         $radiologistSignatureScale = $isDickyRadiologist ? 1 : random_int(100, 130) / 100;
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
