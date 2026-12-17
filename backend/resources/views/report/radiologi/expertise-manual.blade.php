@@ -54,7 +54,8 @@
             height: 90px;
             margin-left: -60px;
             object-fit: contain;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
             background-color: transparent !important;
         }
 
@@ -78,7 +79,8 @@
             display: block;
             width: 43mm;
             height: 43mm;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
         }
 
         /* Keep Dr Dicky's cap at the shared overlay position while moving only his signature. */
@@ -93,7 +95,8 @@
             bottom: 54px;
             max-width: 130px;
             max-height: 85px;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
         }
 
         /* Move only Dr Dicky's signature 1 cm up; keep its position fixed. */

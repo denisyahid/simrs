@@ -111,6 +111,29 @@ class ReportLayoutTest extends TestCase
         );
     }
 
+    public function testStampAndSignatureRotationOriginsUseTheImageCenter()
+    {
+        $reportImages = [
+            [
+                'radiologi/expertise-manual.blade.php',
+                ['.radiology-stamp', '.radiologist-signature', '.radiographer-signature'],
+            ],
+            [
+                'laboratorium/hasil-lab-invitro.blade.php',
+                ['.lab-stamp-image', '.lab-verifier-signature', '.lab-doctor-signature'],
+            ],
+        ];
+
+        foreach ($reportImages as [$viewPath, $selectors]) {
+            $view = $this->readReportView($viewPath);
+            foreach ($selectors as $selector) {
+                $imageStyles = $this->cssRule($view, $selector);
+                $this->assertMatchesRegularExpression('/transform-box\\s*:\\s*border-box\\s*;/i', $imageStyles);
+                $this->assertMatchesRegularExpression('/transform-origin\\s*:\\s*50%\\s+50%\\s*;/i', $imageStyles);
+            }
+        }
+    }
+
     public function testReportStampAndSignatureRotationsUseRequestedBounds()
     {
         $radiologyControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Radiologi/RadiologiCtrl.php';
