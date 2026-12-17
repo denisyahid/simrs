@@ -937,10 +937,9 @@ class RadiologiCtrl extends Controller
                 : ReportImageDataUri::fromPath($radiographerSignaturePath);
         }
         $isDickyRadiologist = stripos((string) ($raw->dokterrad ?? ''), 'dicky') !== false;
-        // Randomize Dr Dicky's signature around the stamp center, but bound the
-        // offset so the randomized rotation/scale still leaves ~80% overlap.
-        $radiologistSignatureLeft = $isDickyRadiologist ? 77 + random_int(-20, 20) : null;
-        $radiologistSignatureBottom = $isDickyRadiologist ? 74 + random_int(-20, 20) : null;
+        // Move only Dr Dicky's signature about 2 cm right; randomize X only within bounds.
+        // Its fixed CSS bottom offset moves it about 1.5 cm up without any vertical jitter.
+        $radiologistSignatureLeft = $isDickyRadiologist ? 153 + random_int(-20, 20) : null;
         $radiographerSignatureRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiographerSignatureScale = random_int(100, 115) / 100;
         $radiologyStampPath = ReportImageDataUri::fromPath(
@@ -971,7 +970,6 @@ class RadiologiCtrl extends Controller
                 'radiologistSignatureRotation' => $radiologistSignatureRotation,
                 'radiologistSignatureScale' => $radiologistSignatureScale,
                 'radiologistSignatureLeft' => $radiologistSignatureLeft,
-                'radiologistSignatureBottom' => $radiologistSignatureBottom,
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,
