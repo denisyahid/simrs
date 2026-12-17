@@ -2596,19 +2596,60 @@ class ReportEMRCtrl extends Controller
             } else if ($collection == 'RujukanPasien') {
                 // The referral template is always rendered in monochrome, including standalone prints.
                 $monochrome = true;
+                $referralDoctor = data_get($data, 'dokterYangMerawat');
+                $referralDoctorName = is_array($referralDoctor)
+                    ? ($referralDoctor['label'] ?? '')
+                    : (is_object($referralDoctor) ? ($referralDoctor->label ?? '') : '');
+                $referralDoctorId = is_array($referralDoctor)
+                    ? ($referralDoctor['value'] ?? $referralDoctor['id'] ?? null)
+                    : (is_object($referralDoctor) ? ($referralDoctor->value ?? $referralDoctor->id ?? null) : null);
                 $dataQR2 = $this->generateDataQR(
                     $data,
                     $collection,
                     'dokumen.signature',
                     ['a' => '0'],
-                    ['dpjp' => isset($data['dokterYangMerawat']['label']) ? $data['dokterYangMerawat']['label'] : ''],
+                    ['dpjp' => $referralDoctorName],
                     5,
                     130
                 );
-                $referralDoctorName = is_array($data['dokterYangMerawat'] ?? null)
-                    ? ($data['dokterYangMerawat']['label'] ?? '')
-                    : '';
-                $doctorSignaturePath = DoctorSignatureImage::forName($referralDoctorName);
+
+                // Prefer the selected employee's registered master signature so the referral
+                // does not depend only on the bundled doctor-name image map.
+                $doctorSignatureSource = null;
+                try {
+                    if (is_numeric($referralDoctorId) && (int) $referralDoctorId > 0) {
+                        $doctorSignatureRecord = DB::connection('mongodb')
+                            ->table('TandaTangan')
+                            ->where('pegawaifk', (int) $referralDoctorId)
+                            ->where('statusenabled', true)
+                            ->where('kdprofile', (int) $this->kdProfile)
+                            ->first();
+                        $doctorSignatureSource = data_get($doctorSignatureRecord, 'ttd');
+                    }
+
+                    if ((!is_string($doctorSignatureSource) || trim($doctorSignatureSource) === '')
+                        && is_string($referralDoctorName)
+                        && trim($referralDoctorName) !== '') {
+                        $signatureByName = DB::connection('mongodb')
+                            ->table('TandaTangan')
+                            ->where('namaLengkap', trim($referralDoctorName))
+                            ->where('statusenabled', true)
+                            ->where('kdprofile', (int) $this->kdProfile)
+                            ->first();
+                        $doctorSignatureSource = data_get($signatureByName, 'ttd');
+                    }
+                } catch (\Throwable $exception) {
+                    // Keep the report printable if MongoDB signature storage is unavailable.
+                    $doctorSignatureSource = null;
+                }
+
+                if (!is_string($doctorSignatureSource) || trim($doctorSignatureSource) === '') {
+                    $savedDoctorSignature = data_get($data, 'TTDDokter');
+                    $doctorSignatureSource = is_string($savedDoctorSignature) && trim($savedDoctorSignature) !== ''
+                        ? $savedDoctorSignature
+                        : DoctorSignatureImage::forName($referralDoctorName);
+                }
+
                 $referralSignatureRotation = random_int(-20, 20);
                 $referralSignatureScale = random_int(100, 130) / 100;
 
@@ -2621,7 +2662,7 @@ class ReportEMRCtrl extends Controller
                     'identitas' => $pasien,
                     'pasien' => $pasien,
                     'qrcode' => $dataQR2['qrcode_base64'],
-                    'doctorSignaturePath' => $doctorSignaturePath,
+                    'doctorSignatureSource' => $doctorSignatureSource,
                     'referralSignatureRotation' => $referralSignatureRotation,
                     'referralSignatureScale' => $referralSignatureScale,
                     'registrasi' => $data['registrasi'],
