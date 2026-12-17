@@ -232,6 +232,7 @@ class ReportLayoutTest extends TestCase
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
         $layoutStyles = $this->cssRule($view, '.radiology-mark-layout');
         $overlayStyles = $this->cssRule($view, '.radiology-signature-overlay');
+        $dickyOverlayStyles = $this->cssRule($view, '.radiology-signature-overlay-dicky');
         $stampStyles = $this->cssRule($view, '.radiology-stamp');
         $dickyStampStyles = $this->cssRule($view, '.radiology-signature-overlay-dicky .radiology-stamp');
         $signatureStyles = $this->cssRule($view, '.radiologist-signature');
@@ -252,6 +253,8 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*29px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*-28px\s*;/i', $dickyOverlayStyles);
+        $this->assertMatchesRegularExpression('/margin-left\s*:\s*-80px\s*;/i', $dickyOverlayStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $stampStyles);

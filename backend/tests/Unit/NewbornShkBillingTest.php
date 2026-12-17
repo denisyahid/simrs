@@ -33,6 +33,24 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("'has_transfusi' => 'TRANSFUSI'", $tmSource);
     }
 
+    public function testTmAddsAncOnlyForFemaleNonBabyWithMaternityBilling()
+    {
+        $tmPath = dirname(__DIR__, 3) . '/tm/index.php';
+        $tmSource = file_get_contents($tmPath);
+        $this->assertNotFalse($tmSource);
+
+        $this->assertStringContainsString('AS has_anc', $tmSource);
+        $this->assertStringContainsString("ru.namaruangan ILIKE '%Lavender%'", $tmSource);
+        $this->assertStringContainsString('pp.hargasatuan > 0', $tmSource);
+        $this->assertStringContainsString('LEFT JOIN ruangan_m ru ON ru.id = apd.objectruanganfk', $tmSource);
+        $this->assertStringContainsString("ILIKE '%PERSALINAN%'", $tmSource);
+        $this->assertStringContainsString("ILIKE '%OPERASI%'", $tmSource);
+        $this->assertStringContainsString('AS is_bayi', $tmSource);
+        $this->assertStringContainsString("empty(\$row['is_bayi'])", $tmSource);
+        $this->assertStringContainsString("stripos((string) (\$row['jeniskelamin'] ?? ''), 'perempuan') !== false", $tmSource);
+        $this->assertStringContainsString("\$billingLabels[] = 'ANC';", $tmSource);
+    }
+
     public function testCombinedRecordAppendsEligibleNewbornBilling()
     {
         $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php';

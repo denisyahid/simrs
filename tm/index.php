@@ -450,6 +450,7 @@ SELECT
     ps.namapasien,
     ps.noidentitas AS nik,
     ps.nocm,
+    CASE WHEN ps.isbayi = true THEN 1 ELSE 0 END AS is_bayi,
     ps.tgllahir,
     ps.nohp,
     jk.jeniskelamin,
@@ -694,9 +695,23 @@ if (!empty($billingRegistrationIds)) {
                       OR prd.namaproduk ILIKE '%EKG%' THEN 1 ELSE 0 END) AS has_ecg,
             MAX(CASE WHEN prd.namaproduk ILIKE '%PERSALINAN%' THEN 1 ELSE 0 END) AS has_persalinan,
             MAX(CASE WHEN prd.namaproduk ILIKE '%TRANSFUSI%'
-                      OR prd.namaproduk ILIKE '%TRANFUSI%' THEN 1 ELSE 0 END) AS has_transfusi
+                      OR prd.namaproduk ILIKE '%TRANFUSI%' THEN 1 ELSE 0 END) AS has_transfusi,
+            -- ANC is limited to childbirth/obstetric surgery billed from the maternity ward,
+            -- so routine operations elsewhere do not label a patient as maternal.
+            MAX(CASE WHEN ru.namaruangan ILIKE '%Lavender%'
+                      AND pp.hargasatuan > 0
+                      AND (prd.namaproduk ILIKE '%PERSALINAN%'
+                           OR prd.namaproduk ILIKE '%OPERASI%'
+                           OR prd.namaproduk ILIKE '%BEDAH%'
+                           OR prd.namaproduk ILIKE '%SECTIO%'
+                           OR prd.namaproduk ILIKE '%SEKSIO%'
+                           OR prd.namaproduk ILIKE '%CAESAR%'
+                           OR prd.namaproduk ILIKE '%CESAR%'
+                           OR prd.namaproduk ~* '(^|[^A-Z0-9])SC([^A-Z0-9]|$)')
+                      THEN 1 ELSE 0 END) AS has_anc
         FROM pelayananpasien_t pp
         INNER JOIN antrianpasiendiperiksa_t apd ON apd.norec = pp.noregistrasifk
+        LEFT JOIN ruangan_m ru ON ru.id = apd.objectruanganfk
         INNER JOIN produk_m prd ON prd.id = pp.produkfk
         WHERE pp.statusenabled = true
           AND pp.kdprofile = :billing_kdprofile
@@ -732,6 +747,13 @@ foreach ($data as &$row) {
         if (!empty($billingFlags[$flag])) {
             $billingLabels[] = $label;
         }
+    }
+    if (
+        !empty($billingFlags['has_anc'])
+        && empty($row['is_bayi'])
+        && stripos((string) ($row['jeniskelamin'] ?? ''), 'perempuan') !== false
+    ) {
+        $billingLabels[] = 'ANC';
     }
     if (
         !empty($row['has_shk_self'])

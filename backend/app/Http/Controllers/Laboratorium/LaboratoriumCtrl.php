@@ -1805,9 +1805,9 @@ class LaboratoriumCtrl extends Controller
         $resultBarcode = $writer->write($canvasPNG);
         $qrcode = base64_encode($resultBarcode->getString());
 
-        $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
+        $doctorSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->dokterpemeriksa ?? '');
         $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
-        $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
+        $examinerSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->namapegawaiverif ?? '');
         $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
         $labStampImage = ReportImageDataUri::fromPath(ReportStampImage::forType('laboratory'));
         $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
@@ -2092,9 +2092,9 @@ class LaboratoriumCtrl extends Controller
             $resultBarcode = $writer->write($canvasPNG);
             $qrcode = base64_encode($resultBarcode->getString());
 
-            $doctorSignaturePath = DoctorSignatureImage::forName($dataRegis->dokterpemeriksa ?? '');
+            $doctorSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->dokterpemeriksa ?? '');
             $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
-            $examinerSignaturePath = DoctorSignatureImage::forName($dataRegis->namapegawaiverif ?? '');
+            $examinerSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->namapegawaiverif ?? '');
             $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
             $labStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
             $examinerSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
