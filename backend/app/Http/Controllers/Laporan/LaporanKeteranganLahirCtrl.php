@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Laporan;
 
 use App\Http\Controllers\Controller;
+use App\Services\DoctorSignatureImage;
+use App\Services\ReportImageDataUri;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -441,6 +443,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                 ->errorCorrection('H')
                 ->generate($key)
         );
+        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir);
 
         // Formatting dates
         $tgllahiranak = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
@@ -460,6 +463,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                     'profile' => $profile,
                     'print' => false,
                     'qrcode' => $qrcode,
+                    'doctorSignatureImage' => $doctorSignatureImage,
                     // 'dataIbu' => $dataIbu,
                     'dataLahir' => $dataLahir,
                     'background' => $background
@@ -552,6 +556,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                 ->errorCorrection('H')
                 ->generate($key)
         );
+        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir);
 
         // Formatting dates
         $tgllahiranak = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
@@ -571,6 +576,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                     'profile' => $profile,
                     'print' => false,
                     'qrcode' => $qrcode,
+                    'doctorSignatureImage' => $doctorSignatureImage,
                     'dataIbu' => $dataIbu,
                     'dataLahir' => $dataLahir,
                     'background' => $background
@@ -583,6 +589,49 @@ class LaporanKeteranganLahirCtrl extends Controller
         return view($blade, compact('pageWidth'));
     }
 
+
+    private function resolveBirthAttendantSignature($dataLahir)
+    {
+        $doctorName = trim((string) ($dataLahir->dokterPenolong ?? ''));
+        $pegawaiId = null;
+
+        if ($doctorName !== '') {
+            $pegawaiId = DB::table('pegawai_m')
+                ->where('namalengkap', $doctorName)
+                ->where('statusenabled', true)
+                ->where('kdprofile', (int) $this->kdProfile)
+                ->value('id');
+        }
+
+        if ($doctorName !== '') {
+            try {
+                $signatureQuery = DB::connection('mongodb')
+                    ->table('TandaTangan')
+                    ->where('statusenabled', true)
+                    ->where('kdprofile', (int) $this->kdProfile);
+
+                if (!empty($pegawaiId)) {
+                    $signatureQuery->where('pegawaifk', (int) $pegawaiId);
+                } else {
+                    $signatureQuery->where('namaLengkap', $doctorName);
+                }
+
+                $signatureRecord = $signatureQuery->first();
+                $signatureImage = is_array($signatureRecord)
+                    ? ($signatureRecord['ttd'] ?? null)
+                    : (is_object($signatureRecord) ? ($signatureRecord->ttd ?? null) : null);
+
+                if (is_string($signatureImage)
+                    && preg_match('#^data:image/(?:png|jpe?g);base64,#i', trim($signatureImage))) {
+                    return trim($signatureImage);
+                }
+            } catch (Exception $exception) {
+                // Keep the birth report printable when signature storage is unavailable.
+            }
+        }
+
+        return ReportImageDataUri::fromPath(DoctorSignatureImage::forName($doctorName));
+    }
 
     public function getPasienIstri(Request $req)
     {

@@ -51,6 +51,27 @@
         background-repeat: no-repeat;
         background-position: center;
     }
+    .birth-report-signature-layout {
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    .birth-report-signature-layout td {
+        width: 50%;
+        text-align: center;
+        vertical-align: bottom;
+    }
+
+    .birth-report-qrcode {
+        width: 120px;
+    }
+
+    .birth-report-doctor-signature {
+        display: block;
+        max-width: 140px;
+        max-height: 72px;
+        margin: 0 auto;
+    }
 </style>
 
 <body style="margin: 0;">
@@ -527,53 +548,49 @@
                     <table cellspacing="0" cellpadding="0" border="0" width="100%" align="center"
                         style="margin-top: 10px">
                         <tr>
-                            <td height="5" width="31%">
-                            </td>
+                            <td height="5" width="31%"></td>
                             <td></td>
                             <td height="5" width="69%">
-                                <img src="data:image/jpeg;base64,{{ $qrcode }}" width="140px" border="0">
-                            </td>
-                        </tr>
-                    </table>
-                    <table cellspacing="0" cellpadding="0" border="0" width="100%" align="center"
-                        style="margin-top: 10px">
-                        <tr>
-                            <td height="5" width="31%">
-                            </td>
-                            <td></td>
-                            <td height="5" width="69%">
-                                <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                    <b>
-                                        {{ $dataLahir->dokterPenolong }}
-                                    </b>
-                                </font>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td height="5" width="31%">
-                            </td>
-                            <td></td>
-                            <td height="5" width="69%">
-                                <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                    <b>
-                                        Penolong Persalinan
-                                    </b>
-                                </font>
-                            </td>
-                        </tr>
-                    </table>
-                    <table cellspacing="0" cellpadding="0" border="0" width="100%" align="center"
-                        style="margin-top: 10px">
-                        <tr>
-                            <td height="5" width="31%">
-                            </td>
-                            <td></td>
-                            <td height="5" width="69%">
-                                <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                    <b>
-                                        <i>Attending physicien</i>
-                                    </b>
-                                </font>
+                                <table cellspacing="0" cellpadding="0" border="0" class="birth-report-signature-layout">
+                                    <tr>
+                                        <td>
+                                            <img class="birth-report-qrcode"
+                                                src="data:image/svg+xml;base64,{{ $qrcode }}" border="0"
+                                                alt="QR code verifikasi surat kelahiran">
+                                        </td>
+                                        <td>
+                                            @if (!empty($doctorSignatureImage))
+                                                <img class="birth-report-doctor-signature"
+                                                    src="{{ $doctorSignatureImage }}"
+                                                    alt="Tanda tangan dokter penolong">
+                                            @endif
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td></td>
+                                        <td>
+                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
+                                                <b>{{ $dataLahir->dokterPenolong }}</b>
+                                            </font>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td></td>
+                                        <td>
+                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
+                                                <b>Penolong Persalinan</b>
+                                            </font>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td></td>
+                                        <td>
+                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
+                                                <b><i>Attending physician</i></b>
+                                            </font>
+                                        </td>
+                                    </tr>
+                                </table>
                             </td>
                         </tr>
                     </table>

@@ -330,6 +330,37 @@ class ReportLayoutTest extends TestCase
         }
     }
 
+    public function testBirthCertificateShowsTheAttendantSignatureBesideItsVerificationQrCode()
+    {
+        $view = $this->readReportView('registrasi/surat-keterangan-lahir.blade.php');
+        $this->assertStringContainsString('class="birth-report-signature-layout"', $view);
+        $this->assertStringContainsString('class="birth-report-qrcode"', $view);
+        $this->assertStringContainsString('data:image/svg+xml;base64,{{ $qrcode }}', $view);
+        $this->assertStringContainsString('class="birth-report-doctor-signature"', $view);
+        $this->assertStringContainsString('src="{{ $doctorSignatureImage }}"', $view);
+        $this->assertStringContainsString('alt="Tanda tangan dokter penolong"', $view);
+        $this->assertStringNotContainsString('data:image/jpeg;base64,{{ $qrcode }}', $view);
+
+        $signatureLayoutStart = strpos($view, 'class="birth-report-signature-layout"');
+        $signatureRowStart = strpos($view, '<tr>', $signatureLayoutStart);
+        $signatureRowEnd = strpos($view, '</tr>', $signatureRowStart);
+        $qrCodePosition = strpos($view, 'class="birth-report-qrcode"', $signatureRowStart);
+        $signaturePosition = strpos($view, 'class="birth-report-doctor-signature"', $signatureRowStart);
+        $this->assertNotFalse($signatureLayoutStart);
+        $this->assertNotFalse($signatureRowStart);
+        $this->assertNotFalse($signatureRowEnd);
+        $this->assertNotFalse($qrCodePosition);
+        $this->assertNotFalse($signaturePosition);
+        $this->assertTrue($qrCodePosition < $signatureRowEnd && $signaturePosition < $signatureRowEnd);
+
+        $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Laporan/LaporanKeteranganLahirCtrl.php';
+        $controller = file_get_contents($controllerPath);
+        $this->assertNotFalse($controller);
+        $this->assertSame(2, substr_count($controller, "'doctorSignatureImage' => " . '$doctorSignatureImage'));
+        $this->assertStringContainsString("->table('TandaTangan')", $controller);
+        $this->assertStringContainsString('DoctorSignatureImage::forName($doctorName)', $controller);
+    }
+
     public function testRadiographerSignatureRemainsTransparentOverItsPrintedName()
     {
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
