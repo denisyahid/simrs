@@ -81,7 +81,7 @@
             transform-origin: center center;
         }
 
-        /* Keep roughly 60% of Dr Dicky's signature underneath the smaller stamp. */
+        /* Keep Dr Dicky's stamp centered beneath the randomized signature placement. */
         .radiology-signature-overlay-dicky .radiology-stamp {
             right: -73px;
         }
@@ -96,12 +96,12 @@
             transform-origin: center center;
         }
 
-        /* Move Dr Dicky's signature closer to center while keeping its intentional left offset. */
+        /* Center Dr Dicky's signature over the stamp; bounded random offsets retain at least ~80% overlap. */
         .radiologist-signature-dicky {
             z-index: 3;
-            left: -18px;
+            left: 77px;
             right: auto;
-            bottom: 54px;
+            bottom: 74px;
         }
 
         .radiology-printed-identities {
@@ -273,7 +273,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="{{ $isDickyRadiologist ? ('left: ' . ($radiologistSignatureLeft ?? 77) . 'px; bottom: ' . ($radiologistSignatureBottom ?? 74) . 'px; ') : '' }}transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>
