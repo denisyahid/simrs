@@ -92,7 +92,8 @@
             bottom: 0;
             width: 43mm;
             height: 43mm;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
         }
 
         /* Layer 3: the examiner's signature sits above the stamp. */
@@ -113,7 +114,8 @@
             bottom: 18px;
             max-width: 130px;
             max-height: 95px;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
         }
 
         /* Keep the doctor's scan above the code and move it 1 cm up independently of the printed name. */
@@ -135,7 +137,8 @@
             max-width: 100px;
             max-height: 75px;
             background-color: transparent !important;
-            transform-origin: center center;
+            transform-box: border-box;
+            transform-origin: 50% 50%;
         }
 
         /* Keep the printed identity in the same base layer as the code beneath cap/signature overlays. */
