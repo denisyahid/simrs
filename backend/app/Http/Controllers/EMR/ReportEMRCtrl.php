@@ -365,10 +365,10 @@ class ReportEMRCtrl extends Controller
         // Keep the sequence in sync with the requested combined-record order.
         $emrCollections = [
             'SuratPermintaanDirawat',
+            'RujukanPasien', // Include the saved referral immediately after SPRI.
             'laporanOperasi',
             'TriagePasienIGD',
             'AsesmenAwalMedisGawatDarurat',
-            'RujukanPasien', // Include the manual referral form only when one is saved.
         ];
         foreach ($emrCollections as $collection) {
             $stageStartedAt = microtime(true);
@@ -2542,6 +2542,12 @@ class ReportEMRCtrl extends Controller
                     5,
                     130
                 );
+                $referralDoctorName = is_array($data['dokterYangMerawat'] ?? null)
+                    ? ($data['dokterYangMerawat']['label'] ?? '')
+                    : '';
+                $doctorSignaturePath = DoctorSignatureImage::forName($referralDoctorName);
+                $referralSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+                $referralSignatureScale = random_int(100, 130) / 100;
                 $handoffStaff = isset($data['diserahkanOleh']['label'])
                     ? $data['diserahkanOleh']['label']
                     : (isset($data['diserahkanOleh']) ? $data['diserahkanOleh'] : '');
@@ -2562,6 +2568,9 @@ class ReportEMRCtrl extends Controller
                     'identitas' => $pasien,
                     'pasien' => $pasien,
                     'qrcode' => $dataQR2['qrcode_base64'],
+                    'doctorSignaturePath' => $doctorSignaturePath,
+                    'referralSignatureRotation' => $referralSignatureRotation,
+                    'referralSignatureScale' => $referralSignatureScale,
                     'registrasi' => $data['registrasi'],
                     'data' => $data,
                     'header_use' => $header_use,

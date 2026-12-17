@@ -22,28 +22,37 @@
         }
 
         .examiner-signature {
-            text-align: right;
+            text-align: center;
+            vertical-align: top;
+            width: 50%;
         }
 
+        /* Reserve an extra 10 mm below the lower stamp/signature group. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
-            height: 170px;
-            margin-left: auto;
-            margin-right: 0;
+            height: 208px;
+            margin: 0 auto;
             overflow: visible;
         }
 
-        /* Keep the mark group to the right, with the signature above the stamp and QR code. */
-        .radiologist-code {
+        .radiographer-signature-layout {
+            position: relative;
+            width: 190px;
+            height: 208px;
+            margin: 0 auto;
+            overflow: visible;
+        }
+
+        .radiographer-signature {
             position: absolute;
-            z-index: 1;
-            top: 50%;
             left: 50%;
-            display: block;
-            width: 72px;
-            height: 72px;
-            margin: -36px 0 0 -36px;
+            bottom: 35px;
+            width: 120px;
+            height: 90px;
+            margin-left: -60px;
+            object-fit: contain;
+            transform-origin: center center;
         }
 
         .radiology-signature-overlay {
@@ -53,7 +62,7 @@
             left: 50%;
             width: 150px;
             height: 150px;
-            margin: -75px 0 0 -156px;
+            margin: -56px 0 0 -156px;
             overflow: visible;
         }
 
@@ -223,14 +232,11 @@
 
     <tr>
         <td>
-            <table width="100%">
+            <table width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                     <td class="examiner-signature">
-                        <span style="font-size: 10pt;">Tanda Tangan Pemeriksa,</span>
+                        <span style="font-size: 10pt;">Penanggung Jawab,</span>
                         <div class="radiology-mark-layout">
-                            @if (!empty($ttde))
-                                <img src="data:image/svg+xml;base64, {!! $ttde !!}" class="radiologist-code" alt="Kode verifikasi dokter radiologi">
-                            @endif
                             <div class="radiology-signature-overlay">
                                 @if (!empty($radiologyStampPath))
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
@@ -244,6 +250,15 @@
                         @if (!empty($raw->dokterradnosip))
                             <br><i>{{ $raw->dokterradnosip }}</i>
                         @endif
+                    </td>
+                    <td class="examiner-signature">
+                        <span style="font-size: 10pt;">Radiografer,</span>
+                        <div class="radiographer-signature-layout">
+                            @if (!empty($radiographerSignaturePath))
+                                <img src="{{ $radiographerSignaturePath }}" class="radiographer-signature" style="transform: rotate({{ (int) ($radiographerSignatureRotation ?? 0) }}deg) scale({{ $radiographerSignatureScale ?? 1 }});" alt="Tanda tangan radiografer">
+                            @endif
+                        </div>
+                        <i>{{ !empty($raw->radiografer) ? $raw->radiografer : '-' }}</i>
                     </td>
                 </tr>
             </table>

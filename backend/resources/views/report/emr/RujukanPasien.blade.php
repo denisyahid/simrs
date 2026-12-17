@@ -81,6 +81,44 @@
             vertical-align: text-top;
         }
 
+        .referral-doctor-signature-layout {
+            position: relative;
+            width: 150pt;
+            height: 56pt;
+            margin: 2pt auto 0;
+            overflow: visible;
+        }
+
+        .referral-doctor-signature-overlay {
+            position: absolute;
+            z-index: 1;
+            top: 50%;
+            left: 50%;
+            width: 64pt;
+            height: 46pt;
+            margin: -23pt 0 0 -83pt;
+            overflow: visible;
+        }
+
+        .referral-doctor-signature-scan {
+            position: absolute;
+            right: 0;
+            bottom: 0;
+            max-width: 64pt;
+            max-height: 46pt;
+            transform-origin: center center;
+        }
+
+        .referral-doctor-signature-code {
+            position: absolute;
+            z-index: 2;
+            top: 50%;
+            left: 50%;
+            width: 48pt;
+            height: 48pt;
+            margin: -24pt 0 0 -24pt;
+        }
+
         .kotak {
             width: 50px;
             height: 20px;
@@ -371,11 +409,16 @@
                     &nbsp;Garut, {{ $tglv_pembuatan }}
                     <br>
                     <span>Dokter yang merawat</span>
-                    <br>
-                    @isset($qrcode)
-                    <img src="data:image/png;base64, {!! $qrcode !!}">
-                    @endisset
-                    <br>
+                    <div class="referral-doctor-signature-layout">
+                        @isset($qrcode)
+                            <img src="data:image/png;base64, {!! $qrcode !!}" class="referral-doctor-signature-code" alt="Kode verifikasi dokter">
+                        @endisset
+                        @if (!empty($doctorSignaturePath))
+                            <div class="referral-doctor-signature-overlay">
+                                <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="referral-doctor-signature-scan" style="transform: rotate({{ $referralSignatureRotation ?? 0 }}deg) scale({{ $referralSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
+                            </div>
+                        @endif
+                    </div>
                     @isset($data['dokterYangMerawat']['label'])
                         {{ $data['dokterYangMerawat']['label'] }}
                     @endisset

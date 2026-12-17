@@ -643,6 +643,110 @@ class EMRCtrl extends Controller
         return $this->respond($results);
     }
 
+    /**
+     * Ensure the latest saved Asesmen Sementara for this registration is marked
+     * as an emergency case before the combined Rekam Medis PDF is generated.
+     */
+    public function repairAsesmenSementaraGadar(Request $r)
+    {
+        $norecPd = trim((string) $r->input('norec_pd', ''));
+        $noregistrasi = trim((string) $r->input('noregistrasi', ''));
+        if ($norecPd === '' || $noregistrasi === '') {
+            return $this->respond([], 422, 'Nomor registrasi dan data pendaftaran wajib diisi.');
+        }
+
+        try {
+            $registration = PasienDaftar::where('norec', $norecPd)
+                ->where('noregistrasi', $noregistrasi)
+                ->where('kdprofile', $this->kdProfile)
+                ->where('statusenabled', true)
+                ->first();
+            if (!$registration) {
+                return $this->respond([], 404, 'Data pendaftaran pasien tidak ditemukan.');
+            }
+
+            $assessment = DB::connection('mongodb')
+                ->table('AsesmenAwalMedisGawatDarurat')
+                ->where('registrasi.norec_pd', $norecPd)
+                ->where('registrasi.noregistrasi', $noregistrasi)
+                ->where('profile.kdprofile', $this->kdProfile)
+                ->where('statusenabled', true)
+                ->whereNull('namatemplate')
+                ->orderByDesc('created_at')
+                ->first();
+
+            if (!$assessment) {
+                return $this->respond([
+                    'found' => false,
+                    'repaired' => false,
+                    'status' => null,
+                ], 200, 'Asesmen Sementara belum tersedia; tidak ada yang perlu diperbaiki.');
+            }
+
+            $assessmentId = isset($assessment['id']) ? (string) $assessment['id'] : '';
+            if ($assessmentId === '') {
+                return $this->respond([], 500, 'ID Asesmen Sementara tidak ditemukan.');
+            }
+
+            $assessmentNeedsRepair = ($assessment['Parameter_GawatDarurat'] ?? null) !== 'Gawat Darurat';
+            $rawRegistrationFlag = $registration->isgadar;
+            $registrationIsGadar = $rawRegistrationFlag === true
+                || $rawRegistrationFlag === 1
+                || in_array(strtolower(trim((string) $rawRegistrationFlag)), ['1', 't', 'true', 'yes', 'on'], true);
+            $registrationNeedsRepair = !$registrationIsGadar;
+            $repaired = $assessmentNeedsRepair || $registrationNeedsRepair;
+
+            if ($assessmentNeedsRepair) {
+                DB::connection('mongodb')
+                    ->table('AsesmenAwalMedisGawatDarurat')
+                    ->where('id', $assessmentId)
+                    ->where('profile.kdprofile', $this->kdProfile)
+                    ->update([
+                        'Parameter_GawatDarurat' => 'Gawat Darurat',
+                        'updated_at' => date('Y-m-d H:i:s'),
+                    ]);
+            }
+
+            if ($registrationNeedsRepair) {
+                PasienDaftar::where('norec', $norecPd)
+                    ->where('noregistrasi', $noregistrasi)
+                    ->where('kdprofile', $this->kdProfile)
+                    ->where('statusenabled', true)
+                    ->update(['isgadar' => true]);
+            }
+
+            if ($repaired) {
+                try {
+                    $this->LOGGING(
+                        'AsesmenAwalMedisGawatDarurat',
+                        $assessment['emrpasienfk'] ?? $assessmentId,
+                        'EMR',
+                        'Perbaikan otomatis Status Pasien menjadi Gawat Darurat sebelum membuka Rekam Medis'
+                    );
+                } catch (\Throwable $logException) {
+                    \Illuminate\Support\Facades\Log::warning('Gagal mencatat audit perbaikan Status Pasien Asesmen Sementara.', [
+                        'exception' => $logException->getMessage(),
+                    ]);
+                }
+            }
+
+            return $this->respond([
+                'found' => true,
+                'repaired' => $repaired,
+                'assessment_repaired' => $assessmentNeedsRepair,
+                'registration_flag_repaired' => $registrationNeedsRepair,
+                'status' => 'Gawat Darurat',
+            ], 200, $repaired
+                ? 'Status Pasien Asesmen Sementara berhasil diperbaiki menjadi Gawat Darurat.'
+                : 'Status Pasien Asesmen Sementara sudah Gawat Darurat.');
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal memeriksa atau memperbaiki Status Pasien Asesmen Sementara.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return $this->respond([], 500, 'Gagal memeriksa atau memperbaiki Status Pasien Asesmen Sementara.');
+        }
+    }
+
     public function getEMR(Request $r)
     {
         if (empty($r['collection'])) {

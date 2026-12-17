@@ -53,10 +53,10 @@
             padding-bottom: 20mm;
         }
 
-        .lab-code-layout {
+        .lab-signature-layout {
             position: relative;
             width: 80px;
-            height: 115px;
+            height: 191.3px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -68,7 +68,7 @@
             height: 90px;
         }
 
-        /* Examiner stack: verifier QR (1), stamp (2), signature (3). */
+        /* Preserve the verification codes behind the examiner's stamp/signature. */
         .lab-verifier-code {
             z-index: 1;
         }
@@ -77,31 +77,32 @@
             z-index: 3;
         }
 
-        /* Raise the examiner mark layers to clear the closer name line. */
+        /* Keep the verifier signature and 70 mm stamp layered in the reserved block. */
+        /* Move the stamp down 10 mm and reserve space before the printed name. */
         .lab-stamp-overlay {
             position: absolute;
             z-index: 2;
-            top: -45px;
-            left: -120px;
+            top: 31.3px;
+            left: -158.5px;
             width: 150px;
             height: 150px;
             overflow: visible;
         }
 
-        /* 25% larger than the original 150px mark; preserve horizontal centering and keep the lower edge above the name. */
+        /* 70 mm cap, centered in the overlay. */
         .lab-stamp-image {
             position: absolute;
-            right: -18.75px;
+            right: -57.3px;
             bottom: 0;
-            width: 187.5px;
-            height: 187.5px;
+            width: 70mm;
+            height: 70mm;
             transform-origin: center center;
         }
 
         .lab-verifier-signature-overlay {
             position: absolute;
             z-index: 3;
-            top: -45px;
+            top: -7.2px;
             left: -120px;
             width: 150px;
             height: 150px;
@@ -121,11 +122,12 @@
         .lab-doctor-signature-overlay {
             position: absolute;
             z-index: 4;
-            top: 8px;
+            top: 45.8px;
             left: -95px;
             width: 100px;
             height: 75px;
             overflow: visible;
+            background-color: transparent !important;
         }
 
         .lab-doctor-signature {
@@ -134,6 +136,7 @@
             bottom: 0;
             max-width: 100px;
             max-height: 75px;
+            background-color: transparent !important;
             transform-origin: center center;
         }
 
@@ -447,14 +450,6 @@
     <footer>
         <hr>
         <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" width="100%">
-            {{-- <tr>
-                <td style="text-align: center;vertical-align: middle" width="20%">
-                    <img src="data:image/png;base64, {!! $tte !!}" width="100" height="100"><br>
-                    <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
-                    <u></u><br>
-                    Penanggung Jawab
-                </td>
-            </tr> --}}
             <tr>
                 <td style="padding-top:20px">
                     <table width="100%" cellspacing="0" cellpadding="0" border="0">
@@ -471,7 +466,7 @@
                         <tr>
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle">
-                                <div class="lab-code-layout">
+                                <div class="lab-signature-layout">
                                     @if (!empty($labStampImage))
                                         <div class="lab-stamp-overlay">
                                             <img src="{{ $labStampImage }}" class="lab-stamp-image" style="transform: rotate({{ $labStampRotation }}deg);" alt="Cap Laboratorium RSUD Malangbong">
@@ -490,12 +485,8 @@
                                 {{-- <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ $dataReport['details'][0]->pegawaiverifikator ?? "" }}</u></font> --}}
                                 {{-- <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-' }}</u></font> --}}
                             {{-- </td> --}}
-                            {{-- <td style="text-align:center;">
-                                <img src="data:image/png;base64, {!! $tte !!}" width="100" height="100" style="">
-                                <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ isset($dataRegis->dokterpemeriksa ) ? $dataRegis->dokterpemeriksa : '-'  }}</u></font>
-                            </td> --}}
                             <td style="text-align: center;vertical-align: middle">
-                                <div class="lab-code-layout">
+                                <div class="lab-signature-layout">
                                     <img src="data:image/png;base64, {!! $ttedokterverif !!}" class="lab-code-image lab-doctor-code" alt="Kode verifikasi dokter">
                                     @if (!empty($doctorSignatureImage))
                                         <div class="lab-doctor-signature-overlay">
