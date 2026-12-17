@@ -73,13 +73,13 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("'Billing bayi SHK'", $controller);
         $this->assertStringContainsString("->where('baby.isbayi', true)", $controller);
         $this->assertStringContainsString("->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')", $controller);
-        $this->assertStringContainsString("->join('ruangan_m as mother_ru', 'mother_ru.id', '=', 'mother_pd.objectruanganlastfk')", $controller);
-        $this->assertStringContainsString("->where('mother_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
+        $this->assertStringNotContainsString('mother_ru.namaruangan', $controller);
         $this->assertStringContainsString('->where(function ($episodeQuery)', $controller);
         $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)', $controller);
         $this->assertStringContainsString('DATE(baby.tgllahir) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
         $this->assertStringContainsString('DATE(baby_pd.tglregistrasi) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
         $this->assertStringContainsString('DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))', $controller);
+        $this->assertStringContainsString('$billingController->cetakBilling(new Request($newbornBillingParams))', $controller);
         $this->assertStringNotContainsString("->where('birth_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
         $motherBillingPosition = strpos($controller, "appendCombinedPdf(\$pdfMerger, \$billingPdf, 'Billing'");
         $newbornBillingPosition = strpos($controller, "appendCombinedPdf(\$pdfMerger, \$newbornBillingPdf, 'Billing bayi SHK'");
@@ -89,5 +89,15 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString('->whereNotExists(function ($query) use ($kdProfile)', $controller);
         $this->assertStringContainsString('NULLIF(BTRIM(baby_sep.nosep), \'\') IS NOT NULL', $controller);
         $this->assertStringContainsString("BTRIM(baby_sep.nosep) <> '-'", $controller);
+    }
+
+    public function testStandaloneBillingViewPrintsPatientNameAndMedicalRecordNumber()
+    {
+        $billingViewPath = dirname(__DIR__, 2) . '/resources/views/report/kasir/billing.blade.php';
+        $billingView = file_get_contents($billingViewPath);
+        $this->assertNotFalse($billingView);
+
+        $this->assertStringContainsString('$res[\'identitas\']->namapasien', $billingView);
+        $this->assertStringContainsString('$res[\'identitas\']->nocm', $billingView);
     }
 }
