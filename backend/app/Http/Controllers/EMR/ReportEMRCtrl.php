@@ -611,16 +611,19 @@ class ReportEMRCtrl extends Controller
     }
 
     /**
-     * Find all active newborn billing registrations linked to this mother that do not have a SEP number.
-     * SEP is checked against the same insurance registration rows used by the standalone billing printout.
+     * Find a Perinatology newborn billing for the mother's record using the shared name and discharge day.
+     * A billing with a real SEP number is excluded; blank or dash SEP values remain eligible.
      */
     private function findEligibleNewbornBillingRegistrations($motherRegistration, $kdProfile)
     {
         return DB::table('pasiendaftar_t as baby_pd')
             ->join('pasien_m as baby', 'baby.id', '=', 'baby_pd.nocmfk')
-            ->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')
-            ->join('pasiendaftar_t as mother_pd', 'mother_pd.nocmfk', '=', 'mother.id')
-            ->where('mother_pd.norec', $motherRegistration->norec)
+            ->join('ruangan_m as baby_ru', 'baby_ru.id', '=', 'baby_pd.objectruanganlastfk')
+            ->join('pasiendaftar_t as mother_pd', function ($join) use ($motherRegistration) {
+                $join->on('mother_pd.kdprofile', '=', 'baby_pd.kdprofile')
+                    ->where('mother_pd.norec', $motherRegistration->norec);
+            })
+            ->join('pasien_m as mother', 'mother.id', '=', 'mother_pd.nocmfk')
             ->where('mother_pd.kdprofile', $kdProfile)
             ->where('baby_pd.kdprofile', $kdProfile)
             ->where('mother.kdprofile', $kdProfile)
@@ -629,7 +632,14 @@ class ReportEMRCtrl extends Controller
             ->where('baby_pd.statusenabled', true)
             ->where('mother.statusenabled', true)
             ->where('baby.statusenabled', true)
-            ->where('baby.isbayi', true)
+            ->where('baby_ru.namaruangan', 'ilike', '%Perinatologi%')
+            ->whereNotNull('mother_pd.tglpulang')
+            ->whereNotNull('baby_pd.tglpulang')
+            ->whereRaw('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)')
+            ->whereRaw("BTRIM(baby.namapasien) ~* ',[[:space:]]*BY[[:space:]]'")
+            ->whereRaw(
+                "REGEXP_REPLACE(UPPER(BTRIM(baby.namapasien)), ',[[:space:]]*BY.*$', '') = REGEXP_REPLACE(UPPER(BTRIM(mother.namapasien)), ',[[:space:]]*NY.*$', '')"
+            )
             ->whereNotExists(function ($query) {
                 $query->select(DB::raw('1'))
                     ->from('pemakaianasuransi_t as baby_sep')
