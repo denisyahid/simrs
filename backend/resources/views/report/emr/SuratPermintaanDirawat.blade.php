@@ -136,12 +136,14 @@
             text-align: center;
         }
 
+        /* Keep alpha-transparent signature overlays clear of the printed Garut line. */
         .doctor-signature-layout {
             position: relative;
             width: 150pt;
             height: 56pt;
             margin: 2pt auto 0;
             overflow: visible;
+            background-color: transparent !important;
         }
 
         .doctor-signature-overlay {
@@ -153,6 +155,7 @@
             height: 46pt;
             margin: -23pt 0 0 -83pt;
             overflow: visible;
+            background-color: transparent !important;
         }
 
         .doctor-signature-scan {
@@ -162,6 +165,7 @@
             max-width: 64pt;
             max-height: 46pt;
             transform-origin: center center;
+            background-color: transparent !important;
         }
 
         .doctor-signature-code {

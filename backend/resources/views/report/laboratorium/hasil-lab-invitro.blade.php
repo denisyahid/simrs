@@ -74,11 +74,11 @@
             z-index: 1;
         }
 
-        /* Layer 2: the fixed-size stamp sits above the verification code and identity. */
+        /* Layer 2: the fixed-size stamp sits above the verification code and identity, 1 cm higher. */
         .lab-stamp-overlay {
             position: absolute;
             z-index: 2;
-            top: 31.3px;
+            top: -6.5px;
             left: -158.5px;
             width: 150px;
             height: 150px;
@@ -116,11 +116,11 @@
             transform-origin: center center;
         }
 
-        /* The doctor signs above the code even when no stamp is present. */
+        /* Keep the doctor's scan above the code and move it 1 cm up independently of the printed name. */
         .lab-doctor-signature-overlay {
             position: absolute;
             z-index: 3;
-            top: 45.8px;
+            top: 8px;
             left: -95px;
             width: 100px;
             height: 75px;
