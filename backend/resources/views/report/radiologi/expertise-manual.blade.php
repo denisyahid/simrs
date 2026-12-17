@@ -96,12 +96,12 @@
             transform-origin: center center;
         }
 
-        /* Move only Dr Dicky's signature 3 cm down from its prior position; keep Y fixed. */
+        /* Move only Dr Dicky's signature 1 cm up; keep its position fixed. */
         .radiologist-signature-dicky {
             z-index: 3;
             left: 153px;
             right: auto;
-            bottom: 18px;
+            bottom: 56px;
         }
 
         .radiology-printed-identities {
@@ -273,7 +273,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="{{ $isDickyRadiologist ? ('left: ' . ($radiologistSignatureLeft ?? 153) . 'px; ') : '' }}transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg){{ $isDickyRadiologist ? '' : ' scale(' . ($radiologistSignatureScale ?? 1) . ')' }};" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>
