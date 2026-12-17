@@ -42,6 +42,22 @@ class ReportImageVariantsTest extends TestCase
         }
     }
 
+    public function testLaboratoryNailahUsesFirdausSignatureAliasOnlyForLaboratoryReports()
+    {
+        $firdausPath = public_path('img/doctor-signatures/firdaus.png');
+
+        $this->assertFileExists($firdausPath);
+        $this->assertSame($firdausPath, DoctorSignatureImage::forLaboratoryName('Nailah'));
+        $this->assertSame($firdausPath, DoctorSignatureImage::forLaboratoryName('Nailah, A.Md.A.K'));
+        $this->assertNull(DoctorSignatureImage::forName('Nailah'));
+
+        $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Laboratorium/LaboratoriumCtrl.php';
+        $controller = file_get_contents($controllerPath);
+        $this->assertNotFalse($controller);
+        $this->assertStringContainsString('DoctorSignatureImage::forLaboratoryName($dataRegis->dokterpemeriksa', $controller);
+        $this->assertStringContainsString('DoctorSignatureImage::forLaboratoryName($dataRegis->namapegawaiverif', $controller);
+    }
+
     public function testReportStampsUseDeterministicSourcesInsteadOfRandomSizedVariants()
     {
         $stamps = [

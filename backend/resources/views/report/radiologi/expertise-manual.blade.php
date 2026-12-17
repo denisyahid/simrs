@@ -81,7 +81,12 @@
             transform-origin: center center;
         }
 
-        /* Keep Dr Dicky's stamp centered beneath the randomized signature placement. */
+        /* Shift Dr Dicky's signature/cap group 1.5 cm up and 2 cm right, preserving overlap. */
+        .radiology-signature-overlay-dicky {
+            top: -28px;
+            margin-left: -80px;
+        }
+
         .radiology-signature-overlay-dicky .radiology-stamp {
             right: -73px;
         }
