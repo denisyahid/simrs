@@ -99,12 +99,12 @@
             transform-origin: 50% 50%;
         }
 
-        /* Move only Dr Dicky's signature 1 cm up; keep its position fixed. */
+        /* Move only Dr Dicky's signature another 1 cm up; keep its position fixed. */
         .radiologist-signature-dicky {
             z-index: 3;
             left: 153px;
             right: auto;
-            bottom: 56px;
+            bottom: 94px;
         }
 
         .radiology-printed-identities {
