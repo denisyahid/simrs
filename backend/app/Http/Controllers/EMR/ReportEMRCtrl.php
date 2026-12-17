@@ -527,7 +527,13 @@ class ReportEMRCtrl extends Controller
         // standard print template as the standalone billing report, not its
         // separate DOMPDF-only layout.
         $billingStartedAt = microtime(true);
+        $newbornSelectionStartedAt = microtime(true);
         $newbornBillingRegistrations = $this->findEligibleNewbornBillingRegistrations($registration, $kdProfile);
+        $this->logCombinedPdfStage(
+            'newborn_billing_selection',
+            $newbornSelectionStartedAt,
+            count($newbornBillingRegistrations)
+        );
         $billingController = App::make(BillingCtrl::class);
         $billingParams = $commonParams;
         $billingParams['pdf'] = false;
@@ -605,9 +611,8 @@ class ReportEMRCtrl extends Controller
     }
 
     /**
-     * Find linked newborn billing records for a mother's admission when the baby has no valid SEP.
-     * Since newborns can be discharged on a different date, match their birth/admission date within the
-     * mother's stay or fall back to the legacy same-discharge-day case.
+     * Find all active newborn billing registrations linked to this mother that do not have a SEP number.
+     * SEP is checked against the same insurance registration rows used by the standalone billing printout.
      */
     private function findEligibleNewbornBillingRegistrations($motherRegistration, $kdProfile)
     {
@@ -625,23 +630,10 @@ class ReportEMRCtrl extends Controller
             ->where('mother.statusenabled', true)
             ->where('baby.statusenabled', true)
             ->where('baby.isbayi', true)
-            ->where(function ($episodeQuery) {
-                $episodeQuery->where(function ($dischargeQuery) {
-                    $dischargeQuery->whereNotNull('mother_pd.tglpulang')
-                        ->whereNotNull('baby_pd.tglpulang')
-                        ->whereRaw('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)');
-                })->orWhereRaw(
-                    'DATE(baby.tgllahir) BETWEEN DATE(mother_pd.tglregistrasi) AND DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))'
-                )->orWhereRaw(
-                    'DATE(baby_pd.tglregistrasi) BETWEEN DATE(mother_pd.tglregistrasi) AND DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))'
-                );
-            })
-            ->whereNotExists(function ($query) use ($kdProfile) {
+            ->whereNotExists(function ($query) {
                 $query->select(DB::raw('1'))
                     ->from('pemakaianasuransi_t as baby_sep')
                     ->whereColumn('baby_sep.noregistrasifk', 'baby_pd.norec')
-                    ->where('baby_sep.kdprofile', $kdProfile)
-                    ->where('baby_sep.statusenabled', true)
                     ->whereRaw("NULLIF(BTRIM(baby_sep.nosep), '') IS NOT NULL")
                     ->whereRaw("BTRIM(baby_sep.nosep) <> '-'");
             })
