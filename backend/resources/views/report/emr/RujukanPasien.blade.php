@@ -19,7 +19,7 @@
     <style>
         @page {
             size: A4 portrait;
-            margin: 10mm 12mm 9mm;
+            margin: 10mm 18mm 9mm;
         }
 
         * {

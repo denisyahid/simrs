@@ -26,6 +26,7 @@ class ReportImageVariantsTest extends TestCase
             ['dr. Dicky Radiologi', 'dr-dicky-radiologi.png'],
             ['Firdaus', 'firdaus.png'],
             ['Nanda', 'nanda.png'],
+            ['Ananda, A.Md.A.K', 'nanda.png'],
             ['Pandi', 'pandi.png'],
             ['Panji', 'panji.png'],
             ['Reja', 'reja.png'],
@@ -41,26 +42,24 @@ class ReportImageVariantsTest extends TestCase
         }
     }
 
-    public function testItSelectsFromFiftyVariantsForBothReportStamps()
+    public function testReportStampsUseDeterministicSourcesInsteadOfRandomSizedVariants()
     {
         $stamps = [
-            ['laboratory', 'Cap_RSUD_Laboratorium_50', 'cap_rsud_malangbong_laboratorium'],
-            ['radiology', 'Cap_RSUD_Radiologi_50', 'cap_rsud_malangbong_radiologi'],
+            ['laboratory', 'img/laboratory-stamp.png'],
+            ['radiology', 'img/radiology-stamp.png'],
         ];
 
-        foreach ($stamps as [$type, $directory, $prefix]) {
-            $variantDirectory = public_path('img/report-stamps/variants/' . $directory);
-            $variantFiles = glob($variantDirectory . '/' . $prefix . '_*.png');
-            $resolvedPath = ReportStampImage::forType($type);
+        foreach ($stamps as [$type, $relativePath]) {
+            $expectedPath = public_path($relativePath);
 
-            $this->assertCount(50, $variantFiles, $type . ' should have exactly 50 supplied stamp variants.');
-            $this->assertNotFalse(realpath($resolvedPath), $type . ' stamp should resolve to a real image.');
-            $this->assertSame(realpath($variantDirectory), dirname(realpath($resolvedPath)));
-            $this->assertMatchesRegularExpression(
-                '/^' . preg_quote($prefix, '/') . '_(?:[1-9]|[1-4][0-9]|50)\.png$/',
-                basename($resolvedPath)
-            );
+            $this->assertFileExists($expectedPath);
+            $this->assertSame($expectedPath, ReportStampImage::forType($type));
+            $this->assertSame($expectedPath, ReportStampImage::forType($type));
         }
+
+        $monochromeRadiologyPath = public_path('img/radiology-stamp-report-bw.png');
+        $this->assertFileExists($monochromeRadiologyPath);
+        $this->assertSame($monochromeRadiologyPath, ReportStampImage::forType('radiology', true));
     }
 
     public function testUnknownSignatureAndStampNamesDoNotResolve()

@@ -22,6 +22,7 @@ class DoctorSignatureImage
         'yayu' => 'dr-yayu.png',
         'dicky' => 'dr-dicky-radiologi.png',
         'firdaus' => 'firdaus.png',
+        'ananda' => 'nanda.png',
         'nanda' => 'nanda.png',
         'pandi' => 'pandi.png',
         'panji' => 'panji.png',

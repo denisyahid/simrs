@@ -140,6 +140,19 @@
             transform-origin: center center;
         }
 
+        /* Pull names back beside the QR baseline; stamps/signatures are absolute layers. */
+        .lab-signature-name {
+            position: relative;
+            top: -97px;
+            z-index: 5;
+            display: inline-block;
+            padding: 0 2px;
+            color: #000;
+            background-color: #fff !important;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+
         @media print {
             header:after {
                 content: "Header Text";
@@ -479,7 +492,7 @@
                                     @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
                                 </div>
-                                <u>{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
+                                <u class="lab-signature-name">{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
                             </td>
                             {{-- <td style="text-align:center"> --}}
                                 {{-- <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ $dataReport['details'][0]->pegawaiverifikator ?? "" }}</u></font> --}}
@@ -494,7 +507,7 @@
                                         </div>
                                     @endif
                                 </div>
-                                <u>{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
+                                <u class="lab-signature-name">{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
                             </td>
                         </tr>
                         <tr>

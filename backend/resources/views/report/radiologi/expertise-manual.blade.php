@@ -27,11 +27,11 @@
             width: 50%;
         }
 
-        /* Reserve an extra 10 mm below the lower stamp/signature group. */
+        /* Fit the fixed 70 mm stamp before the printed names. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
-            height: 208px;
+            height: 245px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -39,7 +39,7 @@
         .radiographer-signature-layout {
             position: relative;
             width: 190px;
-            height: 208px;
+            height: 245px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -47,7 +47,7 @@
         .radiographer-signature {
             position: absolute;
             left: 50%;
-            bottom: 35px;
+            bottom: 72px;
             width: 120px;
             height: 90px;
             margin-left: -60px;
@@ -58,24 +58,29 @@
         .radiology-signature-overlay {
             position: absolute;
             z-index: 2;
-            top: 50%;
+            top: 48px;
             left: 50%;
             width: 150px;
             height: 150px;
-            margin: -56px 0 0 -156px;
+            margin: 0 0 0 -156px;
             overflow: visible;
         }
 
-        /* 25% larger than the original 150px mark, centered within its overlay. */
+        /* Fixed to the same physical size as the laboratory stamp. */
         .radiology-stamp {
             position: absolute;
             z-index: 2;
             right: -18.75px;
-            bottom: -18.75px;
+            bottom: -53px;
             display: block;
-            width: 187.5px;
-            height: 187.5px;
+            width: 70mm;
+            height: 70mm;
             transform-origin: center center;
+        }
+
+        /* Keep roughly 60% of Dr Dicky's signature underneath the stamp. */
+        .radiology-signature-overlay-dicky .radiology-stamp {
+            right: -137px;
         }
 
         .radiologist-signature {
@@ -237,7 +242,7 @@
                     <td class="examiner-signature">
                         <span style="font-size: 10pt;">Penanggung Jawab,</span>
                         <div class="radiology-mark-layout">
-                            <div class="radiology-signature-overlay">
+                            <div class="radiology-signature-overlay{{ $isDickyRadiologist ? ' radiology-signature-overlay-dicky' : '' }}">
                                 @if (!empty($radiologyStampPath))
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif

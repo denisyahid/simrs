@@ -940,7 +940,7 @@ class RadiologiCtrl extends Controller
         $radiologyStampPath = ReportImageDataUri::fromPath(
             ReportStampImage::forType('radiology', $monochrome)
         );
-        $radiologyStampRotation = random_int(30, 90) * (random_int(0, 1) === 0 ? -1 : 1);
+        $radiologyStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiologistSignatureRotation = random_int(8, 30) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiologistSignatureScale = random_int(100, 130) / 100;
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
