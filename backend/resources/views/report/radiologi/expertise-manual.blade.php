@@ -96,12 +96,12 @@
             transform-origin: center center;
         }
 
-        /* Move only Dr Dicky's signature about 1.5 cm up and 2 cm right; keep Y fixed. */
+        /* Move only Dr Dicky's signature 3 cm down from its prior position; keep Y fixed. */
         .radiologist-signature-dicky {
             z-index: 3;
             left: 153px;
             right: auto;
-            bottom: 131px;
+            bottom: 18px;
         }
 
         .radiology-printed-identities {

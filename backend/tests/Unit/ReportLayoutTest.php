@@ -265,7 +265,7 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/bottom\s*:\s*54px\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*153px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*131px\s*;/i', $dickySignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*18px\s*;/i', $dickySignatureStyles);
         $this->assertStringContainsString("'left: ' . ($radiologistSignatureLeft ?? 153)", $view);
         $this->assertStringNotContainsString('radiologistSignatureBottom', $view);
         $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $radiographerLayoutStyles);
