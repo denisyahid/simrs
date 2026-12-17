@@ -481,8 +481,8 @@ function spriTanggalWib($value)
 
 /**
  * Baca tanggal dokumen SPRI yang SEBENARNYA via REST /emr/get-emr
- * (dokumen SuratPermintaanDirawat itu sendiri — sumber otoritatif yang
- * sama dengan modal Edit Tanggal SPRI). Keluaran array field => tanggal
+ * (dokumen SuratPermintaanDirawat itu sendiri — sumber otoritatif untuk
+ * dialog tanggal cetak SPRI yang read-only). Keluaran array field => tanggal
  * WIB ('Y-m-d') atau '' bila kosong — semua sudah dinormalisasi ke WIB.
  */
 function emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $emrpasienfk, $preferToken = '', &$diagNote = '', $jwtAlg = 'HS512')
@@ -1524,15 +1524,10 @@ if ($emr_surat_fk !== '' && !isset($latestByCollection['suratpermintaandirawat']
 }
 
 // ============================================================
-// DATA TOMBOL EDIT TANGGAL SPRI (fitur: 1 tanggal mengubah
-// tanggalTindakan, tanggalRawatInap, tanggal (Garut),
-// tanggalAdmission (Garut), tglPembuatan di MongoDB)
-// Tombol Edit tampil DI BAWAH tombol Cetak Cepat hanya bila
-// pasien punya dokumen EMR SPRI DAN tanggal SPRI tidak sesuai
-// dengan tanggal masuk pasien (tglregistrasi). Klik tombol membuka
-// modal edit terpisah di tm/index.php; tanggal otomatis diisi
-// tanggal masuk, jadi Simpan langsung menyamakan semua tanggal.
-// Backend native : tm/ajax_update_spri.php (action=get|update).
+// INFORMASI TANGGAL SPRI UNTUK CETAK (read-only).
+// Bila tanggal dokumen berbeda dengan tglregistrasi, dialog akan
+// menjelaskan bahwa cetakan memakai tanggal masuk billing tanpa
+// menulis perubahan pada dokumen SPRI.
 // ============================================================
 $spriPanelShow    = false;
 $spriPanelTanggal = date('Y-m-d');
@@ -1561,7 +1556,7 @@ if (isset($latestByCollection['suratpermintaandirawat'])) {
     }
 
     // Baca tanggal SPRI pada dokumen SEBENARNYA via REST /emr/get-emr
-    // (sumber otoritatif — sama dengan modal Edit Tanggal SPRI). Bila REST
+    // (sumber otoritatif — ditampilkan pada dialog read-only). Bila REST
     // gagal, coba baca dari dokumen mentah yang sudah ada di memori.
     $spriRestNote = '';
     $spriDocDates = emrSpriRestDates($pdo, $apiBase, $jwtKey, $kdProfile, $nocmfk, $norec_pd, $spriEmrpasienfk, $tokenFromUrl, $spriRestNote, $jwtAlg);
@@ -1945,9 +1940,9 @@ if ($billingUrl !== '') {
     white-space: pre-wrap; word-break: break-word; font-family: monospace;
 }
 
-/* Tombol Edit Tanggal SPRI (di bawah Cetak Cepat) — modal edit ada di tm/index.php */
-.qp-btn-spri-edit { border-color: #fcd34d; color: #b45309; }
-.qp-btn-spri-edit:hover { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
+/* Informasi tanggal SPRI cetak (di bawah Cetak Cepat) — dialog read-only di tm/index.php */
+.qp-btn-spri-info { border-color: #fcd34d; color: #b45309; }
+.qp-btn-spri-info:hover { border-color: #f59e0b; color: #92400e; background: #fffbeb; }
 </style>
 
 <div class="emr-wrap">
@@ -1964,19 +1959,17 @@ if ($billingUrl !== '') {
                         <div class="mini-empty"><i class="fas fa-file-alt"></i>Tidak ada dokumen untuk cetak cepat</div>
                     <?php endif; ?>
                     <?php if ($spriPanelShow && $spriMismatch): ?>
-                    <!-- Tombol Edit Tanggal SPRI — otomatis tampil DI BAWAH Cetak Cepat saat
-                         tanggal SPRI tidak sesuai tanggal masuk pasien. Membuka modal edit
-                         (tm/index.php) yang tanggalnya langsung diisi tanggal masuk. -->
                     <div style="margin-top:0.5rem;padding-top:0.5rem;border-top:1px dashed #fde68a;">
-                        <button type="button" class="qp-btn qp-btn-spri-edit"
-                                title="Tanggal SPRI tidak sesuai tanggal masuk pasien — klik untuk menyamakan semua tanggal SPRI dengan tanggal masuk (<?php echo htmlspecialchars(date('d-m-Y', strtotime($spriPanelTanggal))); ?>)"
+                        <button type="button" class="qp-btn qp-btn-spri-info"
+                                title="Tanggal pada PDF akan memakai tanggal masuk billing (<?php echo htmlspecialchars(date('d-m-Y', strtotime($spriPanelTanggal))); ?>); data SPRI tersimpan tidak diubah"
+                                aria-label="Lihat informasi tanggal SPRI yang dicetak"
                                 data-norec_pd="<?php echo htmlspecialchars($norec_pd); ?>"
                                 data-emrpasienfk="<?php echo htmlspecialchars($spriEmrpasienfk); ?>"
                                 data-noregistrasi="<?php echo htmlspecialchars($noregistrasi); ?>">
-                            <i class="fas fa-calendar-alt" style="color:#f59e0b;"></i> Edit Tanggal SPRI
+                            <i class="fas fa-info-circle" style="color:#f59e0b;"></i> Lihat tanggal cetak SPRI
                         </button>
                         <span style="font-size:0.65rem;color:#b45309;font-weight:600;margin-left:0.35rem;">
-                            Tidak sesuai tanggal masuk (<?php echo htmlspecialchars(date('d-m-Y', strtotime($spriPanelTanggal))); ?>)
+                            PDF memakai Tgl Masuk billing (<?php echo htmlspecialchars(date('d-m-Y', strtotime($spriPanelTanggal))); ?>) tanpa mengubah data tersimpan.
                         </span>
                     </div>
                     <?php endif; ?>

@@ -31,45 +31,19 @@ if ($token === '' || preg_match('/[\r\n]/', $token)) {
     tmAsesmenJsonOut(array('success' => false, 'message' => 'Token backend tidak tersedia.'), 401);
 }
 
-$apiBase = 'https://192.168.22.81/service';
-$envCandidates = array(
-    __DIR__ . '/../backend/.env',
-    dirname(__DIR__, 2) . '/backend/.env',
-    '/var/www/html/simrs/backend/.env',
-    '/var/www/simrs/backend/.env',
-);
-$envFromServer = getenv('SIMRS_BACKEND_ENV');
-if ($envFromServer) {
-    array_unshift($envCandidates, $envFromServer);
+// APP_URL describes the user-facing Laravel URL and may point to an old host.
+// The EMR application used by the Rekam Medis PDF is the explicit internal
+// endpoint below; deployments may override it with SIMRS_EMR_API_BASE.
+$apiBase = getenv('SIMRS_EMR_API_BASE');
+if (!is_string($apiBase) || trim($apiBase) === '') {
+    $apiBase = 'http://192.168.22.251:8002/service';
 }
-foreach ($envCandidates as $envPath) {
-    if (!is_readable($envPath)) {
-        continue;
-    }
-    $envLines = @file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    if (!is_array($envLines)) {
-        continue;
-    }
-    foreach ($envLines as $envLine) {
-        $envLine = trim($envLine);
-        if ($envLine === '' || $envLine[0] === '#' || strpos($envLine, '=') === false) {
-            continue;
-        }
-        list($envKey, $envValue) = explode('=', $envLine, 2);
-        if (trim($envKey) !== 'APP_URL') {
-            continue;
-        }
-        $envValue = trim($envValue);
-        $envLength = strlen($envValue);
-        if ($envLength >= 2 && (($envValue[0] === '"' && $envValue[$envLength - 1] === '"') || ($envValue[0] === "'" && $envValue[$envLength - 1] === "'"))) {
-            $envValue = substr($envValue, 1, $envLength - 2);
-        }
-        if ($envValue !== '') {
-            $envValue = rtrim($envValue, '/');
-            $apiBase = preg_match('~/service$~i', $envValue) ? $envValue : $envValue . '/service';
-        }
-        break 2;
-    }
+$apiBase = rtrim(trim($apiBase), '/');
+if (!preg_match('~^https?://~i', $apiBase)) {
+    tmAsesmenJsonOut(array('success' => false, 'message' => 'Konfigurasi alamat backend Asesmen Sementara tidak valid.'), 500);
+}
+if (!preg_match('~/service$~i', $apiBase)) {
+    $apiBase .= '/service';
 }
 
 $url = rtrim($apiBase, '/') . '/emr/repair-asesmen-sementara-gadar?' . http_build_query(array('token' => $token));
@@ -85,6 +59,7 @@ $headers = array(
 );
 $responseBody = false;
 $httpCode = 0;
+$contentType = '';
 
 if (function_exists('curl_init')) {
     $ch = curl_init($url);
@@ -100,6 +75,7 @@ if (function_exists('curl_init')) {
     ));
     $responseBody = curl_exec($ch);
     $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $contentType = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
     curl_close($ch);
 } else {
     $context = stream_context_create(array(
@@ -121,6 +97,9 @@ if (function_exists('curl_init')) {
             if (preg_match('~^HTTP/\S+\s+(\d{3})~i', $headerLine, $matches)) {
                 $httpCode = (int) $matches[1];
             }
+            if (preg_match('~^Content-Type:\s*(.+)$~i', $headerLine, $matches)) {
+                $contentType = trim($matches[1]);
+            }
         }
     }
 }
@@ -131,7 +110,20 @@ if ($responseBody === false) {
 
 $backendResponse = json_decode($responseBody, true);
 if (!is_array($backendResponse)) {
-    tmAsesmenJsonOut(array('success' => false, 'message' => 'Respons backend Asesmen Sementara tidak valid.'), 502);
+    error_log(sprintf(
+        'Asesmen Sementara repair API returned non-JSON: HTTP %d, content-type %s, JSON error %s',
+        $httpCode,
+        $contentType !== '' ? $contentType : '(missing)',
+        json_last_error_msg()
+    ));
+    $diagnostic = $httpCode > 0 ? 'HTTP ' . $httpCode : 'status HTTP tidak diketahui';
+    if ($contentType !== '') {
+        $diagnostic .= ', Content-Type ' . $contentType;
+    }
+    tmAsesmenJsonOut(array(
+        'success' => false,
+        'message' => 'Respons backend Asesmen Sementara bukan JSON yang valid (' . $diagnostic . ').',
+    ), 502);
 }
 $backendCode = isset($backendResponse['metaData']['code']) ? (int) $backendResponse['metaData']['code'] : $httpCode;
 if ($httpCode < 200 || $httpCode >= 300 || $backendCode < 200 || $backendCode >= 300) {

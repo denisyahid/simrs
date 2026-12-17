@@ -2139,27 +2139,19 @@ class ReportEMRCtrl extends Controller
                 $dataQuery->orderBy('created_at', 'desc');
             }
             $data = $dataQuery->first();
-            // dd($data);
 
-            // $SEP_DATE = DB::table('pemakaianasuransi_t as pa')
-            //     ->select('pa.tglsep')
-            //     ->where('pa.noregistrasifk', $data['registrasi']['norec_pd'])
-            //     ->first();
-            // $data['tanggalRawatInap'] = $SEP_DATE->tglsep;
-            // $data['tanggal'] = $SEP_DATE->tglsep;
-            // $data['tanggalAdmission'] = $SEP_DATE->tglsep;
-            if (isset($data['registrasi']['kelompokpasien']) && $data['registrasi']['kelompokpasien'] !== 'UMUM/PRIBADI') {
-                $SEP_DATE = DB::table('pemakaianasuransi_t as pa')
-                    ->select('pa.tglsep')
-                    ->where('pa.noregistrasifk', $data['registrasi']['norec_pd'])
-                    ->first();
-                if ($SEP_DATE) {
-                    $data['tanggalRawatInap'] = $SEP_DATE->tglsep;
-                    $data['tanggal'] = $SEP_DATE->tglsep;
-                    $data['tanggalAdmission'] = $SEP_DATE->tglsep;
+            // Billing prints PasienDaftar.tglregistrasi as Tgl Masuk. Align only
+            // this in-memory report payload with that date; never update the
+            // stored MongoDB SPRI document during printing.
+            $billingEntryTimestamp = !empty($registrasi->tglregistrasi)
+                ? strtotime($registrasi->tglregistrasi)
+                : false;
+            if (!empty($data) && $billingEntryTimestamp !== false) {
+                $billingEntryDate = date('Y-m-d', $billingEntryTimestamp);
+                foreach (['tanggalTindakan', 'tanggalRawatInap', 'tanggal', 'tanggalAdmission', 'tglPembuatan'] as $dateField) {
+                    $data[$dateField] = $billingEntryDate;
                 }
             }
-
         }
         if (empty($data)) {
             echo '

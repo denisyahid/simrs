@@ -813,27 +813,14 @@ $resetUrl = '?' . $resetQuery;
 .btn-bundle:hover {
     background-color: #7c3aed;
 }
-/* ===== Modal Edit Tanggal SPRI (backend native: ajax_update_spri.php) ===== */
-.spri-btn {
-    display: inline-flex; align-items: center; gap: 0.3rem;
-    padding: 0.34rem 0.85rem; font-size: 0.72rem; font-weight: 600;
-    color: #fff; background: #f59e0b; border: 1px solid #d97706;
-    border-radius: 0.45rem; cursor: pointer; transition: all .15s ease;
-    line-height: 1;
-}
-.spri-btn:hover { background: #d97706; }
-.spri-btn:disabled { background: #d1d5db; border-color: #9ca3af; cursor: not-allowed; }
-.spri-btn.ok { background: #10b981; border-color: #059669; }
-.spri-btn.err { background: #ef4444; border-color: #dc2626; }
-.spri-ok { color: #047857; font-weight: 600; }
-.spri-err { color: #b91c1c; font-weight: 600; }
+/* ===== Read-only SPRI print-date information ===== */
 .spri-dates { list-style: none; padding: 0; margin: 0.35rem 0 0; }
 .spri-dates li { display: flex; justify-content: space-between; gap: 0.6rem; font-size: 0.70rem; color: #4b5563; padding: 0.12rem 0; border-bottom: 1px dashed #f3f4f6; }
 .spri-dates li span:last-child { font-weight: 600; color: #111827; }
     </style>
 </head>
 <body class="bg-gray-100 p-4">
-    <!-- Status proses Rekam Medis: repair SPRI/Asesmen berjalan sebelum PDF dibuka. -->
+    <!-- Status proses Rekam Medis: penyesuaian tanggal cetak SPRI dan pemeriksaan Asesmen sebelum PDF dibuka. -->
     <div id="rekamMedisProgress" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 hidden print-hide" style="z-index:1200;" role="dialog" aria-modal="true" aria-labelledby="rekamMedisProgressTitle">
         <div class="w-full max-w-md rounded-xl bg-white shadow-2xl p-6 text-center">
             <div id="rekamMedisProgressIcon" class="text-3xl text-emerald-600 mb-3"><i class="fas fa-spinner fa-spin"></i></div>
@@ -875,13 +862,13 @@ $resetUrl = '?' . $resetQuery;
         </div>
     </div>
 
-    <!-- Modal Edit Tanggal SPRI — backend native PHP sendiri: ajax_update_spri.php (MongoDB SuratPermintaanDirawat via wire protocol + audit ke Postgres) -->
+    <!-- Modal informasi tanggal SPRI tersimpan dan tanggal yang dipakai saat cetak (read-only). -->
     <div id="spriModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 hidden print-hide">
         <div class="relative top-10 mx-auto p-4 border w-full max-w-md shadow-lg rounded-lg bg-white mb-8" style="border-color:#fbbf24;">
             <div class="flex justify-between items-center border-b pb-2 mb-3" style="border-color:#fde68a;">
                 <h3 class="text-sm font-semibold" style="color:#92400e;">
                     <i class="fas fa-calendar-alt text-amber-500 mr-1"></i>
-                    Edit Tanggal SPRI — <span id="spriNoreg"></span>
+                    Tanggal SPRI — <span id="spriNoreg"></span>
                 </h3>
                 <div class="flex items-center gap-1 flex-shrink-0">
                     <button id="reloadSpriModal" class="w-7 h-7 flex items-center justify-center rounded-lg text-gray-400 hover:text-amber-600 hover:bg-amber-50 transition" type="button" title="Muat ulang tanggal SPRI" aria-label="Muat ulang tanggal SPRI">
@@ -1365,10 +1352,7 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // === Modal Edit Tanggal SPRI (backend native php sendiri: ajax_update_spri.php) ===
-    // Satu input tanggal mengubah SEMUA tanggal pada dokumen SPRI (MongoDB
-    // collection SuratPermintaanDirawat): tanggalTindakan, tanggalRawatInap,
-    // tanggal (Garut), tanggalAdmission (Garut), tglPembuatan.
+    // === Read-only SPRI date details ===
     const spriModal = document.getElementById('spriModal');
     const spriContent = document.getElementById('spriContent');
     const spriNoreg = document.getElementById('spriNoreg');
@@ -1384,6 +1368,12 @@ document.addEventListener('DOMContentLoaded', function() {
         ['tglPembuatan', 'Tgl Pembuatan'],
     ];
 
+    function escapeSpriHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (character) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[character];
+        });
+    }
+
     function closeSpriModal() {
         if (!spriModal) return;
         spriModal.classList.add('hidden');
@@ -1398,35 +1388,24 @@ document.addEventListener('DOMContentLoaded', function() {
         spriModal.classList.remove('hidden');
     }
 
-    // Bangun isi panel edit dari data tanggal hasil GET backend
-    function renderSpriPanel(data, sourceLabel) {
+    function renderSpriPanel(data, sourceLabel, tglMasuk) {
         const d = data || {};
         let rows = '';
         SPRI_DATE_LABELS.forEach(function (pair) {
             const val = d[pair[0]] || '-';
-            rows += `<li><span>${pair[1]}</span><span>${val}</span></li>`;
+            rows += `<li><span>${pair[1]}</span><span>${escapeSpriHtml(val)}</span></li>`;
         });
         return `
-            <label class="block text-xs font-semibold text-gray-700 mb-1">Tanggal SPRI baru:</label>
-            <input type="date" id="spriTanggalInput" value="${d.tanggal || ''}" style="border:1px solid #fcd34d;border-radius:0.4rem;padding:0.35rem 0.5rem;font-size:0.8rem;width:100%;color:#111827;background:#fff;">
-            <div class="mt-3 flex items-center gap-2">
-                <button type="button" id="spriSimpanBtn" class="spri-btn"><i class="fas fa-save"></i> Simpan</button>
-                <span id="spriStatus" style="font-size:0.70rem;color:#6b7280;"></span>
+            <div class="text-xs rounded-md p-2" style="color:#92400e;background:#fffbeb;border:1px solid #fde68a;">
+                <b>Tanggal Masuk billing:</b> ${escapeSpriHtml(tglMasuk || '-')}<br>
+                Tanggal SPRI pada hasil cetak mengikuti tanggal ini. Data SPRI tersimpan tidak diubah.
             </div>
-            <div class="mt-2 text-xs" style="color:#a16207;">
-                <i class="fas fa-info-circle"></i>
-                Simpan mengubah <b>semua</b> tanggal di bawah ini sekaligus (jam mengikuti jam sekarang WIB):
+            <div class="mt-3 text-xs" style="color:#4b5563;">
+                Tanggal yang saat ini tersimpan pada dokumen SPRI:
                 <ul class="spri-dates">${rows}</ul>
-                <div class="mt-1" style="color:#9ca3af;">Sumber data: ${sourceLabel}</div>
+                <div class="mt-1" style="color:#9ca3af;">Sumber data: ${escapeSpriHtml(sourceLabel)}</div>
             </div>
         `;
-    }
-
-    function setSpriStatus(text, cls) {
-        const span = document.getElementById('spriStatus');
-        if (!span) return;
-        span.textContent = text;
-        span.className = cls || '';
     }
 
     function loadSpriModal() {
@@ -1454,14 +1433,10 @@ document.addEventListener('DOMContentLoaded', function() {
                 const tglMasuk = res.tgl_masuk || '';
                 const bits = [];
                 if (res.peringatan) {
-                    bits.push(`<i class="fas fa-exclamation-triangle"></i> ${res.peringatan}`);
+                    bits.push(`<i class="fas fa-exclamation-triangle"></i> ${escapeSpriHtml(res.peringatan)}`);
                 }
-                // Otomatis: tanggal SPRI != tanggal masuk pasien -> isi kolom tanggal
-                // dengan tanggal masuk, simpan akan menyamakan SEMUA tanggal SPRI.
-                let autoFix = false;
                 if (res.sesuai === false && tglMasuk) {
-                    autoFix = true;
-                    bits.push(`<i class="fas fa-magic"></i> <b>Tanggal SPRI tidak sesuai tanggal masuk pasien (${tglMasuk})</b> — kolom tanggal di bawah diisi otomatis tanggal masuk. Klik <b>Simpan</b> untuk menyamakan semua tanggal SPRI.`);
+                    bits.push(`<i class="fas fa-info-circle"></i> Tanggal tersimpan berbeda; hasil cetak memakai tanggal masuk billing (${escapeSpriHtml(tglMasuk)}) tanpa mengubah data.`);
                 }
                 let warnHtml = '';
                 if (bits.length) {
@@ -1470,86 +1445,16 @@ document.addEventListener('DOMContentLoaded', function() {
                 const labelSrc = (res.source === 'mongodb') ? 'MongoDB (dokumen SPRI)'
                     : (res.source === 'rest') ? 'REST API (dokumen SPRI)'
                     : 'fallback tanggal pendaftaran';
-                spriContent.innerHTML = renderSpriPanel(data, labelSrc) + warnHtml;
-                const inp = document.getElementById('spriTanggalInput');
-                if (inp) {
-                    if (autoFix) {
-                        inp.value = tglMasuk; // otomatis sesuai tanggal masuk pasien
-                    } else if (!data.tanggal) {
-                        inp.value = '';
-                    }
-                }
+                spriContent.innerHTML = renderSpriPanel(data, labelSrc, tglMasuk) + warnHtml;
             })
             .catch(error => {
-                spriContent.innerHTML = `<p class="text-red-500 text-center py-4 text-xs">Gagal memuat tanggal SPRI: ${error.message}</p>`;
+                spriContent.innerHTML = `<p class="text-red-500 text-center py-4 text-xs">Gagal memuat tanggal SPRI: ${escapeSpriHtml(error.message)}</p>`;
             });
     }
 
-    /**
-     * SATU KLIK LANGSUNG PERBAIKI: tombol Edit Tanggal SPRI (yang tampil saat
-     * tanggal SPRI tidak sesuai tanggal masuk) langsung menyamakan SEMUA tanggal
-     * SPRI dengan tanggal masuk pasien — tanpa tampilan input tanggal.
-     *   1) GET  action=get   -> ambil tgl_masuk (tanggal masuk pasien)
-     *   2) POST action=update(samaan tanggal = tgl_masuk) -> semua tanggal berubah
-     *   3) modal EMR dimuat ulang -> tombol otomatis hilang (sudah sesuai)
-     * Bila tgl_masuk tidak diketahui, jatuh kembali ke modal manual.
-     */
-    function autoFixSpri(btn) {
-        const norec    = btn.dataset.norec_pd || '';
-        const emrfk    = btn.dataset.emrpasienfk || '';
-        const origHtml = btn.innerHTML;
-        if (!norec || btn.dataset.busy === '1') return;
-        btn.dataset.busy = '1';
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyamakan...';
-        btn.style.opacity = '0.75';
-
-        const getParams = new URLSearchParams();
-        getParams.set('action', 'get');
-        getParams.set('norec_pd', norec);
-        if (emrfk) getParams.set('emrpasienfk', emrfk);
-
-        fetch('ajax_update_spri.php?' + getParams.toString())
-            .then(function (r) { return r.json(); })
-            .then(function (res) {
-                if (!res || !res.success || !res.tgl_masuk) {
-                    // tanggal masuk tidak diketahui -> jalur manual (modal edit)
-                    openSpriModalFallback(btn);
-                    return;
-                }
-                const body = { norec_pd: norec, tanggal: res.tgl_masuk };
-                if (emrfk) body.emrpasienfk = emrfk;
-                return fetch('ajax_update_spri.php?action=update', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                })
-                    .then(function (r) { return r.json(); })
-                    .then(function (res2) {
-                        if (!res2 || !res2.success) {
-                            throw new Error((res2 && res2.message) ? res2.message : 'Gagal menyimpan tanggal SPRI.');
-                        }
-                        btn.innerHTML = '<i class="fas fa-check"></i> Tersimpan — tanggal SPRI = tanggal masuk';
-                        // Muat ulang modal EMR: deteksi ulang seharusnya tidak
-                        // menampilkan tombol lagi (tanggal kini sesuai).
-                        setTimeout(function () {
-                            if (emrLastBtn && emrModal && !emrModal.classList.contains('hidden')) {
-                                loadEmrModal(emrLastBtn);
-                            }
-                        }, 900);
-                    });
-            })
-            .catch(function (err) {
-                btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + (err.message || 'Gagal');
-                btn.style.opacity = '1';
-                btn.dataset.busy = '';
-                setTimeout(function () { btn.innerHTML = origHtml; }, 3500);
-            });
-    }
-
-    /** Fallback manual: buka modal edit (hanya bila otomatis tidak bisa) */
-    function openSpriModalFallback(btn) {
+    function showSpriDates(btn) {
         spriCtx = {
-            norec_pd:    btn.dataset.norec_pd || '',
+            norec_pd: btn.dataset.norec_pd || '',
             emrpasienfk: btn.dataset.emrpasienfk || '',
             noregistrasi: btn.dataset.noregistrasi || '',
         };
@@ -1557,17 +1462,15 @@ document.addEventListener('DOMContentLoaded', function() {
         spriNoreg.textContent = spriCtx.noregistrasi || '-';
         openSpriModal();
         loadSpriModal();
-        btn.dataset.busy = '';
     }
 
-    // Klik tombol Edit Tanggal SPRI di dalam konten modal EMR (hasil AJAX)
-    // ->LANGSUNG otomatis menyamakan tanggal SPRI dengan tanggal masuk pasien.
+    // This modal is informational only; it does not offer an SPRI date save.
     document.body.addEventListener('click', function(e) {
-        const btn = e.target.closest('.qp-btn-spri-edit');
+        const btn = e.target.closest('.qp-btn-spri-info');
         if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
-        autoFixSpri(btn);
+        showSpriDates(btn);
     });
 
     if (reloadSpriBtn) reloadSpriBtn.addEventListener('click', loadSpriModal);
@@ -1581,64 +1484,7 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     });
 
-    // Simpan tanggal SPRI (delegasi di spriContent karena isi selalu dirender ulang)
-    function resetSpriBtn(btn) {
-        btn.disabled = false;
-        btn.classList.remove('ok', 'err');
-        btn.innerHTML = '<i class="fas fa-save"></i> Simpan';
-    }
-
-    spriContent.addEventListener('click', function(e) {
-        const btn = e.target.closest('#spriSimpanBtn');
-        if (!btn) return;
-        const inp = document.getElementById('spriTanggalInput');
-        const tgl = (inp && inp.value) ? inp.value : '';
-        setSpriStatus('', '');
-        if (!tgl) {
-            setSpriStatus('Pilih tanggal dulu.', 'spri-err');
-            return;
-        }
-        if (!spriCtx.norec_pd) {
-            setSpriStatus('norec_pd tidak ditemukan.', 'spri-err');
-            return;
-        }
-
-        btn.disabled = true;
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyimpan...';
-
-        const body = { norec_pd: spriCtx.norec_pd, tanggal: tgl };
-        if (spriCtx.emrpasienfk) body.emrpasienfk = spriCtx.emrpasienfk;
-
-        fetch('ajax_update_spri.php?action=update', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        })
-            .then(function (r) { return r.json(); })
-            .then(function (res) {
-                if (res && res.success) {
-                    btn.classList.add('ok');
-                    btn.innerHTML = '<i class="fas fa-check"></i> Tersimpan';
-                    setSpriStatus(res.message || 'Tanggal SPRI berhasil diperbarui.', 'spri-ok');
-                    // tampilkan nilai tanggal terbaru
-                    loadSpriModal();
-                    setTimeout(function () { resetSpriBtn(btn); }, 2000);
-                } else {
-                    btn.classList.add('err');
-                    btn.innerHTML = '<i class="fas fa-times"></i> Gagal';
-                    setSpriStatus((res && res.message) ? res.message : 'Gagal menyimpan.', 'spri-err');
-                    setTimeout(function () { resetSpriBtn(btn); }, 3500);
-                }
-            })
-            .catch(function (err) {
-                btn.classList.add('err');
-                btn.innerHTML = '<i class="fas fa-times"></i> Gagal';
-                setSpriStatus('Gagal: ' + err.message, 'spri-err');
-                setTimeout(function () { resetSpriBtn(btn); }, 3500);
-            });
-    });
-
-    // === Rekam Medis: repair SPRI and Asesmen Sementara before opening PDF ===
+    // === Rekam Medis: use the billing date for SPRI print output and repair Asesmen Sementara ===
     const rekamMedisProgress = document.getElementById('rekamMedisProgress');
     const rekamMedisProgressTitle = document.getElementById('rekamMedisProgressTitle');
     const rekamMedisProgressStatus = document.getElementById('rekamMedisProgressStatus');
@@ -1721,46 +1567,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    async function ensureSpriIsCurrent(button, setStatus) {
-        setStatus('Memeriksa tanggal SPRI...');
-        const params = new URLSearchParams();
-        params.set('action', 'get');
-        params.set('norec_pd', button.dataset.norec_pd || '');
-        if (button.dataset.emr_surat_fk) params.set('emrpasienfk', button.dataset.emr_surat_fk);
-
-        const getResponse = await fetch('ajax_update_spri.php?' + params.toString(), { cache: 'no-store' });
-        const result = await getResponse.json();
-        if (!getResponse.ok || !result || !result.success) {
-            throw new Error((result && result.message) ? result.message : 'Gagal memeriksa tanggal SPRI.');
-        }
-
-        if (result.sesuai === false) {
-            const tglMasuk = result.tgl_masuk || '';
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(tglMasuk)) {
-                throw new Error('Tanggal masuk tidak tersedia; tanggal SPRI yang berbeda tidak dapat diperbaiki otomatis.');
-            }
-            setStatus('Tanggal SPRI berbeda; menyamakan semua tanggal dengan tanggal masuk ' + tglMasuk + '...');
-            const updateBody = {
-                norec_pd: button.dataset.norec_pd || '',
-                tanggal: tglMasuk
-            };
-            if (button.dataset.emr_surat_fk) updateBody.emrpasienfk = button.dataset.emr_surat_fk;
-            const updateResponse = await fetch('ajax_update_spri.php?action=update', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(updateBody)
-            });
-            const updateResult = await updateResponse.json();
-            if (!updateResponse.ok || !updateResult || !updateResult.success) {
-                throw new Error((updateResult && updateResult.message) ? updateResult.message : 'Gagal memperbaiki tanggal SPRI.');
-            }
-            setStatus('Tanggal SPRI berhasil disamakan.');
-            return { repaired: true, message: updateResult.message || 'Tanggal SPRI diperbarui.' };
-        }
-
-        const noSpri = result.source === 'fallback';
-        setStatus(noSpri ? 'Tidak ada perbaikan SPRI yang diperlukan.' : 'Tanggal SPRI sudah sesuai.');
-        return { repaired: false, message: noSpri ? 'SPRI tidak memerlukan perbaikan.' : 'Tanggal SPRI sudah sesuai.' };
+    function prepareSpriPrintDate(setStatus) {
+        // The combined report overrides SPRI dates from PasienDaftar.tglregistrasi
+        // in memory only; this preparation flow never saves a date to the database.
+        setStatus('Tanggal SPRI pada hasil cetak mengikuti Tgl Masuk billing; data tersimpan tidak diubah.');
     }
 
     async function ensureAsesmenSementaraIsGadar(button, setStatus) {
@@ -1809,7 +1619,7 @@ document.addEventListener('DOMContentLoaded', function() {
         };
 
         try {
-            await ensureSpriIsCurrent(button, setStatus);
+            prepareSpriPrintDate(setStatus);
             const assessmentResult = await ensureAsesmenSementaraIsGadar(button, setStatus);
             if (!assessmentResult.found) {
                 setStatus('Asesmen Sementara belum tersedia; melanjutkan tanpa perubahan.');
