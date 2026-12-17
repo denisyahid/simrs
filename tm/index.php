@@ -696,10 +696,8 @@ if (!empty($billingRegistrationIds)) {
             MAX(CASE WHEN prd.namaproduk ILIKE '%PERSALINAN%' THEN 1 ELSE 0 END) AS has_persalinan,
             MAX(CASE WHEN prd.namaproduk ILIKE '%TRANSFUSI%'
                       OR prd.namaproduk ILIKE '%TRANFUSI%' THEN 1 ELSE 0 END) AS has_transfusi,
-            -- ANC is limited to childbirth/obstetric surgery billed from the maternity ward,
-            -- so routine operations elsewhere do not label a patient as maternal.
-            MAX(CASE WHEN ru.namaruangan ILIKE '%Lavender%'
-                      AND pp.hargasatuan > 0
+            -- Detect childbirth/obstetric surgery billing separately from the room-based ANC label.
+            MAX(CASE WHEN pp.hargasatuan > 0
                       AND (prd.namaproduk ILIKE '%PERSALINAN%'
                            OR prd.namaproduk ILIKE '%OPERASI%'
                            OR prd.namaproduk ILIKE '%BEDAH%'
@@ -708,10 +706,9 @@ if (!empty($billingRegistrationIds)) {
                            OR prd.namaproduk ILIKE '%CAESAR%'
                            OR prd.namaproduk ILIKE '%CESAR%'
                            OR prd.namaproduk ~* '(^|[^A-Z0-9])SC([^A-Z0-9]|$)')
-                      THEN 1 ELSE 0 END) AS has_anc
+                      THEN 1 ELSE 0 END) AS has_shk_delivery
         FROM pelayananpasien_t pp
         INNER JOIN antrianpasiendiperiksa_t apd ON apd.norec = pp.noregistrasifk
-        LEFT JOIN ruangan_m ru ON ru.id = apd.objectruanganfk
         INNER JOIN produk_m prd ON prd.id = pp.produkfk
         WHERE pp.statusenabled = true
           AND pp.kdprofile = :billing_kdprofile
@@ -748,15 +745,15 @@ foreach ($data as &$row) {
             $billingLabels[] = $label;
         }
     }
-    if (
-        !empty($billingFlags['has_anc'])
-        && empty($row['is_bayi'])
-        && stripos((string) ($row['jeniskelamin'] ?? ''), 'perempuan') !== false
-    ) {
+    $isFemaleNonBaby = empty($row['is_bayi'])
+        && stripos((string) ($row['jeniskelamin'] ?? ''), 'perempuan') !== false;
+    $isInMaternityWard = stripos((string) ($row['ruangan_akhir'] ?? ''), 'lavender') !== false;
+    if ($isFemaleNonBaby && $isInMaternityWard) {
         $billingLabels[] = 'ANC';
     }
     if (
-        !empty($row['has_shk_self'])
+        ($isFemaleNonBaby && $isInMaternityWard && !empty($billingFlags['has_shk_delivery']))
+        || !empty($row['has_shk_self'])
         || !empty($row['has_shk_baby_sep'])
         || !empty($row['has_shk_baby_no_sep'])
     ) {
