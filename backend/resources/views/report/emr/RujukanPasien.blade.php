@@ -19,7 +19,7 @@
     <style>
         @page {
             size: A4 portrait;
-            margin: 10mm 18mm 9mm;
+            margin: 0;
         }
 
         * {
@@ -35,6 +35,12 @@
             background: #fff !important;
             font-family: "DejaVu Sans", sans-serif;
             font-size: 9pt;
+        }
+
+        /* Keep margins inside the document body for renderers that ignore @page margins. */
+        .letter-page {
+            display: block;
+            padding: 10mm 18mm 9mm;
         }
 
         .letterhead {
@@ -170,7 +176,7 @@
 
         .doctor-signature-overlay {
             position: absolute;
-            z-index: 1;
+            z-index: 3;
             top: 50%;
             left: 50%;
             width: 64pt;
@@ -181,6 +187,7 @@
 
         .doctor-signature-scan {
             position: absolute;
+            z-index: 3;
             right: 0;
             bottom: 0;
             max-width: 64pt;
@@ -190,7 +197,7 @@
 
         .doctor-signature-code {
             position: absolute;
-            z-index: 2;
+            z-index: 1;
             top: 50%;
             left: 50%;
             width: 48pt;
@@ -199,11 +206,14 @@
         }
 
         .doctor-signature-name {
+            position: relative;
+            z-index: 1;
             text-align: center;
         }
     </style>
 </head>
 <body>
+    <div class="letter-page">
     <table class="letterhead" cellspacing="0" cellpadding="0" border="0">
         <tbody>
             <tr>
@@ -322,6 +332,7 @@
             @endif
         </div>
         <div class="doctor-signature-name">{{ $doctorName }}</div>
+    </div>
     </div>
 </body>
 </html>
