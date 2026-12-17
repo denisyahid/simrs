@@ -73,10 +73,13 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("'Billing bayi SHK'", $controller);
         $this->assertStringContainsString("->where('baby.isbayi', true)", $controller);
         $this->assertStringContainsString("->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')", $controller);
+        $this->assertStringContainsString("->join('ruangan_m as mother_ru', 'mother_ru.id', '=', 'mother_pd.objectruanganlastfk')", $controller);
+        $this->assertStringContainsString("->where('mother_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
+        $this->assertStringContainsString('->where(function ($episodeQuery)', $controller);
         $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)', $controller);
-        $this->assertStringContainsString("->where('birth_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
-        $this->assertStringContainsString("'%PERSALINAN%'", $controller);
-        $this->assertStringContainsString("'%OPERASI%'", $controller);
+        $this->assertStringContainsString('DATE(COALESCE(baby.tgllahir, baby_pd.tglregistrasi)) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
+        $this->assertStringContainsString('DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))', $controller);
+        $this->assertStringNotContainsString("->where('birth_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
         $this->assertStringContainsString('->whereNotExists(function ($query) use ($kdProfile)', $controller);
         $this->assertStringContainsString('NULLIF(BTRIM(baby_sep.nosep), \'\') IS NOT NULL', $controller);
         $this->assertStringContainsString("BTRIM(baby_sep.nosep) <> '-'", $controller);

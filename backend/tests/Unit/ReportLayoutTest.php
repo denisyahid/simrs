@@ -211,6 +211,36 @@ class ReportLayoutTest extends TestCase
         }
     }
 
+    public function testDrDedenOperationSignatureKeepsItsTransparentBackgroundInMonochromeReports()
+    {
+        $view = $this->readReportView('emr/LaporanOperasi.blade.php');
+        $signatureStyles = $this->cssRule($view, '.operator-signature-scan');
+
+        $this->assertMatchesRegularExpression(
+            '/background-color\s*:\s*transparent\s*!important\s*;/i',
+            $signatureStyles
+        );
+        $this->assertStringContainsString('@if (!empty($monochrome))', $view);
+        $this->assertStringContainsString('background-color: #fff !important;', $view);
+        $this->assertStringContainsString('ReportImageDataUri::fromPath($laporanOperasiDokterSignaturePath)', $view);
+
+        $signaturePath = dirname(__DIR__, 2) . '/public/img/doctor-signatures/dr-deden.png';
+        $this->assertFileExists($signaturePath);
+        $signatureBytes = file_get_contents($signaturePath);
+        $this->assertNotFalse($signatureBytes);
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($signatureBytes, 0, 8));
+        $this->assertContains(ord($signatureBytes[25]), [4, 6], 'Dr Deden\'s signature PNG needs an alpha channel.');
+
+        if (function_exists('imagecreatefrompng')) {
+            $image = imagecreatefrompng($signaturePath);
+            $this->assertNotFalse($image);
+            $alpha = (imagecolorat($image, 0, 0) >> 24) & 0x7f;
+            imagedestroy($image);
+
+            $this->assertSame(127, $alpha, 'Dr Deden\'s signature background should remain transparent.');
+        }
+    }
+
     public function testAzriSpriSignatureKeepsItsTransparencyOverTheGarutLine()
     {
         $view = $this->readReportView('emr/SuratPermintaanDirawat.blade.php');
