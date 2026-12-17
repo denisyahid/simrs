@@ -607,8 +607,79 @@ foreach ($params as $key => $value) {
 $stmt->execute();
 $data = $stmt->fetchAll();
 
-// Hitung lama dirawat
+// Baca layanan yang masuk billing untuk pasien pada halaman ini, lalu petakan
+// jenis pemeriksaan yang perlu ditampilkan sebagai penanda di nama tabel.
+$billingFlagsByRegistration = array();
+$billingRegistrationIds = array_values(array_unique(array_filter(array_map(function ($row) {
+    return isset($row['id_registrasi']) ? (string) $row['id_registrasi'] : '';
+}, $data), function ($id) {
+    return trim($id) !== '';
+})));
+
+if (!empty($billingRegistrationIds)) {
+    $billingPlaceholders = array();
+    $billingParams = array(':billing_kdprofile' => (int) $kdProfile);
+    foreach ($billingRegistrationIds as $index => $registrationId) {
+        $placeholder = ':billing_registration_' . $index;
+        $billingPlaceholders[] = $placeholder;
+        $billingParams[$placeholder] = $registrationId;
+    }
+
+    $billingSql = "
+        SELECT
+            apd.noregistrasifk AS id_registrasi,
+            MAX(CASE WHEN prd.namaproduk ILIKE '%USG%' THEN 1 ELSE 0 END) AS has_usg,
+            MAX(CASE WHEN prd.namaproduk ILIKE '%CTG%' THEN 1 ELSE 0 END) AS has_ctg,
+            MAX(CASE WHEN prd.namaproduk ILIKE '%ECG%'
+                      OR prd.namaproduk ILIKE '%EKG%' THEN 1 ELSE 0 END) AS has_ecg,
+            MAX(CASE WHEN prd.namaproduk ILIKE '%PERSALINAN%' THEN 1 ELSE 0 END) AS has_persalinan
+        FROM pelayananpasien_t pp
+        INNER JOIN antrianpasiendiperiksa_t apd ON apd.norec = pp.noregistrasifk
+        INNER JOIN produk_m prd ON prd.id = pp.produkfk
+        WHERE pp.statusenabled = true
+          AND pp.kdprofile = :billing_kdprofile
+          AND pp.jumlah > 0
+          AND apd.noregistrasifk IN (" . implode(', ', $billingPlaceholders) . ")
+        GROUP BY apd.noregistrasifk
+    ";
+    $billingStmt = $pdo->prepare($billingSql);
+    foreach ($billingParams as $key => $value) {
+        $billingStmt->bindValue(
+            $key,
+            $value,
+            $key === ':billing_kdprofile' ? PDO::PARAM_INT : PDO::PARAM_STR
+        );
+    }
+    $billingStmt->execute();
+    foreach ($billingStmt->fetchAll() as $billingRow) {
+        $billingFlagsByRegistration[(string) $billingRow['id_registrasi']] = $billingRow;
+    }
+}
+
+// Hitung lama dirawat dan siapkan nama tabel beserta penanda layanan billing.
 foreach ($data as &$row) {
+    $billingFlags = $billingFlagsByRegistration[(string) ($row['id_registrasi'] ?? '')] ?? array();
+    $billingLabels = array();
+    foreach (array(
+        'has_usg' => 'USG',
+        'has_ctg' => 'CTG',
+        'has_ecg' => 'ECG',
+        'has_persalinan' => 'PERSALINAN',
+    ) as $flag => $label) {
+        if (!empty($billingFlags[$flag])) {
+            $billingLabels[] = $label;
+        }
+    }
+
+    $patientName = trim((string) ($row['namapasien'] ?? ''));
+    $patientName = function_exists('mb_substr')
+        ? mb_substr($patientName, 0, 25, 'UTF-8')
+        : substr($patientName, 0, 25);
+    if (!empty($billingLabels)) {
+        $patientName .= ($patientName !== '' ? ' - ' : '') . implode(' - ', $billingLabels);
+    }
+    $row['namapasien_tabel'] = $patientName;
+
     $lamaDirawat = '-';
     $hariPerawatan = 0;
     if (!empty($row['tgl_masuk']) && !empty($row['tglpulang'])) {
@@ -1146,7 +1217,7 @@ $resetUrl = '?' . $resetQuery;
     class="hover:bg-gray-200 transition-all patient-row cursor-pointer"
     data-nosep="<?= htmlspecialchars($row['nosep'] ?? '') ?>">
                             <th class="text-xs px-1 py-1"><?= $NO++ ?></th>
-                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars(substr($row['namapasien'],0,25)) ?></td>
+                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars($row['namapasien_tabel'] ?? $row['namapasien'] ?? '') ?></td>
                             <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars($row['nocm']) ?></td>
                             <td class="border text-xs px-1 py-0.5 print-hide"><?= date('d-m-Y', strtotime($row['tgl_masuk'])) ?></td>
                             <td class="border text-xs px-1 py-0.5 font-bold"><?= $row['tglpulang'] ? date('d-m-Y', strtotime($row['tglpulang'])) : '-' ?></td>

@@ -191,6 +191,42 @@ class ReportLayoutTest extends TestCase
         }
     }
 
+    public function testRadiographerSignatureRemainsTransparentOverItsPrintedName()
+    {
+        $view = $this->readReportView('radiologi/expertise-manual.blade.php');
+        $layoutStyles = $this->cssRule($view, '.radiographer-signature-layout');
+        $signatureStyles = $this->cssRule($view, '.radiographer-signature');
+        foreach ([$layoutStyles, $signatureStyles] as $styles) {
+            $this->assertMatchesRegularExpression(
+                '/background-color\s*:\s*transparent\s*!important\s*;/i',
+                $styles
+            );
+        }
+
+        $templatePath = dirname(__DIR__, 2) . '/resources/views/template/layout-expertise.blade.php';
+        $template = file_get_contents($templatePath);
+        $this->assertNotFalse($template);
+        $this->assertMatchesRegularExpression(
+            '/\.radiographer-signature-layout,\s*\.radiographer-signature,\s*\.radiology-printed-identity\s*\{\s*background-color\s*:\s*transparent\s*!important\s*;/s',
+            $template
+        );
+
+        $signaturePath = dirname(__DIR__, 2) . '/public/img/doctor-signatures/pandi.png';
+        $this->assertFileExists($signaturePath);
+        $signatureBytes = file_get_contents($signaturePath);
+        $this->assertNotFalse($signatureBytes);
+        $this->assertContains(ord($signatureBytes[25]), [4, 6], 'The radiographer signature PNG needs an alpha channel.');
+
+        if (function_exists('imagecreatefrompng')) {
+            $image = imagecreatefrompng($signaturePath);
+            $this->assertNotFalse($image);
+            $alpha = (imagecolorat($image, 0, 0) >> 24) & 0x7f;
+            imagedestroy($image);
+
+            $this->assertSame(127, $alpha, 'The radiographer signature background should remain transparent.');
+        }
+    }
+
     public function testRadiologyStampMatchesLaboratorySizeAndOverlapsDickySignature()
     {
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
@@ -205,15 +241,16 @@ class ReportLayoutTest extends TestCase
         $printedIdentitiesStyles = $this->cssRule($view, '.radiology-printed-identities');
         $printedIdentityStyles = $this->cssRule($view, '.radiology-printed-identity');
 
-        $this->assertMatchesRegularExpression('/height\s*:\s*270px\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/margin\s*:\s*13px\s+auto\s+0\s*;/i', $layoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $layoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $printedIdentitiesStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*245px\s*;/i', $printedIdentitiesStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*91px\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-30px\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*250px\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentitiesStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*48px\s*;/i', $overlayStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*29px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*50mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*50mm\s*;/i', $stampStyles);
@@ -221,19 +258,28 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-18\.75px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*-65px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*0\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-73px\s*;/i', $dickyStampStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $signatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*-45px\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*54px\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-18px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*-45px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*270px\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*54px\s*;/i', $dickySignatureStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/margin\s*:\s*13px\s+auto\s+0\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $radiographerSignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*8px\s*;/i', $radiographerSignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*66px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $radiographerSignatureStyles);
+        $this->assertMatchesRegularExpression(
+            '/background-color\s*:\s*transparent\s*!important\s*;/i',
+            $radiographerLayoutStyles
+        );
+        $this->assertMatchesRegularExpression(
+            '/background-color\s*:\s*transparent\s*!important\s*;/i',
+            $radiographerSignatureStyles
+        );
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentityStyles);
         $this->assertMatchesRegularExpression(
             '/background-color\s*:\s*transparent\s*!important\s*;/i',

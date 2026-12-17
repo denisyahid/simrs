@@ -27,39 +27,41 @@
             width: 50%;
         }
 
-        /* Fixed 270 px slots keep heading/name spacing independent of the absolute overlays. */
+        /* Match the lab label/name gap; the 13px offset mirrors its break after the label. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
-            height: 270px;
-            margin: 0 auto;
+            height: 191.3px;
+            margin: 13px auto 0;
             overflow: visible;
         }
 
         .radiographer-signature-layout {
             position: relative;
             width: 190px;
-            height: 270px;
-            margin: 0 auto;
+            height: 191.3px;
+            margin: 13px auto 0;
             overflow: visible;
+            background-color: transparent !important;
         }
 
         .radiographer-signature {
             position: absolute;
             z-index: 3;
             left: 50%;
-            bottom: 8px;
+            bottom: 66px;
             width: 120px;
             height: 90px;
             margin-left: -60px;
             object-fit: contain;
             transform-origin: center center;
+            background-color: transparent !important;
         }
 
         .radiology-signature-overlay {
             position: absolute;
             z-index: 2;
-            top: 48px;
+            top: 29px;
             left: 50%;
             width: 150px;
             height: 150px;
@@ -72,7 +74,7 @@
             position: absolute;
             z-index: 2;
             right: -18.75px;
-            bottom: -65px;
+            bottom: 0;
             display: block;
             width: 50mm;
             height: 50mm;
@@ -88,7 +90,7 @@
             position: absolute;
             z-index: 3;
             right: 0;
-            bottom: -45px;
+            bottom: 54px;
             max-width: 130px;
             max-height: 85px;
             transform-origin: center center;
@@ -99,13 +101,13 @@
             z-index: 3;
             left: -18px;
             right: auto;
-            bottom: -45px;
+            bottom: 54px;
         }
 
         .radiology-printed-identities {
             position: absolute;
             z-index: 1;
-            top: 245px;
+            top: 91px;
             left: -30px;
             display: block;
             width: 250px;

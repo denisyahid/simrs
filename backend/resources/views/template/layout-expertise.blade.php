@@ -84,6 +84,8 @@
             .radiology-signature-overlay,
             .radiology-stamp,
             .radiologist-signature,
+            .radiographer-signature-layout,
+            .radiographer-signature,
             .radiology-printed-identity {
                 background-color: transparent !important;
             }
