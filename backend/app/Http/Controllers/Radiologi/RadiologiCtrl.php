@@ -937,17 +937,15 @@ class RadiologiCtrl extends Controller
                 : ReportImageDataUri::fromPath($radiographerSignaturePath);
         }
         $isDickyRadiologist = stripos((string) ($raw->dokterrad ?? ''), 'dicky') !== false;
-        // Move only Dr Dicky's signature about 2 cm right; randomize X only within bounds.
-        // Its vertical position is fixed in CSS, 3 cm lower than the prior placement.
-        $radiologistSignatureLeft = $isDickyRadiologist ? 153 + random_int(-20, 20) : null;
-        $radiographerSignatureRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
+        // Dr Dicky's position is fixed in CSS; only his signature rotation is randomized.
+        $radiographerSignatureRotation = random_int(-30, 30);
         $radiographerSignatureScale = random_int(100, 115) / 100;
         $radiologyStampPath = ReportImageDataUri::fromPath(
             ReportStampImage::forType('radiology', $monochrome)
         );
-        $radiologyStampRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
-        $radiologistSignatureRotation = random_int(8, 30) * (random_int(0, 1) === 0 ? -1 : 1);
-        $radiologistSignatureScale = random_int(100, 130) / 100;
+        $radiologyStampRotation = random_int(-90, 90);
+        $radiologistSignatureRotation = random_int(-30, 30);
+        $radiologistSignatureScale = $isDickyRadiologist ? 1 : random_int(100, 130) / 100;
         $title = isset($r['echo']) ? 'ECHOCARDIOGRAFI' : 'RADIOLOGI';
         $pdf1 = App::make('dompdf.wrapper');
         if ($monochrome) {
@@ -969,7 +967,6 @@ class RadiologiCtrl extends Controller
                 'radiologyStampRotation' => $radiologyStampRotation,
                 'radiologistSignatureRotation' => $radiologistSignatureRotation,
                 'radiologistSignatureScale' => $radiologistSignatureScale,
-                'radiologistSignatureLeft' => $radiologistSignatureLeft,
                 'dataBridDokter' => $raw->dokterrad,
                 'res' => $res,
                 // 'img' => $img,
