@@ -25,6 +25,7 @@ class ReportImageVariantsTest extends TestCase
             ['dr. Yayu', 'dr-yayu.png'],
             ['dr. Dicky Radiologi', 'dr-dicky-radiologi.png'],
             ['Firdaus', 'firdaus.png'],
+            ['Nailah', 'nailah.png'],
             ['Nanda', 'nanda.png'],
             ['Ananda, A.Md.A.K', 'nanda.png'],
             ['Pandi', 'pandi.png'],
@@ -42,14 +43,18 @@ class ReportImageVariantsTest extends TestCase
         }
     }
 
-    public function testLaboratoryNailahUsesFirdausSignatureAliasOnlyForLaboratoryReports()
+    public function testLaboratoryNailahUsesHerOwnSignature()
     {
         $firdausPath = public_path('img/doctor-signatures/firdaus.png');
+        $nailahPath = public_path('img/doctor-signatures/nailah.png');
 
         $this->assertFileExists($firdausPath);
-        $this->assertSame($firdausPath, DoctorSignatureImage::forLaboratoryName('Nailah'));
-        $this->assertSame($firdausPath, DoctorSignatureImage::forLaboratoryName('Nailah, A.Md.A.K'));
-        $this->assertNull(DoctorSignatureImage::forName('Nailah'));
+        $this->assertFileExists($nailahPath);
+        $this->assertSame($nailahPath, DoctorSignatureImage::forName('Nailah'));
+        $this->assertSame($nailahPath, DoctorSignatureImage::forLaboratoryName('Nailah'));
+        $this->assertSame($nailahPath, DoctorSignatureImage::forLaboratoryName('Nailah, A.Md.A.K'));
+        $this->assertNotSame($firdausPath, $nailahPath);
+        $this->assertNotSame(hash_file('sha256', $firdausPath), hash_file('sha256', $nailahPath));
 
         $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Laboratorium/LaboratoriumCtrl.php';
         $controller = file_get_contents($controllerPath);
