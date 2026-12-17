@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Services\MonochromeReportImage;
 use PHPUnit\Framework\TestCase;
 
 class ReportLayoutTest extends TestCase
@@ -86,13 +87,13 @@ class ReportLayoutTest extends TestCase
         $this->assertNotFalse($doctorSignature);
         $this->assertTrue($doctorCode < $doctorIdentity && $doctorIdentity < $doctorSignature);
 
-        $this->assertMatchesRegularExpression('/top\s*:\s*31\.3px\s*;/i', $stampOverlayStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*-6\.5px\s*;/i', $stampOverlayStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-158\.5px\s*;/i', $stampOverlayStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*50mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*50mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-57\.3px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*-7\.2px\s*;/i', $verifierSignatureStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*45\.8px\s*;/i', $doctorSignatureOverlayStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*8px\s*;/i', $doctorSignatureOverlayStyles);
         $this->assertMatchesRegularExpression(
             '/background-color\s*:\s*transparent\s*!important\s*;/i',
             $doctorSignatureOverlayStyles
@@ -146,6 +147,50 @@ class ReportLayoutTest extends TestCase
         }
     }
 
+    public function testAzriSpriSignatureKeepsItsTransparencyOverTheGarutLine()
+    {
+        $view = $this->readReportView('emr/SuratPermintaanDirawat.blade.php');
+        foreach (['.doctor-signature-layout', '.doctor-signature-overlay', '.doctor-signature-scan'] as $selector) {
+            $signatureStyles = $this->cssRule($view, $selector);
+            $this->assertMatchesRegularExpression(
+                '/background-color\s*:\s*transparent\s*!important\s*;/i',
+                $signatureStyles
+            );
+        }
+
+        $signaturePath = dirname(__DIR__, 2) . '/public/img/doctor-signatures/adrina.png';
+        $this->assertFileExists($signaturePath);
+        $signatureBytes = file_get_contents($signaturePath);
+        $this->assertNotFalse($signatureBytes);
+        $this->assertSame("\x89PNG\r\n\x1a\n", substr($signatureBytes, 0, 8));
+        $this->assertContains(ord($signatureBytes[25]), [4, 6], 'Azri\'s signature PNG needs an alpha channel.');
+
+        if (function_exists('imagecreatefrompng')) {
+            $image = imagecreatefrompng($signaturePath);
+            $this->assertNotFalse($image);
+            $alpha = (imagecolorat($image, 0, 0) >> 24) & 0x7f;
+            imagedestroy($image);
+
+            $this->assertSame(127, $alpha, 'Azri\'s signature background should remain transparent.');
+        }
+
+        if (function_exists('imagecreatefromstring')
+            && function_exists('getimagesizefromstring')
+            && function_exists('imagefilter')) {
+            $monochromeDataUri = MonochromeReportImage::asDataUri($signaturePath);
+            $this->assertStringStartsWith('data:image/png;base64,', $monochromeDataUri);
+            $monochromeBytes = base64_decode(substr($monochromeDataUri, strlen('data:image/png;base64,')), true);
+            $this->assertNotFalse($monochromeBytes);
+
+            $monochromeImage = imagecreatefromstring($monochromeBytes);
+            $this->assertNotFalse($monochromeImage);
+            $alpha = (imagecolorat($monochromeImage, 0, 0) >> 24) & 0x7f;
+            imagedestroy($monochromeImage);
+
+            $this->assertSame(127, $alpha, 'Monochrome conversion must preserve Azri\'s transparent pixels.');
+        }
+    }
+
     public function testRadiologyStampMatchesLaboratorySizeAndOverlapsDickySignature()
     {
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
@@ -161,6 +206,8 @@ class ReportLayoutTest extends TestCase
         $printedIdentityStyles = $this->cssRule($view, '.radiology-printed-identity');
 
         $this->assertMatchesRegularExpression('/height\s*:\s*270px\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*245px\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-30px\s*;/i', $printedIdentitiesStyles);
@@ -170,17 +217,21 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/width\s*:\s*50mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*50mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-18\.75px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*-53px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*-65px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-73px\s*;/i', $dickyStampStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $signatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*35px\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*-45px\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-18px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*32px\s*;/i', $dickySignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*-45px\s*;/i', $dickySignatureStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*270px\s*;/i', $radiographerLayoutStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*97px\s*;/i', $radiographerSignatureStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $radiographerSignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*8px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentityStyles);
@@ -195,7 +246,17 @@ class ReportLayoutTest extends TestCase
         $this->assertStringContainsString("radiology-signature-overlay-dicky' : ''", $view);
         $this->assertStringContainsString('!$isDickyRadiologist', $view);
 
+        $doctorHeading = strpos($view, 'Penanggung Jawab,</span>');
         $doctorLayoutStart = strpos($view, '<div class="radiology-mark-layout">');
+        $radiographerHeading = strpos($view, 'Radiografer,</span>');
+        $radiographerLayoutStart = strpos($view, '<div class="radiographer-signature-layout">');
+        $this->assertNotFalse($doctorHeading);
+        $this->assertNotFalse($doctorLayoutStart);
+        $this->assertNotFalse($radiographerHeading);
+        $this->assertNotFalse($radiographerLayoutStart);
+        $this->assertTrue($doctorHeading < $doctorLayoutStart);
+        $this->assertTrue($radiographerHeading < $radiographerLayoutStart);
+
         $doctorLayoutMarkup = substr($view, $doctorLayoutStart);
         $doctorIdentities = strpos($doctorLayoutMarkup, 'class="radiology-printed-identities"');
         $doctorStamp = strpos($doctorLayoutMarkup, 'class="radiology-stamp"');
@@ -205,7 +266,6 @@ class ReportLayoutTest extends TestCase
         $this->assertNotFalse($doctorSignature);
         $this->assertTrue($doctorIdentities < $doctorStamp && $doctorStamp < $doctorSignature);
 
-        $radiographerLayoutStart = strpos($view, '<div class="radiographer-signature-layout">');
         $radiographerLayoutMarkup = substr($view, $radiographerLayoutStart);
         $radiographerIdentities = strpos($radiographerLayoutMarkup, 'class="radiology-printed-identities"');
         $radiographerSignature = strpos($radiographerLayoutMarkup, 'class="radiographer-signature"');

@@ -27,7 +27,7 @@
             width: 50%;
         }
 
-        /* Reserve space for the 50 mm stamp and signature without pushing the names down. */
+        /* Fixed 270 px slots keep heading/name spacing independent of the absolute overlays. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
@@ -48,7 +48,7 @@
             position: absolute;
             z-index: 3;
             left: 50%;
-            bottom: 97px;
+            bottom: 8px;
             width: 120px;
             height: 90px;
             margin-left: -60px;
@@ -72,7 +72,7 @@
             position: absolute;
             z-index: 2;
             right: -18.75px;
-            bottom: -53px;
+            bottom: -65px;
             display: block;
             width: 50mm;
             height: 50mm;
@@ -88,7 +88,7 @@
             position: absolute;
             z-index: 3;
             right: 0;
-            bottom: 35px;
+            bottom: -45px;
             max-width: 130px;
             max-height: 85px;
             transform-origin: center center;
@@ -99,7 +99,7 @@
             z-index: 3;
             left: -18px;
             right: auto;
-            bottom: 32px;
+            bottom: -45px;
         }
 
         .radiology-printed-identities {
