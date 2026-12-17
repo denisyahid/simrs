@@ -18,7 +18,7 @@ class ReportLayoutTest extends TestCase
         );
     }
 
-    public function testLaboratoryStampIs70MillimetersAndSignatureLayersAreLowered()
+    public function testLaboratoryStampIsFixedSizeAndNamesStayNearVerificationCodes()
     {
         $view = $this->readReportView('laboratorium/hasil-lab-invitro.blade.php');
         $signatureLayoutStyles = $this->cssRule($view, '.lab-signature-layout');
@@ -28,8 +28,13 @@ class ReportLayoutTest extends TestCase
         $verifierSignatureStyles = $this->cssRule($view, '.lab-verifier-signature-overlay');
         $doctorSignatureOverlayStyles = $this->cssRule($view, '.lab-doctor-signature-overlay');
         $doctorSignatureStyles = $this->cssRule($view, '.lab-doctor-signature');
+        $signatureNameStyles = $this->cssRule($view, '.lab-signature-name');
 
         $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $signatureLayoutStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*-97px\s*;/i', $signatureNameStyles);
+        $this->assertMatchesRegularExpression('/z-index\s*:\s*5\s*;/i', $signatureNameStyles);
+        $this->assertMatchesRegularExpression('/white-space\s*:\s*nowrap\s*;/i', $signatureNameStyles);
+        $this->assertSame(2, substr_count($view, 'class="lab-signature-name"'));
         $this->assertMatchesRegularExpression('/width\s*:\s*80px\s*;/i', $labCodeStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $labCodeStyles);
         $this->assertStringContainsString('class="lab-code-image lab-verifier-code"', $view);
@@ -79,28 +84,33 @@ class ReportLayoutTest extends TestCase
         }
     }
 
-    public function testRadiologyStampAndSignatureGroupIsLoweredByTenMillimeters()
+    public function testRadiologyStampMatchesLaboratorySizeAndOverlapsDickySignature()
     {
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
         $layoutStyles = $this->cssRule($view, '.radiology-mark-layout');
         $overlayStyles = $this->cssRule($view, '.radiology-signature-overlay');
         $stampStyles = $this->cssRule($view, '.radiology-stamp');
+        $dickyStampStyles = $this->cssRule($view, '.radiology-signature-overlay-dicky .radiology-stamp');
         $signatureStyles = $this->cssRule($view, '.radiologist-signature');
         $dickySignatureStyles = $this->cssRule($view, '.radiologist-signature-dicky');
         $radiographerLayoutStyles = $this->cssRule($view, '.radiographer-signature-layout');
         $radiographerSignatureStyles = $this->cssRule($view, '.radiographer-signature');
 
-        $this->assertMatchesRegularExpression('/height\s*:\s*208px\s*;/i', $layoutStyles);
-        $this->assertMatchesRegularExpression('/margin\s*:\s*-56px\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
-        $this->assertMatchesRegularExpression('/width\s*:\s*187\.5px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*187\.5px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*245px\s*;/i', $layoutStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*48px\s*;/i', $overlayStyles);
+        $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*70mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*70mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-18\.75px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*-18\.75px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*-53px\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/right\s*:\s*-137px\s*;/i', $dickyStampStyles);
         $this->assertMatchesRegularExpression('/bottom\s*:\s*35px\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-18px\s*;/i', $dickySignatureStyles);
         $this->assertMatchesRegularExpression('/bottom\s*:\s*32px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*208px\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*245px\s*;/i', $radiographerLayoutStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*72px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $radiographerSignatureStyles);
+        $this->assertStringContainsString("radiology-signature-overlay-dicky' : ''", $view);
         $this->assertStringContainsString('alt="Tanda tangan radiografer"', $view);
         $this->assertStringContainsString('Radiografer,', $view);
         $this->assertStringNotContainsString('radiologist-code', $view);
@@ -143,6 +153,7 @@ class ReportLayoutTest extends TestCase
         $referralView = $this->readReportView('emr/RujukanPasien.blade.php');
         $this->assertStringContainsString('UOBK RSUD Malangbong', $referralView);
         $this->assertStringContainsString('logo-rs-malangbong-report-bw.png', $referralView);
+        $this->assertStringContainsString('margin: 10mm 18mm 9mm;', $referralView);
         $this->assertStringContainsString('doctor-signature-layout', $referralView);
         $this->assertStringContainsString('doctor-signature-code', $referralView);
         $this->assertStringContainsString('doctor-signature-scan', $referralView);
