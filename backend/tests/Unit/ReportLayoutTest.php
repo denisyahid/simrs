@@ -136,11 +136,22 @@ class ReportLayoutTest extends TestCase
         );
         $this->assertStringContainsString('DoctorSignatureImage::forName($referralDoctorName)', $controller);
         $this->assertStringContainsString("'doctorSignaturePath' => $doctorSignaturePath", $controller);
+        $this->assertStringContainsString('$monochrome = true;', $controller);
+        $this->assertStringContainsString("'monochrome' => $monochrome", $controller);
+        $this->assertStringContainsString("setOptions(['isRemoteEnabled' => false])", $controller);
 
         $referralView = $this->readReportView('emr/RujukanPasien.blade.php');
-        $this->assertStringContainsString('referral-doctor-signature-layout', $referralView);
-        $this->assertStringContainsString('referral-doctor-signature-scan', $referralView);
+        $this->assertStringContainsString('UOBK RSUD Malangbong', $referralView);
+        $this->assertStringContainsString('logo-rs-malangbong-report-bw.png', $referralView);
+        $this->assertStringContainsString('doctor-signature-layout', $referralView);
+        $this->assertStringContainsString('doctor-signature-code', $referralView);
+        $this->assertStringContainsString('doctor-signature-scan', $referralView);
+        $this->assertStringContainsString('MonochromeReportImage::asDataUri($doctorSignaturePath)', $referralView);
         $this->assertStringContainsString('alt="Tanda tangan dokter"', $referralView);
+        $this->assertStringNotContainsString('RSUD BALI MANDARA', $referralView);
+        $this->assertStringNotContainsString('#00B0F0', $referralView);
+        $this->assertStringNotContainsString('#d54242', $referralView);
+        $this->assertStringNotContainsString('bg-blue', $referralView);
     }
 
     private function readReportView($relativePath)

@@ -1,87 +1,166 @@
+@php
+    $tglv_pembuatan = !empty($data['tanggal']) ? date('d-m-Y', strtotime($data['tanggal'])) : '';
+    $doctorName = is_array($data['dokterYangMerawat'] ?? null)
+        ? ($data['dokterYangMerawat']['label'] ?? '')
+        : '';
+    $approvingStaff = $data['petugas'] ?? '';
+    if (is_array($approvingStaff)) {
+        $approvingStaff = $approvingStaff['label'] ?? '';
+    }
+    if (!is_scalar($approvingStaff)) {
+        $approvingStaff = '';
+    }
+@endphp
 <!DOCTYPE html>
-<html lang="en">
-
+<html lang="id">
 <head>
     <meta charset="utf-8">
-    <title>EMR - Rujukan Pasien</title>
+    <title>Surat Rujukan Pasien</title>
     <style>
-        @media print {
-            td.merah {
-                background-color: #d54242 !important;
-                -webkit-print-color-adjust: exact;
-            }
-
-            td.kuning {
-                background-color: #c5d542 !important;
-                -webkit-print-color-adjust: exact;
-            }
-
-            td.hijau {
-                background-color: #42d55b !important;
-                -webkit-print-color-adjust: exact;
-            }
-
-            td.hitam {
-                background-color: #000000 !important;
-                -webkit-print-color-adjust: exact;
-            }
-        }
-
         @page {
-            size: A4;
+            size: A4 portrait;
+            margin: 10mm 12mm 9mm;
         }
 
-        /*@media print {*/
-        /*    body {margin:0}*/
-        /*}*/
-        .double-border {
-
-            border: 4px solid #000;
-
+        * {
+            box-sizing: border-box;
+            color: #000 !important;
         }
 
-        .double-border:before {
-
-            border: 4px solid #fff;
-
+        html,
+        body {
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            background: #fff !important;
+            font-family: "DejaVu Sans", sans-serif;
+            font-size: 9pt;
         }
 
-        .box {
-            border: 2px solid black;
-            /*border-radius: 6px;*/
+        .letterhead {
+            width: 100%;
+            height: 68pt;
+            margin-top: 10pt;
+            table-layout: fixed;
         }
 
-        .mt-5 {
-            margin-top: 5px;
+        .letterhead td {
+            padding: 0;
+            vertical-align: middle;
         }
 
-        .garis6 td {
-            padding: 3px;
+        .letterhead-logo {
+            width: 23%;
+            text-align: left;
         }
 
-        .bold {
-            font-weight: bold;
+        .letterhead-logo img {
+            display: block;
+            width: 68pt;
+            height: 68pt;
+            margin-left: 4pt;
         }
 
-        .f-s-15 {
-            font-size: 12px;
-        }
-        
-        .half {
-            width: 50%;
+        .letterhead-copy {
+            width: 77%;
+            text-align: center;
+            line-height: 13.8pt;
         }
 
-        .top-height {
-            height: 50px;
-            vertical-align: text-top;
-            width: 15%;
+        .hospital-name {
+            margin: 0 0 1pt;
+            font-size: 19.5pt;
+            font-weight: normal;
+            line-height: 23pt;
         }
 
-        .text-top {
-            vertical-align: text-top;
+        .hospital-detail {
+            font-size: 9pt;
+            line-height: 13.8pt;
         }
 
-        .referral-doctor-signature-layout {
+        .recipient {
+            margin-top: 5pt;
+            font-size: 9pt;
+            line-height: 13.8pt;
+        }
+
+        .recipient-line {
+            margin: 0;
+            padding: 0;
+        }
+
+        .letter-intro {
+            margin: 0;
+            padding: 0;
+        }
+
+        .patient-fields {
+            width: 100%;
+            margin-top: 0;
+            table-layout: fixed;
+            font-size: 9pt;
+            line-height: 13.8pt;
+        }
+
+        .patient-fields td {
+            padding: 0;
+        }
+
+        .field-label {
+            vertical-align: middle;
+        }
+
+        .field-colon {
+            vertical-align: middle;
+            text-align: left;
+        }
+
+        .field-value {
+            vertical-align: top;
+            white-space: pre-line;
+            overflow-wrap: break-word;
+        }
+
+        .spaced-row td {
+            padding-top: 27pt;
+        }
+
+        .follow-up-value {
+            vertical-align: middle;
+            white-space: pre-line;
+        }
+
+        .staff-contact {
+            width: 100%;
+            table-layout: fixed;
+            font-size: 9pt;
+            line-height: 13.8pt;
+        }
+
+        .staff-contact td {
+            padding: 0;
+            vertical-align: middle;
+        }
+
+        .staff-contact-label {
+            width: 10%;
+            white-space: nowrap;
+        }
+
+        .staff-contact-phone {
+            width: 90%;
+        }
+
+        .signature-block {
+            width: 170pt;
+            margin: 0 36pt 0 auto;
+            text-align: center;
+            font-size: 9pt;
+            line-height: 13.8pt;
+        }
+
+        .doctor-signature-layout {
             position: relative;
             width: 150pt;
             height: 56pt;
@@ -89,7 +168,7 @@
             overflow: visible;
         }
 
-        .referral-doctor-signature-overlay {
+        .doctor-signature-overlay {
             position: absolute;
             z-index: 1;
             top: 50%;
@@ -100,7 +179,7 @@
             overflow: visible;
         }
 
-        .referral-doctor-signature-scan {
+        .doctor-signature-scan {
             position: absolute;
             right: 0;
             bottom: 0;
@@ -109,7 +188,7 @@
             transform-origin: center center;
         }
 
-        .referral-doctor-signature-code {
+        .doctor-signature-code {
             position: absolute;
             z-index: 2;
             top: 50%;
@@ -119,360 +198,130 @@
             margin: -24pt 0 0 -24pt;
         }
 
-        .kotak {
-            width: 50px;
-            height: 20px;
-        }
-
-        .merah {
-            background-color: #d54242 !important;
-        }
-
-        .kuning {
-            background-color: #c5d542 !important;
-        }
-
-        .hijau {
-            background-color: #42d55b !important;
-        }
-
-        .hitam {
-            background-color: #000000 !important;
-        }
-
-        .bmerah {
-            border: thin solid #d54242;
-        }
-
-        .bkuning {
-            border: thin solid #c5d542;
-        }
-
-        .bhijau {
-            border: thin solid #42d55b;
-        }
-
-        .bhitam {
-            border: thin solid #000000;
-        }
-
-        .border-lr {
-            border-collapse: collapse;
-        }
-
-        .border-lr td {
-            border: thin solid #000;
-        }
-
-        .border-doang {
-            border-collapse: collapse;
-            border: thin solid #000;
-            border-top: none;
-        }
-
-        .border-doang td {
-            padding: 5px;
-        }
-
-        .bg-gray {
-            background-color: #DCDCDC;
-        }
-
-        .bg-blue {
-            background-color: #00B0F0;
-        }
-
-        .tc {
+        .doctor-signature-name {
             text-align: center;
         }
-
-        .font {
-            font-size: 9pt;
-        }
-
     </style>
-
-    @stack('style')
-
 </head>
-
-@php
-    $imgDefault = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAJYAAACWCAYAAAA8AXHiAAAAAXNSR0IArs4c6QAAAqFJREFUeF7t0jENAAAMw7CVP+mhyOcC6BF5ZwoEBRZ8ulTgwIIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjoFi4GkAFhJVqdgMZAUACvJ6hQsBpICYCVZnYLFQFIArCSrU7AYSAqAlWR1ChYDSQGwkqxOwWIgKQBWktUpWAwkBcBKsjp9QYIAl6bSsVAAAAAASUVORK5CYII=';
-@endphp
-
-<body class="A4" style="font-family:DejaVu Sans, sans-serif;;height: auto" onload="window.print()">
-    <section class="sheet padding-10mm" style="font-family:DejaVu Sans, sans-serif;;height: auto;overflow: hidden;">
-        @php
-            $tglv_pembuatan = isset($data['tanggal']) ? date('d-m-Y', strtotime($data['tanggal'])) : "";
-        @endphp
-        <table width="100%" cellspacing="0" cellpadding="0" border="1">
+<body>
+    <table class="letterhead" cellspacing="0" cellpadding="0" border="0">
+        <tbody>
             <tr>
-                <td width="60%" style="text-align:right" colspan=2>
-                    <table width="100%" cellspacing="0" cellpadding="0" border="0">
-                        <tr class="bg-blue">
-                            <td>
-                                <td width="50%" style="text-align:left; font-size: 14px">RSUD BALI MANDARA</td>
-                                <td width="50%" style="font-size: 14px; text-align: right;">RM.19/SIR/00</td>
-                            </td>
-                        </tr>
-                    </tabel>
+                <td class="letterhead-logo">
+                    <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-malangbong-report-bw.png')) }}" alt="Logo UOBK RSUD Malangbong">
                 </td>
-                <!-- <td width="60%"></td> -->
-            </tr>
-        </table>
-
-        <table width="100%" cellspacing="0" cellpadding="0" border="0">
-            <tr>
-                <td width="10%" style="padding: 5px; border-right: 1px solid black;">
-                    <img src="{{ 'img/logo-rs.png' }}" style="width: 90px;">
-                </td>
-                <td style="text-align: center; border-right: 1px solid black;">
-                    <b>
-                        <span style="font-size: 16px">RUJUKAN PASIEN
-                    </b>
-                </td>
-                <td width="50%" style="padding: 10px">
-                    <div class="box" style="text-align: left">
-                        <table style="padding: 3px;">
-                            <tr>
-                                <td class="f-s-15 bold  text-top" style="width: 100px">No. RM</td>
-                                <td class="f-s-15 bold  text-top">:</td>
-                                <td class="f-s-15 bold text-top"><b>{{ $pasien['nocm'] }}</b></td>
-                            </tr>
-                            <tr>
-                                <td class="f-s-15 bold  text-top">Nama</td>
-                                <td class="f-s-15 bold  text-top">:</td>
-                                <td class="f-s-15 bold  text-top"><b>{{ $pasien['namapasien'] }}</b>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="f-s-15 bold  text-top">Jenis Kelamin</td>
-                                <td class="f-s-15 bold  text-top">:</td>
-                                <td class="f-s-15 bold  text-top">
-                                    <b>{{ $pasien['jeniskelamin'] }}</b>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="f-s-15 bold  text-top">Tgl Lahir</td>
-                                <td class="f-s-15 bold  text-top">:</td>
-                                <td class="f-s-15 bold  text-top">
-                                    <b>{{ $pasien['tgllahir'] }}</b>
-                                </td>
-                            </tr>
-                        </table>
-                    </div>
+                <td class="letterhead-copy">
+                    <div class="hospital-name">UOBK RSUD Malangbong</div>
+                    <div class="hospital-detail">Jl. Raya Ciawi-Malangbong, Sukamanah, Kec. Malangbong, Kab Garut, Garut, Jawa Barat,</div>
+                    <div class="hospital-detail">02625705007</div>
+                    <div class="hospital-detail">email : rsudmalangbonggarut@gmail.com</div>
                 </td>
             </tr>
-        </table>
-        <table width="100%" cellspacing="0" cellpadding="2" border="1">
+        </tbody>
+    </table>
+
+    <div class="recipient">
+        <div class="recipient-line">Kepada Yth :</div>
+        <div class="recipient-line">Teman Sejawati/Dr/Bag</div>
+        <div class="recipient-line">{{ $data['yangTerhomat'] ?? '' }}</div>
+        <div class="recipient-line">Di</div>
+        <div class="recipient-line">{{ $data['tempatdokter'] ?? '' }}</div>
+        <div class="recipient-line">Dengan hormat,</div>
+        <div class="recipient-line letter-intro">Mohon pemeriksaan/perawatan/pengobatan lebih lanjut pasien :</div>
+    </div>
+
+    <table class="patient-fields" cellspacing="0" cellpadding="0" border="0">
+        <colgroup>
+            <col style="width:22.5%">
+            <col style="width:0.5%">
+            <col style="width:26.3%">
+            <col style="width:23%">
+            <col style="width:1%">
+            <col style="width:26.7%">
+        </colgroup>
+        <tbody>
             <tr>
-                <td colspan="4" class="font" style="border-bottom: none;">
-                    <span>&nbsp;Kepada Yth :</span>
-                    <br>
-                    <span>&nbsp;Teman Sejawati/Dr/Bag</span>
-                    <br>
-                    &nbsp;{{ isset($data['yangTerhomat']) ? $data['yangTerhomat'] : '' }}
-                    <br>
-                    <span>&nbsp;Di</span>
-                    <br>
-                    &nbsp;{{ isset($data['tempatdokter']) ? $data['tempatdokter'] : '' }}
-                    <br>
-                    <span>&nbsp;Dengan hormat,</span>
-                    <br>
-                    <span>&nbsp;Mohon pemeriksaan/perawatan/pengobatan lebih lanjut pasien :</span>
-                </td>
+                <td class="field-label">Nama</td>
+                <td class="field-colon">:</td>
+                <td class="field-value">{{ $data['namapasien'] ?? '' }}</td>
+                <td class="field-label">Jenis Kelamin</td>
+                <td class="field-colon">:</td>
+                <td class="field-value">{{ $data['jeniskelamin'] ?? '' }}</td>
             </tr>
             <tr>
-                <td colspan="4" style="border-top: none; border-bottom: none;">
-                    <table class="font" width="100%" cellspacing="0" cellpadding="0" border="0">
-                        <tr>
-                            <td>
-                                <span>&nbsp;Nama</span>   
-                            </td>
-                            <td>
-                                <span>&nbsp;: {{ isset($data['namapasien']) ? $data['namapasien'] : '' }}</span>   
-                            </td>
-                            <td>
-                                <span>&nbsp;Jenis Kelamin</span>
-                            </td>
-                            <td>
-                                &nbsp;: {{ isset($data['jeniskelamin']) ? $data['jeniskelamin'] : '' }}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Umur</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['umur']) ? $data['umur'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Alamat</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['alamatpasien']) ? $data['alamatpasien'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Diagnosa Kerja</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['diagnosapasien']) ? $data['diagnosapasien'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Riwayat Penyakit</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['riwayatpenyait']) ? $data['riwayatpenyait'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="4">&nbsp;</td>
-                        </tr>
-                        <tr>
-                            <td colspan="4">&nbsp;</td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Pemeriksaan Fisik</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['pemeriksaanfisik']) ? $data['pemeriksaanfisik'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                <span>&nbsp;Penunjang</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['penunjang']) ? $data['penunjang'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2">
-                                <span>&nbsp;Terapi/Prosedur/Intervensi yang telah diberikan</span>   
-                            </td>
-                            <td colspan="2">
-                                <span>&nbsp;: {{ isset($data['prosedur']) ? $data['prosedur'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="4">&nbsp;</td>
-                        </tr>
-                        <tr>
-                            <td colspan="4">&nbsp;</td>
-                        </tr>
-                        <tr>
-                            <td colspan="1">
-                                <span>&nbsp;Alasan Rujuk</span>   
-                            </td>
-                            <td colspan="3">
-                                <span>&nbsp;: {{ isset($data['alasanrujuk']) ? $data['alasanrujuk'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2">
-                                <span>&nbsp;Kebutuhan Pelayanan Lanjutan di RS Rujukan</span>   
-                            </td>
-                            <td colspan="2">
-                                <span>&nbsp;: {{ isset($data['pelayanan']) ? $data['pelayanan'] : '' }}</span>   
-                            </td>
-                        </tr>
-                        <tr>
-                            <td colspan="2">
-                                <span>&nbsp;Nama petugas yang menyetujui rujukan di RS yang dituju</span>   
-                            </td>
-                            <td colspan="2">
-                                <table class="font" width="100%" cellpadding="2" cellspacing="0" border="0">
-                                    <tr>
-                                        <td>
-                                            <span>&nbsp;: {{ isset($data['petugas']['label']) ? $data['petugas']['label'] : '' }}</span>   
-                                        </td>
-                                        <td>
-                                            &nbsp;No. HP : {{ isset($data['nohp']) ? $data['nohp'] : '' }}
-                                        </td>
-                                    </tr>
-                                </table>
-                            </td>
-                        </tr>
+                <td class="field-label">Umur</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['umur'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Alamat</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['alamatpasien'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Diagnosa Kerja</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['diagnosapasien'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Riwayat Penyakit</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['riwayatpenyait'] ?? '' }}</td>
+            </tr>
+            <tr class="spaced-row">
+                <td class="field-label">Pemeriksaan Fisik</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['pemeriksaanfisik'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Penunjang</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['penunjang'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td class="field-label">Terapi/Prosedur/Intervensi yang telah diberikan</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['prosedur'] ?? '' }}</td>
+            </tr>
+            <tr class="spaced-row">
+                <td class="field-label">Alasan Rujuk</td>
+                <td class="field-colon">:</td>
+                <td colspan="4" class="field-value">{{ $data['alasanrujuk'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="field-label">Kebutuhan Pelayanan Lanjutan di RS Rujukan</td>
+                <td colspan="3" class="follow-up-value">: {{ $data['pelayanan'] ?? '' }}</td>
+            </tr>
+            <tr>
+                <td colspan="3" class="field-label">Nama petugas yang menyetujui rujukan di RS yang dituju</td>
+                <td colspan="3" class="field-value">
+                    <table class="staff-contact" cellspacing="0" cellpadding="0" border="0">
+                        <tbody>
+                            <tr>
+                                <td class="staff-contact-label">: {{ $approvingStaff }}</td>
+                                <td class="staff-contact-phone">No. HP : {{ $data['nohp'] ?? '' }}</td>
+                            </tr>
+                        </tbody>
                     </table>
                 </td>
             </tr>
-            <tr>
-                <td colspan="2" style="border-top: none; border-right:none; border-bottom: none;">&nbsp;</td>
-                <td colspan="2" class="font tc" style="border-top: none; border-left:none; border-bottom: none;">
-                    &nbsp;Garut, {{ $tglv_pembuatan }}
-                    <br>
-                    <span>Dokter yang merawat</span>
-                    <div class="referral-doctor-signature-layout">
-                        @isset($qrcode)
-                            <img src="data:image/png;base64, {!! $qrcode !!}" class="referral-doctor-signature-code" alt="Kode verifikasi dokter">
-                        @endisset
-                        @if (!empty($doctorSignaturePath))
-                            <div class="referral-doctor-signature-overlay">
-                                <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="referral-doctor-signature-scan" style="transform: rotate({{ $referralSignatureRotation ?? 0 }}deg) scale({{ $referralSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
-                            </div>
-                        @endif
-                    </div>
-                    @isset($data['dokterYangMerawat']['label'])
-                        {{ $data['dokterYangMerawat']['label'] }}
-                    @endisset
-                </td>
-            </tr>
-            <tr>
-                <td colspan="4" style="border-top: none;">
-                    <table class="font" width="100%" cellspacing="0" cellpadding="0" border="1">
-                        <tr>
-                            <td class="tc" style="width: 33%;vertical-align: top">
-                                <span>Disetujui</span><br>
-                                @if(isset($data['TTDMenyetujui']) && $data['TTDMenyetujui'] != $imgDefault)
-                                    <br><img style="width: 80px;height: 80px;" src="{{ $data['TTDMenyetujui'] }}"><br>
-                                @else
-                                    <br><br><br>
-                                @endif
-                                <br>
-                                ( {{ isset($data['pasienMenyetujui']) ? $data['pasienMenyetujui'] : '' }} )
-                                <br>
-                                <span>Pasien/Penanggung jawab</span>
-                            </td>
-                            <td class="tc" style="width: 33%;vertical-align: top">
-                                <span>Diserahkan</span><br>
-                                @if (!empty($qrcodeDiserahkan))
-                                    <br><img style="width: 80px;height: 80px;" src="data:image/png;base64, {!! $qrcodeDiserahkan !!}"><br>
-                                @else
-                                    <br><br><br>
-                                @endif
-                                <br>
-                                ( {{ isset($data['diserahkanOleh']['label']) ? $data['diserahkanOleh']['label'] : (isset($data['diserahkanOleh']) ? $data['diserahkanOleh'] : '') }} )
-                                <br>
-                                <span>Petugas</span>
-                            </td>
-                            <td class="tc" style="width: 33%;vertical-align: top">
-                                <span>Diterima</span><br>
-                                @if(isset($data['TTDPegawaiTerima']) && $data['TTDPegawaiTerima'] != $imgDefault)
-                                    <br><img style="width: 80px;height: 80px;" src="{{ $data['TTDPegawaiTerima'] }}"><br>
-                                @else
-                                    <br><br><br>
-                                @endif
-                                <br>
-                                ( {{ isset($data['pegawaiterima']['label']) ? $data['pegawaiterima']['label'] : (isset($data['pegawaiterima']) ? $data['pegawaiterima'] : '') }} )
-                                <br>
-                                <span></span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-            
-        {{-- <hr style="border:2px solid #000;margin-bottom:0px">
-        <hr style="border:0.5px solid #000;margin-top:2px">
-        <hr style="border:0.5px solid #000;margin-top:2px"> --}}
-    </section>
+        </tbody>
+    </table>
+
+    <div class="signature-block">
+        <div>Garut, {{ $tglv_pembuatan }}</div>
+        <div>Dokter yang merawat</div>
+        <div class="doctor-signature-layout">
+            @isset($qrcode)
+                <img src="data:image/png;base64, {!! $qrcode !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
+            @endisset
+            @if (!empty($doctorSignaturePath))
+                <div class="doctor-signature-overlay">
+                    <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" style="transform: rotate({{ $referralSignatureRotation ?? 0 }}deg) scale({{ $referralSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
+                </div>
+            @endif
+        </div>
+        <div class="doctor-signature-name">{{ $doctorName }}</div>
+    </div>
 </body>
-
 </html>

@@ -2533,6 +2533,8 @@ class ReportEMRCtrl extends Controller
                 ]);
                 return $pdf->stream();
             } else if ($collection == 'RujukanPasien') {
+                // The referral template is always rendered in monochrome, including standalone prints.
+                $monochrome = true;
                 $dataQR2 = $this->generateDataQR(
                     $data,
                     $collection,
@@ -2548,19 +2550,9 @@ class ReportEMRCtrl extends Controller
                 $doctorSignaturePath = DoctorSignatureImage::forName($referralDoctorName);
                 $referralSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
                 $referralSignatureScale = random_int(100, 130) / 100;
-                $handoffStaff = isset($data['diserahkanOleh']['label'])
-                    ? $data['diserahkanOleh']['label']
-                    : (isset($data['diserahkanOleh']) ? $data['diserahkanOleh'] : '');
-                $qrcodeDiserahkan = null;
-                if (is_scalar($handoffStaff) && trim((string) $handoffStaff) !== '') {
-                    $handoffQr = new Png((string) $handoffStaff);
-                    $handoffQr->setMargin(5);
-                    $handoffQr->setSize(80);
-                    $handoffQr->setErrorCorrectionLevel(new ErrorCorrectionLevelLow());
-                    $qrcodeDiserahkan = base64_encode((new PngWriter())->write($handoffQr)->getString());
-                }
 
                 $pdf = App::make('dompdf.wrapper');
+                $pdf->setOptions(['isRemoteEnabled' => false]);
                 $pdf->setPaper('A4', 'portrait');
                 $pdf->loadView($blade, [
                     'cekWargaNegaraWNA' => $cekWargaNegaraWNA,
@@ -2575,7 +2567,6 @@ class ReportEMRCtrl extends Controller
                     'data' => $data,
                     'header_use' => $header_use,
                     'ttdSono' => $qrcodeSono,
-                    'qrcodeDiserahkan' => $qrcodeDiserahkan,
                     'monochrome' => $monochrome,
                 ]);
                 return $combinedPdf ? $pdf : $pdf->stream();
