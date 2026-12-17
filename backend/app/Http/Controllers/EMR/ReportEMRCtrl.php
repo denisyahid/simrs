@@ -527,10 +527,12 @@ class ReportEMRCtrl extends Controller
         // standard print template as the standalone billing report, not its
         // separate DOMPDF-only layout.
         $billingStartedAt = microtime(true);
+        $newbornBillingRegistrations = $this->findEligibleNewbornBillingRegistrations($registration, $kdProfile);
+        $billingController = App::make(BillingCtrl::class);
         $billingParams = $commonParams;
         $billingParams['pdf'] = false;
         $billingParams['storage'] = true;
-        $billingPdf = App::make(BillingCtrl::class)->cetakBilling(new Request($billingParams));
+        $billingPdf = $billingController->cetakBilling(new Request($billingParams));
         if (is_object($billingPdf) && method_exists($billingPdf, 'setPaper')) {
             $billingPdf->setPaper('letter', 'portrait');
         }
@@ -538,6 +540,24 @@ class ReportEMRCtrl extends Controller
         $pdfCount++;
         $this->logCombinedPdfStage('billing', $billingStartedAt, 1);
         unset($billingPdf, $billingParams);
+
+        foreach ($newbornBillingRegistrations as $newbornIndex => $newbornBillingRegistration) {
+            $newbornBillingStartedAt = microtime(true);
+            $newbornBillingParams = $commonParams;
+            $newbornBillingParams['noregistrasi'] = $newbornBillingRegistration->noregistrasi;
+            $newbornBillingParams['norec_pd'] = $newbornBillingRegistration->norec;
+            $newbornBillingParams['pdf'] = false;
+            $newbornBillingParams['storage'] = true;
+            $newbornBillingPdf = $billingController->cetakBilling(new Request($newbornBillingParams));
+            if (is_object($newbornBillingPdf) && method_exists($newbornBillingPdf, 'setPaper')) {
+                $newbornBillingPdf->setPaper('letter', 'portrait');
+            }
+            $this->appendCombinedPdf($pdfMerger, $newbornBillingPdf, 'Billing bayi SHK', $combinedPdfTempPaths);
+            $pdfCount++;
+            $this->logCombinedPdfStage('newborn_billing.' . ($newbornIndex + 1), $newbornBillingStartedAt, 1);
+            unset($newbornBillingPdf, $newbornBillingParams);
+        }
+        unset($billingController, $newbornBillingRegistrations);
 
         if ($pdfCount === 0) {
             abort(404, 'Tidak ada dokumen rekam medis yang dapat digabungkan.');
@@ -582,6 +602,68 @@ class ReportEMRCtrl extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $safeFilename . '.pdf"',
         ]);
+    }
+
+    /**
+     * Find newborn billing records that belong in this mother's combined record.
+     * The mother must have a childbirth/operation charge in a Lavender room,
+     * and the linked newborn must leave on the same date without a valid SEP.
+     */
+    private function findEligibleNewbornBillingRegistrations($motherRegistration, $kdProfile)
+    {
+        return DB::table('pasiendaftar_t as baby_pd')
+            ->join('pasien_m as baby', 'baby.id', '=', 'baby_pd.nocmfk')
+            ->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')
+            ->join('pasiendaftar_t as mother_pd', 'mother_pd.nocmfk', '=', 'mother.id')
+            ->where('mother_pd.norec', $motherRegistration->norec)
+            ->where('mother_pd.kdprofile', $kdProfile)
+            ->where('baby_pd.kdprofile', $kdProfile)
+            ->where('mother.kdprofile', $kdProfile)
+            ->where('baby.kdprofile', $kdProfile)
+            ->where('mother_pd.statusenabled', true)
+            ->where('baby_pd.statusenabled', true)
+            ->where('mother.statusenabled', true)
+            ->where('baby.statusenabled', true)
+            ->where('baby.isbayi', true)
+            ->whereNotNull('mother_pd.tglpulang')
+            ->whereNotNull('baby_pd.tglpulang')
+            ->whereRaw('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)')
+            ->whereNotExists(function ($query) use ($kdProfile) {
+                $query->select(DB::raw('1'))
+                    ->from('pemakaianasuransi_t as baby_sep')
+                    ->whereColumn('baby_sep.noregistrasifk', 'baby_pd.norec')
+                    ->where('baby_sep.kdprofile', $kdProfile)
+                    ->where('baby_sep.statusenabled', true)
+                    ->whereRaw("NULLIF(BTRIM(baby_sep.nosep), '') IS NOT NULL")
+                    ->whereRaw("BTRIM(baby_sep.nosep) <> '-'");
+            })
+            ->whereExists(function ($query) use ($kdProfile) {
+                $query->select(DB::raw('1'))
+                    ->from('pelayananpasien_t as birth_pp')
+                    ->join('antrianpasiendiperiksa_t as birth_apd', 'birth_apd.norec', '=', 'birth_pp.noregistrasifk')
+                    ->join('ruangan_m as birth_ru', 'birth_ru.id', '=', 'birth_apd.objectruanganfk')
+                    ->join('produk_m as birth_prd', 'birth_prd.id', '=', 'birth_pp.produkfk')
+                    ->whereColumn('birth_apd.noregistrasifk', 'mother_pd.norec')
+                    ->where('birth_pp.kdprofile', $kdProfile)
+                    ->where('birth_pp.statusenabled', true)
+                    ->where('birth_pp.hargasatuan', '>', 0)
+                    ->where('birth_pp.jumlah', '>', 0)
+                    ->where('birth_ru.namaruangan', 'ilike', '%Lavender%')
+                    ->where(function ($productQuery) {
+                        $productQuery->where('birth_prd.namaproduk', 'ilike', '%PERSALINAN%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%OPERASI%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%BEDAH%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%SECTIO%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%SEKSIO%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%CAESAR%')
+                            ->orWhere('birth_prd.namaproduk', 'ilike', '%CESAR%')
+                            ->orWhereRaw("birth_prd.namaproduk ~* '(^|[^A-Z0-9])SC([^A-Z0-9]|$)'");
+                    });
+            })
+            ->select('baby_pd.norec', 'baby_pd.noregistrasi')
+            ->distinct()
+            ->orderBy('baby_pd.noregistrasi')
+            ->get();
     }
 
     /** Record stage timings without logging patient or registration identifiers. */

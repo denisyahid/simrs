@@ -89,8 +89,8 @@ class ReportLayoutTest extends TestCase
 
         $this->assertMatchesRegularExpression('/top\s*:\s*-6\.5px\s*;/i', $stampOverlayStyles);
         $this->assertMatchesRegularExpression('/left\s*:\s*-158\.5px\s*;/i', $stampOverlayStyles);
-        $this->assertMatchesRegularExpression('/width\s*:\s*50mm\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*50mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*43mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-57\.3px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*-7\.2px\s*;/i', $verifierSignatureStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*8px\s*;/i', $doctorSignatureOverlayStyles);
@@ -252,13 +252,13 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*29px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
-        $this->assertMatchesRegularExpression('/width\s*:\s*50mm\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/height\s*:\s*50mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*43mm\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*2\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-18\.75px\s*;/i', $stampStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*0\s*;/i', $stampStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*35px\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/right\s*:\s*-73px\s*;/i', $dickyStampStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $signatureStyles);
@@ -269,7 +269,7 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/margin\s*:\s*13px\s+auto\s+0\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $radiographerSignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*66px\s*;/i', $radiographerSignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*86px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*90px\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $radiographerSignatureStyles);
         $this->assertMatchesRegularExpression(
@@ -341,6 +341,22 @@ class ReportLayoutTest extends TestCase
         $signatureMap = file_get_contents($signatureMapPath);
         $this->assertNotFalse($signatureMap);
         $this->assertStringContainsString("'pandi' => 'pandi.png'", $signatureMap);
+    }
+
+    public function testStampedRadiologyAndLaboratoryPdfsAreRasterizedBeforeDelivery()
+    {
+        $radiologyControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Radiologi/RadiologiCtrl.php';
+        $radiologyController = file_get_contents($radiologyControllerPath);
+        $this->assertNotFalse($radiologyController);
+        $this->assertStringContainsString('RasterizedPdf::convertContents($mergedPdf)', $radiologyController);
+
+        $laboratoryControllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/Laboratorium/LaboratoriumCtrl.php';
+        $laboratoryController = file_get_contents($laboratoryControllerPath);
+        $this->assertNotFalse($laboratoryController);
+        $this->assertSame(
+            2,
+            substr_count($laboratoryController, 'RasterizedPdf::convertContents($pdf->output())')
+        );
     }
 
     public function testCombinedPdfAddsAHandwrittenReferralSignatureImmediatelyAfterSpri()
