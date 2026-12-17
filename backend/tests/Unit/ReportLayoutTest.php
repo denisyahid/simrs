@@ -244,6 +244,13 @@ class ReportLayoutTest extends TestCase
     public function testAzriSpriSignatureKeepsItsTransparencyOverTheGarutLine()
     {
         $view = $this->readReportView('emr/SuratPermintaanDirawat.blade.php');
+        $signatureOverlayStyles = $this->cssRule($view, '.doctor-signature-overlay');
+        $signatureScanStyles = $this->cssRule($view, '.doctor-signature-scan');
+        $signatureCodeStyles = $this->cssRule($view, '.doctor-signature-code');
+        $this->assertStringContainsString('z-index: 3;', $signatureOverlayStyles);
+        $this->assertStringContainsString('z-index: 3;', $signatureScanStyles);
+        $this->assertStringContainsString('z-index: 1;', $signatureCodeStyles);
+
         foreach (['.doctor-signature-layout', '.doctor-signature-overlay', '.doctor-signature-scan'] as $selector) {
             $signatureStyles = $this->cssRule($view, $selector);
             $this->assertMatchesRegularExpression(
@@ -282,6 +289,44 @@ class ReportLayoutTest extends TestCase
             imagedestroy($monochromeImage);
 
             $this->assertSame(127, $alpha, 'Monochrome conversion must preserve Azri\'s transparent pixels.');
+        }
+    }
+
+    public function testAllBundledDoctorSignaturesHaveTransparentPngBackgrounds()
+    {
+        $signatureDirectory = dirname(__DIR__, 2) . '/public/img/doctor-signatures';
+        $signaturePaths = glob($signatureDirectory . '/*.png') ?: [];
+        $this->assertNotEmpty($signaturePaths);
+
+        foreach ($signaturePaths as $signaturePath) {
+            $signatureName = basename($signaturePath);
+            $signatureBytes = file_get_contents($signaturePath);
+            $this->assertNotFalse($signatureBytes);
+            $this->assertSame(
+                "\x89PNG\r\n\x1a\n",
+                substr($signatureBytes, 0, 8),
+                $signatureName . ' must remain PNG.'
+            );
+            $this->assertContains(ord($signatureBytes[25]), [4, 6], $signatureName . ' must retain an alpha channel.');
+
+            if (function_exists('imagecreatefrompng')) {
+                $image = imagecreatefrompng($signaturePath);
+                $this->assertNotFalse($image);
+                $width = imagesx($image);
+                $height = imagesy($image);
+                $transparentBackgroundCorners = [
+                    [0, 0],
+                    [$width - 1, 0],
+                    [0, $height - 1],
+                    [$width - 1, $height - 1],
+                ];
+
+                foreach ($transparentBackgroundCorners as [$x, $y]) {
+                    $alpha = (imagecolorat($image, $x, $y) >> 24) & 0x7f;
+                    $this->assertSame(127, $alpha, $signatureName . ' must have a transparent background.');
+                }
+                imagedestroy($image);
+            }
         }
     }
 
