@@ -27,11 +27,11 @@
             width: 50%;
         }
 
-        /* Reserve space for the 60 mm stamp and signature without pushing the names down. */
+        /* Reserve space for the 50 mm stamp and signature without pushing the names down. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
-            height: 245px;
+            height: 270px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -39,7 +39,7 @@
         .radiographer-signature-layout {
             position: relative;
             width: 190px;
-            height: 245px;
+            height: 270px;
             margin: 0 auto;
             overflow: visible;
         }
@@ -48,7 +48,7 @@
             position: absolute;
             z-index: 3;
             left: 50%;
-            bottom: 72px;
+            bottom: 97px;
             width: 120px;
             height: 90px;
             margin-left: -60px;
@@ -67,21 +67,21 @@
             overflow: visible;
         }
 
-        /* Fixed to the same physical size as the laboratory stamp. */
+        /* Fixed to the same 50 mm physical size as the laboratory stamp. */
         .radiology-stamp {
             position: absolute;
             z-index: 2;
             right: -18.75px;
             bottom: -53px;
             display: block;
-            width: 60mm;
-            height: 60mm;
+            width: 50mm;
+            height: 50mm;
             transform-origin: center center;
         }
 
         /* Keep roughly 60% of Dr Dicky's signature underneath the smaller stamp. */
         .radiology-signature-overlay-dicky .radiology-stamp {
-            right: -111px;
+            right: -73px;
         }
 
         .radiologist-signature {
@@ -102,9 +102,21 @@
             bottom: 32px;
         }
 
+        .radiology-printed-identities {
+            position: absolute;
+            z-index: 1;
+            top: 245px;
+            left: -30px;
+            display: block;
+            width: 250px;
+            white-space: nowrap;
+            background-color: transparent !important;
+        }
+
         .radiology-printed-identity {
             position: relative;
             z-index: 1;
+            background-color: transparent !important;
         }
     </style>
 @endsection
@@ -248,6 +260,12 @@
                     <td class="examiner-signature">
                         <span style="font-size: 10pt;">Penanggung Jawab,</span>
                         <div class="radiology-mark-layout">
+                            <div class="radiology-printed-identities">
+                                <i class="radiology-printed-identity">{{ $dataBridDokter != null ? $dataBridDokter : '' }}</i>
+                                @if (!empty($raw->dokterradnosip) && !$isDickyRadiologist)
+                                    <br><i class="radiology-printed-identity">{{ $raw->dokterradnosip }}</i>
+                                @endif
+                            </div>
                             <div class="radiology-signature-overlay{{ $isDickyRadiologist ? ' radiology-signature-overlay-dicky' : '' }}">
                                 @if (!empty($radiologyStampPath))
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
@@ -257,19 +275,17 @@
                                 @endif
                             </div>
                         </div>
-                        <i class="radiology-printed-identity">{{ $dataBridDokter != null ? $dataBridDokter : '' }}</i>
-                        @if (!empty($raw->dokterradnosip) && !$isDickyRadiologist)
-                            <br><i class="radiology-printed-identity">{{ $raw->dokterradnosip }}</i>
-                        @endif
                     </td>
                     <td class="examiner-signature">
                         <span style="font-size: 10pt;">Radiografer,</span>
                         <div class="radiographer-signature-layout">
+                            <div class="radiology-printed-identities">
+                                <i class="radiology-printed-identity">{{ !empty($raw->radiografer) ? $raw->radiografer : '-' }}</i>
+                            </div>
                             @if (!empty($radiographerSignaturePath))
                                 <img src="{{ $radiographerSignaturePath }}" class="radiographer-signature" style="transform: rotate({{ (int) ($radiographerSignatureRotation ?? 0) }}deg) scale({{ $radiographerSignatureScale ?? 1 }});" alt="Tanda tangan radiografer">
                             @endif
                         </div>
-                        <i class="radiology-printed-identity">{{ !empty($raw->radiografer) ? $raw->radiografer : '-' }}</i>
                     </td>
                 </tr>
             </table>

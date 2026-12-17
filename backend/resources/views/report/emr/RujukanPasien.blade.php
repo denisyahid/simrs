@@ -10,6 +10,15 @@
     if (!is_scalar($approvingStaff)) {
         $approvingStaff = '';
     }
+    $alasanRujuk = $data['alasanrujuk'] ?? '';
+    if (!is_scalar($alasanRujuk)) {
+        $alasanRujuk = '';
+    }
+    $alasanRujuk = preg_replace(
+        '/^(?:\s*alasan\s+rujuk\s*:\s*)+/i',
+        '',
+        trim((string) $alasanRujuk)
+    );
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -296,7 +305,7 @@
             <tr class="spaced-row">
                 <td class="field-label">Alasan Rujuk</td>
                 <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['alasanrujuk'] ?? '' }}</td>
+                <td colspan="4" class="field-value">{{ $alasanRujuk }}</td>
             </tr>
             <tr>
                 <td colspan="3" class="field-label">Kebutuhan Pelayanan Lanjutan di RS Rujukan</td>
