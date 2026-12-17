@@ -232,7 +232,6 @@ class ReportLayoutTest extends TestCase
         $view = $this->readReportView('radiologi/expertise-manual.blade.php');
         $layoutStyles = $this->cssRule($view, '.radiology-mark-layout');
         $overlayStyles = $this->cssRule($view, '.radiology-signature-overlay');
-        $dickyOverlayStyles = $this->cssRule($view, '.radiology-signature-overlay-dicky');
         $stampStyles = $this->cssRule($view, '.radiology-stamp');
         $dickyStampStyles = $this->cssRule($view, '.radiology-signature-overlay-dicky .radiology-stamp');
         $signatureStyles = $this->cssRule($view, '.radiologist-signature');
@@ -253,8 +252,7 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $printedIdentitiesStyles);
         $this->assertMatchesRegularExpression('/top\s*:\s*29px\s*;/i', $overlayStyles);
         $this->assertMatchesRegularExpression('/margin\s*:\s*0\s+0\s+0\s+-156px\s*;/i', $overlayStyles);
-        $this->assertMatchesRegularExpression('/top\s*:\s*-28px\s*;/i', $dickyOverlayStyles);
-        $this->assertMatchesRegularExpression('/margin-left\s*:\s*-80px\s*;/i', $dickyOverlayStyles);
+        $this->assertStringNotContainsString('.radiology-signature-overlay-dicky {', $view);
         $this->assertMatchesRegularExpression('/width\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/height\s*:\s*43mm\s*;/i', $stampStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $stampStyles);
@@ -266,10 +264,10 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/z-index\s*:\s*3\s*;/i', $signatureStyles);
         $this->assertMatchesRegularExpression('/bottom\s*:\s*54px\s*;/i', $signatureStyles);
-        $this->assertMatchesRegularExpression('/left\s*:\s*77px\s*;/i', $dickySignatureStyles);
-        $this->assertMatchesRegularExpression('/bottom\s*:\s*74px\s*;/i', $dickySignatureStyles);
-        $this->assertStringContainsString("'left: ' . ($radiologistSignatureLeft ?? 77)", $view);
-        $this->assertStringContainsString("'bottom: ' . ($radiologistSignatureBottom ?? 74)", $view);
+        $this->assertMatchesRegularExpression('/left\s*:\s*153px\s*;/i', $dickySignatureStyles);
+        $this->assertMatchesRegularExpression('/bottom\s*:\s*131px\s*;/i', $dickySignatureStyles);
+        $this->assertStringContainsString("'left: ' . ($radiologistSignatureLeft ?? 153)", $view);
+        $this->assertStringNotContainsString('radiologistSignatureBottom', $view);
         $this->assertMatchesRegularExpression('/height\s*:\s*191\.3px\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/margin\s*:\s*13px\s+auto\s+0\s*;/i', $radiographerLayoutStyles);
         $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $radiographerLayoutStyles);
@@ -342,15 +340,12 @@ class ReportLayoutTest extends TestCase
         $this->assertStringContainsString('AS radiografer', $controller);
         $this->assertStringContainsString('DoctorSignatureImage::forName($raw->radiografer', $controller);
         $this->assertStringContainsString(
-            '$radiologistSignatureLeft = $isDickyRadiologist ? 77 + random_int(-20, 20) : null;',
+            '$radiologistSignatureLeft = $isDickyRadiologist ? 153 + random_int(-20, 20) : null;',
             $controller
         );
-        $this->assertStringContainsString(
-            '$radiologistSignatureBottom = $isDickyRadiologist ? 74 + random_int(-20, 20) : null;',
-            $controller
-        );
+        $this->assertStringNotContainsString('$radiologistSignatureBottom', $controller);
         $this->assertStringContainsString("'radiologistSignatureLeft' => $radiologistSignatureLeft", $controller);
-        $this->assertStringContainsString("'radiologistSignatureBottom' => $radiologistSignatureBottom", $controller);
+        $this->assertStringNotContainsString("'radiologistSignatureBottom' =>", $controller);
 
         $signatureMapPath = dirname(__DIR__, 2) . '/app/Services/DoctorSignatureImage.php';
         $signatureMap = file_get_contents($signatureMapPath);

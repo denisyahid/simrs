@@ -81,12 +81,7 @@
             transform-origin: center center;
         }
 
-        /* Shift Dr Dicky's signature/cap group 1.5 cm up and 2 cm right, preserving overlap. */
-        .radiology-signature-overlay-dicky {
-            top: -28px;
-            margin-left: -80px;
-        }
-
+        /* Keep Dr Dicky's cap at the shared overlay position while moving only his signature. */
         .radiology-signature-overlay-dicky .radiology-stamp {
             right: -73px;
         }
@@ -101,12 +96,12 @@
             transform-origin: center center;
         }
 
-        /* Center Dr Dicky's signature over the stamp; bounded random offsets retain at least ~80% overlap. */
+        /* Move only Dr Dicky's signature about 1.5 cm up and 2 cm right; keep Y fixed. */
         .radiologist-signature-dicky {
             z-index: 3;
-            left: 77px;
+            left: 153px;
             right: auto;
-            bottom: 74px;
+            bottom: 131px;
         }
 
         .radiology-printed-identities {
@@ -278,7 +273,7 @@
                                     <img src="{{ $radiologyStampPath }}" class="radiology-stamp" style="transform: rotate({{ (int) ($radiologyStampRotation ?? 0) }}deg);" alt="Cap Radiologi RSUD Malangbong">
                                 @endif
                                 @if (!empty($doctorSignaturePath))
-                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="{{ $isDickyRadiologist ? ('left: ' . ($radiologistSignatureLeft ?? 77) . 'px; bottom: ' . ($radiologistSignatureBottom ?? 74) . 'px; ') : '' }}transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
+                                    <img src="{{ $doctorSignaturePath }}" class="radiologist-signature{{ $isDickyRadiologist ? ' radiologist-signature-dicky' : '' }}" style="{{ $isDickyRadiologist ? ('left: ' . ($radiologistSignatureLeft ?? 153) . 'px; ') : '' }}transform: rotate({{ (int) ($radiologistSignatureRotation ?? 0) }}deg) scale({{ $radiologistSignatureScale ?? 1 }});" alt="Tanda tangan dokter radiologi">
                                 @endif
                             </div>
                         </div>
