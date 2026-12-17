@@ -68,17 +68,13 @@
             height: 90px;
         }
 
-        /* Preserve the verification codes behind the examiner's stamp/signature. */
-        .lab-verifier-code {
+        /* Codes and printed identities are the base layer of every signature block. */
+        .lab-verifier-code,
+        .lab-doctor-code {
             z-index: 1;
         }
 
-        .lab-doctor-code {
-            z-index: 3;
-        }
-
-        /* Keep the verifier signature and 70 mm stamp layered in the reserved block. */
-        /* Move the stamp down 10 mm and reserve space before the printed name. */
+        /* Layer 2: the fixed-size stamp sits above the verification code and identity. */
         .lab-stamp-overlay {
             position: absolute;
             z-index: 2;
@@ -89,16 +85,17 @@
             overflow: visible;
         }
 
-        /* 70 mm cap, centered in the overlay. */
+        /* 60 mm cap. */
         .lab-stamp-image {
             position: absolute;
             right: -57.3px;
             bottom: 0;
-            width: 70mm;
-            height: 70mm;
+            width: 60mm;
+            height: 60mm;
             transform-origin: center center;
         }
 
+        /* Layer 3: the examiner's signature sits above the stamp. */
         .lab-verifier-signature-overlay {
             position: absolute;
             z-index: 3;
@@ -119,9 +116,10 @@
             transform-origin: center center;
         }
 
+        /* The doctor signs above the code even when no stamp is present. */
         .lab-doctor-signature-overlay {
             position: absolute;
-            z-index: 4;
+            z-index: 3;
             top: 45.8px;
             left: -95px;
             width: 100px;
@@ -140,17 +138,32 @@
             transform-origin: center center;
         }
 
-        /* Pull names back beside the QR baseline; stamps/signatures are absolute layers. */
-        .lab-signature-name {
+        /* Keep each name and its NIP/SIP together beneath the code, in the base layer. */
+        .lab-signature-identity {
             position: relative;
             top: -97px;
-            z-index: 5;
+            z-index: 1;
             display: inline-block;
-            padding: 0 2px;
-            color: #000;
-            background-color: #fff !important;
             line-height: 1.1;
             white-space: nowrap;
+            background-color: transparent !important;
+        }
+
+        .lab-signature-name {
+            padding: 0 2px;
+            color: #000;
+            line-height: 1.1;
+            white-space: nowrap;
+        }
+
+        .lab-signature-license {
+            display: block;
+            margin: 0;
+            padding: 0;
+            color: #000;
+            font-size: 9pt;
+            font-weight: 600;
+            line-height: 1.1;
         }
 
         @media print {
@@ -492,7 +505,10 @@
                                     @endif
                                     <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
                                 </div>
-                                <u class="lab-signature-name">{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u><br>
+                                <div class="lab-signature-identity">
+                                    <u class="lab-signature-name">{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u>
+                                    <span class="lab-signature-license">NIP: {{ isset($dataRegis->nipverifikator) ? $dataRegis->nipverifikator : '-' }}</span>
+                                </div>
                             </td>
                             {{-- <td style="text-align:center"> --}}
                                 {{-- <font style="font-size: 9pt;font-weight: 600" color="#000000" ><u>{{ $dataReport['details'][0]->pegawaiverifikator ?? "" }}</u></font> --}}
@@ -507,18 +523,10 @@
                                         </div>
                                     @endif
                                 </div>
-                                <u class="lab-signature-name">{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u><br>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="30%"></td>
-                            <td style="text-align:center">
-                                <br>
-                                <font style="font-size: 9pt;font-weight: 600" color="#000000" >NIP: {{ isset($dataRegis->nipverifikator ) ? $dataRegis->nipverifikator : '-' }}</font>
-                            </td>
-                            <td style="text-align:center;">
-                                <br>
-                                <font style="font-size: 9pt;font-weight: 600" color="#000000" >SIP : {{ isset($dataRegis->nippegawaiverifikator ) ? $dataRegis->nippegawaiverifikator : '-'  }}</font>
+                                <div class="lab-signature-identity">
+                                    <u class="lab-signature-name">{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u>
+                                    <span class="lab-signature-license">SIP: {{ isset($dataRegis->nippegawaiverifikator) ? $dataRegis->nippegawaiverifikator : '-'  }}</span>
+                                </div>
                             </td>
                         </tr>
                         <tr>

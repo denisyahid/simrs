@@ -27,7 +27,7 @@
             width: 50%;
         }
 
-        /* Fit the fixed 70 mm stamp before the printed names. */
+        /* Reserve space for the 60 mm stamp and signature without pushing the names down. */
         .radiology-mark-layout {
             position: relative;
             width: 190px;
@@ -46,6 +46,7 @@
 
         .radiographer-signature {
             position: absolute;
+            z-index: 3;
             left: 50%;
             bottom: 72px;
             width: 120px;
@@ -73,14 +74,14 @@
             right: -18.75px;
             bottom: -53px;
             display: block;
-            width: 70mm;
-            height: 70mm;
+            width: 60mm;
+            height: 60mm;
             transform-origin: center center;
         }
 
-        /* Keep roughly 60% of Dr Dicky's signature underneath the stamp. */
+        /* Keep roughly 60% of Dr Dicky's signature underneath the smaller stamp. */
         .radiology-signature-overlay-dicky .radiology-stamp {
-            right: -137px;
+            right: -111px;
         }
 
         .radiologist-signature {
@@ -99,6 +100,11 @@
             left: -18px;
             right: auto;
             bottom: 32px;
+        }
+
+        .radiology-printed-identity {
+            position: relative;
+            z-index: 1;
         }
     </style>
 @endsection
@@ -251,9 +257,9 @@
                                 @endif
                             </div>
                         </div>
-                        <i>{{ $dataBridDokter != null ? $dataBridDokter : '' }}</i>
-                        @if (!empty($raw->dokterradnosip))
-                            <br><i>{{ $raw->dokterradnosip }}</i>
+                        <i class="radiology-printed-identity">{{ $dataBridDokter != null ? $dataBridDokter : '' }}</i>
+                        @if (!empty($raw->dokterradnosip) && !$isDickyRadiologist)
+                            <br><i class="radiology-printed-identity">{{ $raw->dokterradnosip }}</i>
                         @endif
                     </td>
                     <td class="examiner-signature">
@@ -263,7 +269,7 @@
                                 <img src="{{ $radiographerSignaturePath }}" class="radiographer-signature" style="transform: rotate({{ (int) ($radiographerSignatureRotation ?? 0) }}deg) scale({{ $radiographerSignatureScale ?? 1 }});" alt="Tanda tangan radiografer">
                             @endif
                         </div>
-                        <i>{{ !empty($raw->radiografer) ? $raw->radiografer : '-' }}</i>
+                        <i class="radiology-printed-identity">{{ !empty($raw->radiografer) ? $raw->radiografer : '-' }}</i>
                     </td>
                 </tr>
             </table>
