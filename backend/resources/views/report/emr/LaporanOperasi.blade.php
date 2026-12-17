@@ -172,6 +172,7 @@
             max-width: 68px;
             max-height: 52px;
             transform-origin: center center;
+            background-color: transparent !important;
         }
 
     </style>
