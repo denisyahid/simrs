@@ -605,7 +605,7 @@ class ReportEMRCtrl extends Controller
     }
 
     /**
-     * Find linked newborn billing records for a mother's Lavender admission when the baby has no valid SEP.
+     * Find linked newborn billing records for a mother's admission when the baby has no valid SEP.
      * Since newborns can be discharged on a different date, match their birth/admission date within the
      * mother's stay or fall back to the legacy same-discharge-day case.
      */
@@ -615,7 +615,6 @@ class ReportEMRCtrl extends Controller
             ->join('pasien_m as baby', 'baby.id', '=', 'baby_pd.nocmfk')
             ->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')
             ->join('pasiendaftar_t as mother_pd', 'mother_pd.nocmfk', '=', 'mother.id')
-            ->join('ruangan_m as mother_ru', 'mother_ru.id', '=', 'mother_pd.objectruanganlastfk')
             ->where('mother_pd.norec', $motherRegistration->norec)
             ->where('mother_pd.kdprofile', $kdProfile)
             ->where('baby_pd.kdprofile', $kdProfile)
@@ -626,7 +625,6 @@ class ReportEMRCtrl extends Controller
             ->where('mother.statusenabled', true)
             ->where('baby.statusenabled', true)
             ->where('baby.isbayi', true)
-            ->where('mother_ru.namaruangan', 'ilike', '%Lavender%')
             ->where(function ($episodeQuery) {
                 $episodeQuery->where(function ($dischargeQuery) {
                     $dischargeQuery->whereNotNull('mother_pd.tglpulang')
