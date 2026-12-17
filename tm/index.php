@@ -493,6 +493,66 @@ SELECT
       
        AND statusenabled = true 
      ORDER BY tglemr DESC LIMIT 1) AS emrpasienfk_rujukan,
+    CASE WHEN ps.isbayi = true
+              AND ps.namapasien ILIKE '%By Ny%'
+              AND EXISTS (
+                  SELECT 1
+                  FROM pemakaianasuransi_t self_sep
+                  WHERE self_sep.noregistrasifk = pd.norec
+                    AND self_sep.kdprofile = pd.kdprofile
+                    AND self_sep.statusenabled = true
+                    AND NULLIF(BTRIM(self_sep.nosep), '') IS NOT NULL
+                    AND BTRIM(self_sep.nosep) <> '-'
+              )
+         THEN 1 ELSE 0 END AS has_shk_self,
+    CASE WHEN EXISTS (
+        SELECT 1
+        FROM pasiendaftar_t baby_pd
+        JOIN pasien_m baby ON baby.id = baby_pd.nocmfk
+        WHERE baby_pd.statusenabled = true
+          AND baby_pd.kdprofile = pd.kdprofile
+          AND baby.statusenabled = true
+          AND baby.kdprofile = ps.kdprofile
+          AND baby.isbayi = true
+          AND baby.namapasien ILIKE '%By Ny%'
+          AND baby.nocmfkibu = ps.nocm
+          AND baby_pd.tglpulang IS NOT NULL
+          AND pd.tglpulang IS NOT NULL
+          AND DATE(baby_pd.tglpulang) = DATE(pd.tglpulang)
+          AND EXISTS (
+              SELECT 1
+              FROM pemakaianasuransi_t baby_sep
+              WHERE baby_sep.noregistrasifk = baby_pd.norec
+                AND baby_sep.kdprofile = baby_pd.kdprofile
+                AND baby_sep.statusenabled = true
+                AND NULLIF(BTRIM(baby_sep.nosep), '') IS NOT NULL
+                AND BTRIM(baby_sep.nosep) <> '-'
+          )
+    ) THEN 1 ELSE 0 END AS has_shk_baby_sep,
+    CASE WHEN EXISTS (
+        SELECT 1
+        FROM pasiendaftar_t baby_pd
+        JOIN pasien_m baby ON baby.id = baby_pd.nocmfk
+        WHERE baby_pd.statusenabled = true
+          AND baby_pd.kdprofile = pd.kdprofile
+          AND baby.statusenabled = true
+          AND baby.kdprofile = ps.kdprofile
+          AND baby.isbayi = true
+          AND baby.namapasien ILIKE '%By Ny%'
+          AND baby.nocmfkibu = ps.nocm
+          AND baby_pd.tglpulang IS NOT NULL
+          AND pd.tglpulang IS NOT NULL
+          AND DATE(baby_pd.tglpulang) = DATE(pd.tglpulang)
+          AND NOT EXISTS (
+              SELECT 1
+              FROM pemakaianasuransi_t baby_sep
+              WHERE baby_sep.noregistrasifk = baby_pd.norec
+                AND baby_sep.kdprofile = baby_pd.kdprofile
+                AND baby_sep.statusenabled = true
+                AND NULLIF(BTRIM(baby_sep.nosep), '') IS NOT NULL
+                AND BTRIM(baby_sep.nosep) <> '-'
+          )
+    ) THEN 1 ELSE 0 END AS has_shk_baby_no_sep,
     CASE WHEN EXISTS (
         SELECT 1 FROM strukorder_t so2 
         WHERE so2.noregistrasifk = pd.norec 
@@ -669,6 +729,13 @@ foreach ($data as &$row) {
         if (!empty($billingFlags[$flag])) {
             $billingLabels[] = $label;
         }
+    }
+    if (
+        !empty($row['has_shk_self'])
+        || !empty($row['has_shk_baby_sep'])
+        || !empty($row['has_shk_baby_no_sep'])
+    ) {
+        $billingLabels[] = 'SHK';
     }
 
     $patientName = trim((string) ($row['namapasien'] ?? ''));

@@ -9,6 +9,7 @@ use App\Services\MonochromeReportImage;
 use App\Services\ReportImageDataUri;
 use App\Services\ReportStampImage;
 use App\Services\MonochromePdf;
+use App\Services\RasterizedPdf;
 use App\Models\Master\Pegawai;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
 use App\Models\Transaksi\HasilRadiologi;
@@ -1057,6 +1058,7 @@ class RadiologiCtrl extends Controller
         if ($monochrome && $hasPdfAttachment) {
             $mergedPdf = MonochromePdf::convertContents($mergedPdf);
         }
+        $mergedPdf = RasterizedPdf::convertContents($mergedPdf);
 
         return response($mergedPdf, 200, [
             'Content-Type' => 'application/pdf',

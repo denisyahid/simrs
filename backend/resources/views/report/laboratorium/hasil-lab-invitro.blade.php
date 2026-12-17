@@ -85,13 +85,13 @@
             overflow: visible;
         }
 
-        /* 50 mm cap. */
+        /* Reduced by 7 mm from the original 50 mm cap. */
         .lab-stamp-image {
             position: absolute;
             right: -57.3px;
             bottom: 0;
-            width: 50mm;
-            height: 50mm;
+            width: 43mm;
+            height: 43mm;
             transform-origin: center center;
         }
 

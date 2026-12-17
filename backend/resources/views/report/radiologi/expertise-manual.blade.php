@@ -49,7 +49,7 @@
             position: absolute;
             z-index: 3;
             left: 50%;
-            bottom: 66px;
+            bottom: 86px;
             width: 120px;
             height: 90px;
             margin-left: -60px;
@@ -69,15 +69,15 @@
             overflow: visible;
         }
 
-        /* Fixed to the same 50 mm physical size as the laboratory stamp. */
+        /* Reduced by 7 mm and raised to overlap the "Penanggung Jawab" heading. */
         .radiology-stamp {
             position: absolute;
             z-index: 2;
             right: -18.75px;
-            bottom: 0;
+            bottom: 35px;
             display: block;
-            width: 50mm;
-            height: 50mm;
+            width: 43mm;
+            height: 43mm;
             transform-origin: center center;
         }
 

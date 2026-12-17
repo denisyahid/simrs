@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\DoctorSignatureImage;
 use App\Services\ReportImageDataUri;
 use App\Services\ReportStampImage;
+use App\Services\RasterizedPdf;
 use App\Models\Master\Pegawai;
 use App\Models\Master\Profile;
 use App\Models\Transaksi\AntrianPasienDiperiksa;
@@ -1853,7 +1854,11 @@ class LaboratoriumCtrl extends Controller
                     'dataRegis' => $dataRegis
                 )
             );
-            return $pdf->stream();
+            $rasterizedPdf = RasterizedPdf::convertContents($pdf->output());
+            return response($rasterizedPdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="hasil-laboratorium.pdf"',
+            ]);
         }
         return view(
             'report.laboratorium.hasil-lab-invitro',
@@ -2148,7 +2153,11 @@ class LaboratoriumCtrl extends Controller
             'monochrome' => $monochrome,
         ]);
 
-        return $combinedPdf ? $pdf : $pdf->stream('hasil-laboratorium.pdf');
+        $rasterizedPdf = RasterizedPdf::convertContents($pdf->output());
+        return response($rasterizedPdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="hasil-laboratorium.pdf"',
+        ]);
     }
 
     public function cetakHasilLabManualKlaim(Request $request)
