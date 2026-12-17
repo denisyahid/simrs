@@ -633,7 +633,9 @@ class ReportEMRCtrl extends Controller
                         ->whereNotNull('baby_pd.tglpulang')
                         ->whereRaw('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)');
                 })->orWhereRaw(
-                    'DATE(COALESCE(baby.tgllahir, baby_pd.tglregistrasi)) BETWEEN DATE(mother_pd.tglregistrasi) AND DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))'
+                    'DATE(baby.tgllahir) BETWEEN DATE(mother_pd.tglregistrasi) AND DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))'
+                )->orWhereRaw(
+                    'DATE(baby_pd.tglregistrasi) BETWEEN DATE(mother_pd.tglregistrasi) AND DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))'
                 );
             })
             ->whereNotExists(function ($query) use ($kdProfile) {
