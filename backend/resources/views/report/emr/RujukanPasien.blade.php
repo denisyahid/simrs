@@ -1,8 +1,9 @@
 @php
     $tglv_pembuatan = !empty($data['tanggal']) ? date('d-m-Y', strtotime($data['tanggal'])) : '';
-    $doctorName = is_array($data['dokterYangMerawat'] ?? null)
-        ? ($data['dokterYangMerawat']['label'] ?? '')
-        : '';
+    $referralDoctor = $data['dokterYangMerawat'] ?? null;
+    $doctorName = is_array($referralDoctor)
+        ? ($referralDoctor['label'] ?? '')
+        : (is_object($referralDoctor) ? ($referralDoctor->label ?? '') : '');
     $approvingStaff = $data['petugas'] ?? '';
     if (is_array($approvingStaff)) {
         $approvingStaff = $approvingStaff['label'] ?? '';
@@ -334,9 +335,9 @@
             @isset($qrcode)
                 <img src="data:image/png;base64, {!! $qrcode !!}" class="doctor-signature-code" alt="Kode verifikasi dokter">
             @endisset
-            @if (!empty($doctorSignaturePath))
+            @if (!empty($doctorSignatureSource))
                 <div class="doctor-signature-overlay">
-                    <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignaturePath) : $doctorSignaturePath }}" class="doctor-signature-scan" style="transform: rotate({{ $referralSignatureRotation ?? 0 }}deg) scale({{ $referralSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
+                    <img src="{{ !empty($monochrome) ? \App\Services\MonochromeReportImage::asDataUri($doctorSignatureSource) : $doctorSignatureSource }}" class="doctor-signature-scan" style="transform: rotate({{ $referralSignatureRotation ?? 0 }}deg) scale({{ $referralSignatureScale ?? 1 }});" alt="Tanda tangan dokter">
                 </div>
             @endif
         </div>

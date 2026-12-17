@@ -544,7 +544,7 @@ class ReportLayoutTest extends TestCase
         );
     }
 
-    public function testCombinedPdfAddsAHandwrittenReferralSignatureImmediatelyAfterSpri()
+    public function testCombinedPdfAddsTheSelectedReferralDoctorsSignatureImmediatelyAfterSpri()
     {
         $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php';
         $controller = file_get_contents($controllerPath);
@@ -553,8 +553,15 @@ class ReportLayoutTest extends TestCase
             "'SuratPermintaanDirawat',\n            'RujukanPasien'",
             $controller
         );
+        $this->assertStringContainsString("->table('TandaTangan')", $controller);
+        $this->assertStringContainsString('$referralDoctor[\'value\'] ?? $referralDoctor[\'id\'] ?? null', $controller);
+        $this->assertStringContainsString('$referralDoctor->value ?? $referralDoctor->id ?? null', $controller);
+        $this->assertStringContainsString('->where(\'pegawaifk\', (int) $referralDoctorId)', $controller);
+        $this->assertStringContainsString('->where(\'namaLengkap\', trim($referralDoctorName))', $controller);
+        $this->assertStringContainsString('->where(\'kdprofile\', (int) $this->kdProfile)', $controller);
+        $this->assertStringContainsString('data_get($data, \'TTDDokter\')', $controller);
         $this->assertStringContainsString('DoctorSignatureImage::forName($referralDoctorName)', $controller);
-        $this->assertStringContainsString("'doctorSignaturePath' => $doctorSignaturePath", $controller);
+        $this->assertStringContainsString("'doctorSignatureSource' => " . '$doctorSignatureSource', $controller);
         $this->assertStringContainsString('$monochrome = true;', $controller);
         $this->assertStringContainsString("'monochrome' => $monochrome", $controller);
         $this->assertStringContainsString("setOptions(['isRemoteEnabled' => false])", $controller);
@@ -577,8 +584,9 @@ class ReportLayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/z-index\s*:\s*1\s*;/i', $referralNameStyles);
         $this->assertStringContainsString('doctor-signature-layout', $referralView);
         $this->assertStringContainsString('doctor-signature-code', $referralView);
+        $this->assertStringContainsString('!empty($doctorSignatureSource)', $referralView);
         $this->assertStringContainsString('doctor-signature-scan', $referralView);
-        $this->assertStringContainsString('MonochromeReportImage::asDataUri($doctorSignaturePath)', $referralView);
+        $this->assertStringContainsString('MonochromeReportImage::asDataUri($doctorSignatureSource)', $referralView);
         $this->assertStringContainsString('alt="Tanda tangan dokter"', $referralView);
         $this->assertStringNotContainsString('RSUD BALI MANDARA', $referralView);
         $this->assertStringNotContainsString('#00B0F0', $referralView);
