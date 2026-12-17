@@ -311,10 +311,30 @@ $search         = $_GET['search'] ?? '';
 $filter_tipe    = $_GET['filter_tipe'] ?? 'pulang';
 $tgl_awal       = $_GET['tgl_awal'] ?? '';
 $tgl_akhir      = $_GET['tgl_akhir'] ?? '';
+$tgl_pulang_filter = isset($_GET['tgl_pulang_filter']) && is_scalar($_GET['tgl_pulang_filter'])
+    ? trim((string) $_GET['tgl_pulang_filter'])
+    : '';
+
+if ($tgl_pulang_filter !== '') {
+    $parsedDischargeDate = DateTime::createFromFormat('Y-m-d', $tgl_pulang_filter);
+    if ($parsedDischargeDate && $parsedDischargeDate->format('Y-m-d') === $tgl_pulang_filter) {
+        $filter_tipe = 'pulang';
+        $tgl_awal = $tgl_pulang_filter;
+        $tgl_akhir = $tgl_pulang_filter;
+    } else {
+        $tgl_pulang_filter = '';
+    }
+}
+
 if (empty($tgl_awal) && empty($tgl_akhir)) {
     $tgl_awal = date('Y-m-d', strtotime('-1 day'));
     $tgl_akhir = date('Y-m-d', strtotime('-1 day'));
 }
+
+if ($tgl_pulang_filter === '' && $filter_tipe === 'pulang' && $tgl_awal !== '' && $tgl_awal === $tgl_akhir) {
+    $tgl_pulang_filter = $tgl_awal;
+}
+
 $filter_departemen = $_GET['filter_departemen'] ?? '16';
 $filter_ruangan = $_GET['filter_ruangan'] ?? '';
 $filter_penjamin = $_GET['filter_penjamin'] ?? '';
@@ -595,31 +615,29 @@ WHERE pd.statusenabled = true
 
 $params = [];
 
-// Filter tanggal
-if (empty($search)) {
-    if (!empty($tgl_awal) && !empty($tgl_akhir)) {
-        if ($filter_tipe == 'masuk') {
-            $sql .= " AND DATE(pd.tglregistrasi) BETWEEN :tgl_awal AND :tgl_akhir";
-        } else {
-            $sql .= " AND DATE(pd.tglpulang) BETWEEN :tgl_awal AND :tgl_akhir";
-        }
-        $params[':tgl_awal'] = $tgl_awal;
-        $params[':tgl_akhir'] = $tgl_akhir;
-    } elseif (!empty($tgl_awal)) {
-        if ($filter_tipe == 'masuk') {
-            $sql .= " AND DATE(pd.tglregistrasi) >= :tgl_awal";
-        } else {
-            $sql .= " AND DATE(pd.tglpulang) >= :tgl_awal";
-        }
-        $params[':tgl_awal'] = $tgl_awal;
-    } elseif (!empty($tgl_akhir)) {
-        if ($filter_tipe == 'masuk') {
-            $sql .= " AND DATE(pd.tglregistrasi) <= :tgl_akhir";
-        } else {
-            $sql .= " AND DATE(pd.tglpulang) <= :tgl_akhir";
-        }
-        $params[':tgl_akhir'] = $tgl_akhir;
+// Filter tanggal, termasuk saat pencarian pasien digunakan.
+if (!empty($tgl_awal) && !empty($tgl_akhir)) {
+    if ($filter_tipe == 'masuk') {
+        $sql .= " AND DATE(pd.tglregistrasi) BETWEEN :tgl_awal AND :tgl_akhir";
+    } else {
+        $sql .= " AND DATE(pd.tglpulang) BETWEEN :tgl_awal AND :tgl_akhir";
     }
+    $params[':tgl_awal'] = $tgl_awal;
+    $params[':tgl_akhir'] = $tgl_akhir;
+} elseif (!empty($tgl_awal)) {
+    if ($filter_tipe == 'masuk') {
+        $sql .= " AND DATE(pd.tglregistrasi) >= :tgl_awal";
+    } else {
+        $sql .= " AND DATE(pd.tglpulang) >= :tgl_awal";
+    }
+    $params[':tgl_awal'] = $tgl_awal;
+} elseif (!empty($tgl_akhir)) {
+    if ($filter_tipe == 'masuk') {
+        $sql .= " AND DATE(pd.tglregistrasi) <= :tgl_akhir";
+    } else {
+        $sql .= " AND DATE(pd.tglpulang) <= :tgl_akhir";
+    }
+    $params[':tgl_akhir'] = $tgl_akhir;
 }
 
 if (!empty($filter_departemen)) {
@@ -1068,14 +1086,38 @@ $resetUrl = '?' . $resetQuery;
 </div>
 <div class="max-w-full mx-auto bg-white rounded-lg shadow-lg overflow-hidden">
     <!-- Header -->
-    <div class="px-4 py-3 flex justify-between items-center print-hide">
+    <div class="px-4 py-3 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center print-hide">
         <div>
             <h1 class="text-lg font-bold">Laporan Kunjungan Pasien</h1>
             <p class="text-xs text-gray-300">RSUD Malangbong</p>
         </div>
-        <button id="toggleFilterBtn" class="bg-green-500 hover:bg-green-700 text-white px-3 py-1 rounded text-sm font-semibold flex items-center gap-2">
-            <i class="fas fa-filter"></i> Filter
-        </button>
+        <div class="flex flex-wrap items-end gap-2">
+            <form method="GET" class="flex flex-wrap items-end gap-2">
+                <?php
+                    $dateFilterParams = $_GET;
+                    foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter', 'page', 'action', 'export_excel'] as $dateParam) {
+                        unset($dateFilterParams[$dateParam]);
+                    }
+                    foreach ($dateFilterParams as $key => $value) {
+                        if ($key !== '' && is_scalar($value)) {
+                            echo '<input type="hidden" name="' . htmlspecialchars($key, ENT_QUOTES, 'UTF-8') . '" value="' . htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8') . '">';
+                        }
+                    }
+                ?>
+                <div class="min-w-[170px]">
+                    <label for="tgl_pulang_filter" class="block text-xs font-semibold text-gray-700">Tanggal Pulang</label>
+                    <input type="date" id="tgl_pulang_filter" name="tgl_pulang_filter" required
+                           value="<?= htmlspecialchars($tgl_pulang_filter, ENT_QUOTES, 'UTF-8') ?>"
+                           class="w-full border border-gray-300 rounded-lg px-2 py-1.5 text-sm focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                </div>
+                <button type="submit" class="bg-green-500 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 whitespace-nowrap">
+                    <i class="fas fa-filter"></i> Filter Tanggal Pulang
+                </button>
+            </form>
+            <button id="toggleFilterBtn" class="bg-gray-500 hover:bg-gray-700 text-white px-3 py-1.5 rounded-lg text-sm font-semibold flex items-center gap-2 whitespace-nowrap" type="button">
+                <i class="fas fa-sliders-h"></i> Filter Lainnya
+            </button>
+        </div>
     </div>
 
     <!-- Modal Filter -->
@@ -1088,21 +1130,10 @@ $resetUrl = '?' . $resetQuery;
                 </button>
             </div>
             <form method="GET" class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700">📅 Filter Berdasarkan</label>
-                    <select name="filter_tipe" class="w-full border rounded px-2 py-1 text-xs">
-                        <option value="masuk" <?= $filter_tipe=='masuk' ? 'selected' : '' ?>>Tanggal Masuk</option>
-                        <option value="pulang" <?= $filter_tipe=='pulang' ? 'selected' : '' ?>>Tanggal Pulang</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700">📅 Dari Tanggal</label>
-                    <input type="date" name="tgl_awal" value="<?= htmlspecialchars($tgl_awal) ?>" class="w-full border rounded px-2 py-1 text-xs">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700">📅 Sampai Tanggal</label>
-                    <input type="date" name="tgl_akhir" value="<?= htmlspecialchars($tgl_akhir) ?>" class="w-full border rounded px-2 py-1 text-xs">
-                </div>
+                <input type="hidden" name="filter_tipe" value="<?= htmlspecialchars($filter_tipe, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="tgl_awal" value="<?= htmlspecialchars($tgl_awal, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="tgl_akhir" value="<?= htmlspecialchars($tgl_akhir, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="tgl_pulang_filter" value="<?= htmlspecialchars($tgl_pulang_filter, ENT_QUOTES, 'UTF-8') ?>">
                 <div>
                     <label class="block text-xs font-semibold text-gray-700">🏥 Departemen</label>
                     <select name="filter_departemen" class="w-full border rounded px-2 py-1 text-xs">
