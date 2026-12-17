@@ -938,7 +938,7 @@ class RadiologiCtrl extends Controller
         }
         $isDickyRadiologist = stripos((string) ($raw->dokterrad ?? ''), 'dicky') !== false;
         // Move only Dr Dicky's signature about 2 cm right; randomize X only within bounds.
-        // Its fixed CSS bottom offset moves it about 1.5 cm up without any vertical jitter.
+        // Its vertical position is fixed in CSS, 3 cm lower than the prior placement.
         $radiologistSignatureLeft = $isDickyRadiologist ? 153 + random_int(-20, 20) : null;
         $radiographerSignatureRotation = random_int(1, 5) * (random_int(0, 1) === 0 ? -1 : 1);
         $radiographerSignatureScale = random_int(100, 115) / 100;
