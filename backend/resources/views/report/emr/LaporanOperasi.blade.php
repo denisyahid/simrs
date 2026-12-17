@@ -242,8 +242,7 @@
                 $laporanOperasiDokterSignature = !empty($laporanOperasiDokterSignaturePath)
                     ? \App\Services\ReportImageDataUri::fromPath($laporanOperasiDokterSignaturePath)
                     : null;
-                $laporanOperasiDokterSignatureRotation = random_int(1, 3)
-                    * (random_int(0, 1) === 0 ? -1 : 1);
+                $laporanOperasiDokterSignatureRotation = random_int(-20, 20);
                 $laporanOperasiDokterSignatureScale = random_int(100, 130) / 100;
             @endphp
             <table width="100%" cellspacing="0" cellpadding="0" border="1">

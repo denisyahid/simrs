@@ -2489,7 +2489,7 @@ class ReportEMRCtrl extends Controller
                     ? ($data['DDDokter']['label'] ?? '')
                     : '';
                 $doctorSignaturePath = DoctorSignatureImage::forName($doctorName);
-                $admissionSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+                $admissionSignatureRotation = random_int(-20, 20);
                 $admissionSignatureScale = random_int(100, 130) / 100;
 
                 $pdf = App::make('dompdf.wrapper');
@@ -2622,7 +2622,7 @@ class ReportEMRCtrl extends Controller
                     ? ($data['dokterYangMerawat']['label'] ?? '')
                     : '';
                 $doctorSignaturePath = DoctorSignatureImage::forName($referralDoctorName);
-                $referralSignatureRotation = random_int(1, 3) * (random_int(0, 1) === 0 ? -1 : 1);
+                $referralSignatureRotation = random_int(-20, 20);
                 $referralSignatureScale = random_int(100, 130) / 100;
 
                 $pdf = App::make('dompdf.wrapper');

@@ -1810,9 +1810,9 @@ class LaboratoriumCtrl extends Controller
         $examinerSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->namapegawaiverif ?? '');
         $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
         $labStampImage = ReportImageDataUri::fromPath(ReportStampImage::forType('laboratory'));
-        $labStampRotation = random_int(-90, 90);
-        $examinerSignatureRotation = random_int(-30, 30);
-        $doctorSignatureRotation = random_int(-30, 30);
+        $labStampRotation = random_int(-60, 60);
+        $examinerSignatureRotation = random_int(-20, 20);
+        $doctorSignatureRotation = random_int(-20, 20);
         $examinerSignatureScale = random_int(100, 130) / 100;
         $doctorSignatureScale = random_int(100, 130) / 100;
 
@@ -2096,9 +2096,9 @@ class LaboratoriumCtrl extends Controller
             $doctorSignatureImage = ReportImageDataUri::fromPath($doctorSignaturePath);
             $examinerSignaturePath = DoctorSignatureImage::forLaboratoryName($dataRegis->namapegawaiverif ?? '');
             $examinerSignatureImage = ReportImageDataUri::fromPath($examinerSignaturePath);
-            $labStampRotation = random_int(-90, 90);
-            $examinerSignatureRotation = random_int(-30, 30);
-            $doctorSignatureRotation = random_int(-30, 30);
+            $labStampRotation = random_int(-60, 60);
+            $examinerSignatureRotation = random_int(-20, 20);
+            $doctorSignatureRotation = random_int(-20, 20);
             $examinerSignatureScale = random_int(100, 130) / 100;
             $doctorSignatureScale = random_int(100, 130) / 100;
 
