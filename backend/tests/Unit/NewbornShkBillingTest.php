@@ -17,6 +17,8 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString('AS has_shk_self', $tmSource);
         $this->assertStringContainsString('AS has_shk_baby_sep', $tmSource);
         $this->assertStringContainsString('AS has_shk_baby_no_sep', $tmSource);
+        $this->assertStringContainsString("BTRIM(self_sep.nosep) <> '-'", $tmSource);
+        $this->assertStringContainsString("BTRIM(baby_sep.nosep) <> '-'", $tmSource);
         $this->assertStringContainsString("\$billingLabels[] = 'SHK';", $tmSource);
         $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(pd.tglpulang)', $tmSource);
     }
@@ -33,22 +35,27 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("'has_transfusi' => 'TRANSFUSI'", $tmSource);
     }
 
-    public function testTmAddsAncOnlyForFemaleNonBabyWithMaternityBilling()
+    public function testTmAddsAncForFemaleNonBabyInLavenderAndShkForDeliveryBilling()
     {
         $tmPath = dirname(__DIR__, 3) . '/tm/index.php';
         $tmSource = file_get_contents($tmPath);
         $this->assertNotFalse($tmSource);
 
-        $this->assertStringContainsString('AS has_anc', $tmSource);
-        $this->assertStringContainsString("ru.namaruangan ILIKE '%Lavender%'", $tmSource);
+        $this->assertStringContainsString('ru_akhir.namaruangan AS ruangan_akhir', $tmSource);
+        $this->assertStringContainsString("stripos((string) (\$row['ruangan_akhir'] ?? ''), 'lavender') !== false", $tmSource);
+        $this->assertStringContainsString('AS has_shk_delivery', $tmSource);
         $this->assertStringContainsString('pp.hargasatuan > 0', $tmSource);
-        $this->assertStringContainsString('LEFT JOIN ruangan_m ru ON ru.id = apd.objectruanganfk', $tmSource);
         $this->assertStringContainsString("ILIKE '%PERSALINAN%'", $tmSource);
         $this->assertStringContainsString("ILIKE '%OPERASI%'", $tmSource);
         $this->assertStringContainsString('AS is_bayi', $tmSource);
-        $this->assertStringContainsString("empty(\$row['is_bayi'])", $tmSource);
+        $this->assertStringContainsString("\$isFemaleNonBaby = empty(\$row['is_bayi'])", $tmSource);
         $this->assertStringContainsString("stripos((string) (\$row['jeniskelamin'] ?? ''), 'perempuan') !== false", $tmSource);
+        $this->assertStringContainsString('if ($isFemaleNonBaby && $isInMaternityWard)', $tmSource);
+        $this->assertStringContainsString("(\$isFemaleNonBaby && \$isInMaternityWard && !empty(\$billingFlags['has_shk_delivery']))", $tmSource);
+        $this->assertStringContainsString("\$billingFlags['has_shk_delivery']", $tmSource);
         $this->assertStringContainsString("\$billingLabels[] = 'ANC';", $tmSource);
+        $this->assertStringContainsString("\$billingLabels[] = 'SHK';", $tmSource);
+        $this->assertStringNotContainsString('AS has_anc', $tmSource);
     }
 
     public function testCombinedRecordAppendsEligibleNewbornBilling()
@@ -71,6 +78,7 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("'%PERSALINAN%'", $controller);
         $this->assertStringContainsString("'%OPERASI%'", $controller);
         $this->assertStringContainsString('->whereNotExists(function ($query) use ($kdProfile)', $controller);
+        $this->assertStringContainsString('NULLIF(BTRIM(baby_sep.nosep), \'\') IS NOT NULL', $controller);
         $this->assertStringContainsString("BTRIM(baby_sep.nosep) <> '-'", $controller);
     }
 }
