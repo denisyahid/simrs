@@ -85,13 +85,13 @@
             overflow: visible;
         }
 
-        /* 60 mm cap. */
+        /* 50 mm cap. */
         .lab-stamp-image {
             position: absolute;
             right: -57.3px;
             bottom: 0;
-            width: 60mm;
-            height: 60mm;
+            width: 50mm;
+            height: 50mm;
             transform-origin: center center;
         }
 
@@ -138,12 +138,15 @@
             transform-origin: center center;
         }
 
-        /* Keep each name and its NIP/SIP together beneath the code, in the base layer. */
+        /* Keep the printed identity in the same base layer as the code beneath cap/signature overlays. */
         .lab-signature-identity {
-            position: relative;
-            top: -97px;
+            position: absolute;
             z-index: 1;
-            display: inline-block;
+            top: 91px;
+            left: -85px;
+            display: block;
+            width: 250px;
+            text-align: center;
             line-height: 1.1;
             white-space: nowrap;
             background-color: transparent !important;
@@ -154,6 +157,7 @@
             color: #000;
             line-height: 1.1;
             white-space: nowrap;
+            background-color: transparent !important;
         }
 
         .lab-signature-license {
@@ -164,6 +168,7 @@
             font-size: 9pt;
             font-weight: 600;
             line-height: 1.1;
+            background-color: transparent !important;
         }
 
         @media print {
@@ -193,7 +198,10 @@
             .lab-verifier-signature-overlay,
             .lab-verifier-signature,
             .lab-doctor-signature-overlay,
-            .lab-doctor-signature {
+            .lab-doctor-signature,
+            .lab-signature-identity,
+            .lab-signature-name,
+            .lab-signature-license {
                 background-color: transparent !important;
             }
         </style>
@@ -493,6 +501,11 @@
                             <td style="30%"></td>
                             <td style="text-align: center;vertical-align: middle">
                                 <div class="lab-signature-layout">
+                                    <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
+                                    <div class="lab-signature-identity">
+                                        <u class="lab-signature-name">{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u>
+                                        <span class="lab-signature-license">NIP: {{ isset($dataRegis->nipverifikator) ? $dataRegis->nipverifikator : '-' }}</span>
+                                    </div>
                                     @if (!empty($labStampImage))
                                         <div class="lab-stamp-overlay">
                                             <img src="{{ $labStampImage }}" class="lab-stamp-image" style="transform: rotate({{ $labStampRotation }}deg);" alt="Cap Laboratorium RSUD Malangbong">
@@ -503,11 +516,6 @@
                                             <img src="{{ $examinerSignatureImage }}" class="lab-verifier-signature" style="transform: rotate({{ $examinerSignatureRotation }}deg) scale({{ $examinerSignatureScale ?? 1 }});" alt="Tanda tangan pemeriksa laboratorium">
                                         </div>
                                     @endif
-                                    <img src="data:image/svg+xml;base64, {!! $ttepegawaiverif !!}" class="lab-code-image lab-verifier-code" alt="Kode verifikasi pemeriksa">
-                                </div>
-                                <div class="lab-signature-identity">
-                                    <u class="lab-signature-name">{{ isset($dataRegis->namapegawaiverif) ? $dataRegis->namapegawaiverif : '-'  }}</u>
-                                    <span class="lab-signature-license">NIP: {{ isset($dataRegis->nipverifikator) ? $dataRegis->nipverifikator : '-' }}</span>
                                 </div>
                             </td>
                             {{-- <td style="text-align:center"> --}}
@@ -517,15 +525,15 @@
                             <td style="text-align: center;vertical-align: middle">
                                 <div class="lab-signature-layout">
                                     <img src="data:image/png;base64, {!! $ttedokterverif !!}" class="lab-code-image lab-doctor-code" alt="Kode verifikasi dokter">
+                                    <div class="lab-signature-identity">
+                                        <u class="lab-signature-name">{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u>
+                                        <span class="lab-signature-license">SIP: {{ isset($dataRegis->nippegawaiverifikator) ? $dataRegis->nippegawaiverifikator : '-'  }}</span>
+                                    </div>
                                     @if (!empty($doctorSignatureImage))
                                         <div class="lab-doctor-signature-overlay">
                                             <img src="{{ $doctorSignatureImage }}" class="lab-doctor-signature" style="transform: rotate({{ $doctorSignatureRotation }}deg) scale({{ $doctorSignatureScale ?? 1 }});" alt="Tanda tangan dokter laboratorium">
                                         </div>
                                     @endif
-                                </div>
-                                <div class="lab-signature-identity">
-                                    <u class="lab-signature-name">{{ isset($dataRegis->dokterpemeriksa) ? $dataRegis->dokterpemeriksa : '-'  }}</u>
-                                    <span class="lab-signature-license">SIP: {{ isset($dataRegis->nippegawaiverifikator) ? $dataRegis->nippegawaiverifikator : '-'  }}</span>
                                 </div>
                             </td>
                         </tr>
