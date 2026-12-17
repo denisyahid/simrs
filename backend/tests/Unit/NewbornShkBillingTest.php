@@ -74,21 +74,24 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString("->where('baby.isbayi', true)", $controller);
         $this->assertStringContainsString("->join('pasien_m as mother', 'mother.nocm', '=', 'baby.nocmfkibu')", $controller);
         $this->assertStringNotContainsString('mother_ru.namaruangan', $controller);
-        $this->assertStringContainsString('->where(function ($episodeQuery)', $controller);
-        $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)', $controller);
-        $this->assertStringContainsString('DATE(baby.tgllahir) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
-        $this->assertStringContainsString('DATE(baby_pd.tglregistrasi) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
-        $this->assertStringContainsString('DATE(COALESCE(mother_pd.tglpulang, CURRENT_TIMESTAMP))', $controller);
+        $this->assertStringNotContainsString('->where(function ($episodeQuery)', $controller);
+        $this->assertStringNotContainsString('DATE(baby_pd.tglpulang) = DATE(mother_pd.tglpulang)', $controller);
+        $this->assertStringNotContainsString('DATE(baby.tgllahir) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
+        $this->assertStringNotContainsString('DATE(baby_pd.tglregistrasi) BETWEEN DATE(mother_pd.tglregistrasi)', $controller);
         $this->assertStringContainsString('$billingController->cetakBilling(new Request($newbornBillingParams))', $controller);
+        $this->assertStringContainsString("'newborn_billing_selection'", $controller);
         $this->assertStringNotContainsString("->where('birth_ru.namaruangan', 'ilike', '%Lavender%')", $controller);
         $motherBillingPosition = strpos($controller, "appendCombinedPdf(\$pdfMerger, \$billingPdf, 'Billing'");
         $newbornBillingPosition = strpos($controller, "appendCombinedPdf(\$pdfMerger, \$newbornBillingPdf, 'Billing bayi SHK'");
         $this->assertNotFalse($motherBillingPosition);
         $this->assertNotFalse($newbornBillingPosition);
         $this->assertTrue($motherBillingPosition < $newbornBillingPosition);
-        $this->assertStringContainsString('->whereNotExists(function ($query) use ($kdProfile)', $controller);
+        $this->assertStringContainsString('->whereNotExists(function ($query)', $controller);
+        $this->assertStringContainsString("->whereColumn('baby_sep.noregistrasifk', 'baby_pd.norec')", $controller);
         $this->assertStringContainsString('NULLIF(BTRIM(baby_sep.nosep), \'\') IS NOT NULL', $controller);
         $this->assertStringContainsString("BTRIM(baby_sep.nosep) <> '-'", $controller);
+        $this->assertStringNotContainsString("->where('baby_sep.statusenabled', true)", $controller);
+        $this->assertStringNotContainsString('->where(\'baby_sep.kdprofile\', $kdProfile)', $controller);
     }
 
     public function testStandaloneBillingViewPrintsPatientNameAndMedicalRecordNumber()
