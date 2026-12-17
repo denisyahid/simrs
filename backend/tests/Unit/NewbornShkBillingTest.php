@@ -21,6 +21,18 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(pd.tglpulang)', $tmSource);
     }
 
+    public function testTmAddsTransfusiLabelWhenBillingContainsTransfusionProduct()
+    {
+        $tmPath = dirname(__DIR__, 3) . '/tm/index.php';
+        $tmSource = file_get_contents($tmPath);
+        $this->assertNotFalse($tmSource);
+
+        $this->assertStringContainsString("ILIKE '%TRANSFUSI%'", $tmSource);
+        $this->assertStringContainsString("ILIKE '%TRANFUSI%'", $tmSource);
+        $this->assertStringContainsString('AS has_transfusi', $tmSource);
+        $this->assertStringContainsString("'has_transfusi' => 'TRANSFUSI'", $tmSource);
+    }
+
     public function testCombinedRecordAppendsEligibleNewbornBilling()
     {
         $controllerPath = dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php';

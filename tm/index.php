@@ -692,7 +692,9 @@ if (!empty($billingRegistrationIds)) {
             MAX(CASE WHEN prd.namaproduk ILIKE '%CTG%' THEN 1 ELSE 0 END) AS has_ctg,
             MAX(CASE WHEN prd.namaproduk ILIKE '%ECG%'
                       OR prd.namaproduk ILIKE '%EKG%' THEN 1 ELSE 0 END) AS has_ecg,
-            MAX(CASE WHEN prd.namaproduk ILIKE '%PERSALINAN%' THEN 1 ELSE 0 END) AS has_persalinan
+            MAX(CASE WHEN prd.namaproduk ILIKE '%PERSALINAN%' THEN 1 ELSE 0 END) AS has_persalinan,
+            MAX(CASE WHEN prd.namaproduk ILIKE '%TRANSFUSI%'
+                      OR prd.namaproduk ILIKE '%TRANFUSI%' THEN 1 ELSE 0 END) AS has_transfusi
         FROM pelayananpasien_t pp
         INNER JOIN antrianpasiendiperiksa_t apd ON apd.norec = pp.noregistrasifk
         INNER JOIN produk_m prd ON prd.id = pp.produkfk
@@ -725,6 +727,7 @@ foreach ($data as &$row) {
         'has_ctg' => 'CTG',
         'has_ecg' => 'ECG',
         'has_persalinan' => 'PERSALINAN',
+        'has_transfusi' => 'TRANSFUSI',
     ) as $flag => $label) {
         if (!empty($billingFlags[$flag])) {
             $billingLabels[] = $label;
