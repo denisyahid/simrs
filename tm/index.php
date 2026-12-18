@@ -1790,9 +1790,27 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     function prepareSpriPrintDate(setStatus) {
-        // The combined report overrides SPRI dates from PasienDaftar.tglregistrasi
-        // in memory only; this preparation flow never saves a date to the database.
-        setStatus('Tanggal SPRI pada hasil cetak mengikuti Tgl Masuk billing; data tersimpan tidak diubah.');
+        // New SPRI dates are populated from PasienDaftar.tglregistrasi (Tgl Masuk
+        // on billing); existing SPRI data is only aligned in memory while printing.
+        setStatus('Memastikan tanggal SPRI mengikuti Tgl Masuk pada billing...');
+    }
+
+    async function ensureSpriForRekamMedis(button, setStatus) {
+        setStatus('Memeriksa SPRI untuk pendaftaran ini...');
+        const response = await fetch('ajax_ensure_spri.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                norec_pd: button.dataset.norec_pd || '',
+                noregistrasi: button.dataset.noregistrasi || '',
+                token: button.dataset.token || ''
+            })
+        });
+        const result = await response.json();
+        if (!response.ok || !result || !result.success) {
+            throw new Error((result && result.message) ? result.message : 'Gagal memeriksa atau membuat SPRI.');
+        }
+        return result.data || {};
     }
 
     async function ensureAsesmenSementaraIsGadar(button, setStatus) {
@@ -1842,6 +1860,16 @@ document.addEventListener('DOMContentLoaded', function() {
 
         try {
             prepareSpriPrintDate(setStatus);
+            const spriResult = await ensureSpriForRekamMedis(button, setStatus);
+            const billingDateLabel = spriResult.billing_date || 'tanggal masuk billing';
+            if (spriResult.exists) {
+                setStatus(`SPRI sudah tersedia (${billingDateLabel}); tidak dibuat ulang.`);
+            } else if (spriResult.created) {
+                setStatus(spriResult.cppt_found
+                    ? `SPRI dibuat dari CPPT dokter tanggal ${billingDateLabel}.`
+                    : `SPRI dibuat tanggal ${billingDateLabel}; CPPT dokter pada tanggal tersebut tidak ditemukan.`);
+            }
+
             const assessmentResult = await ensureAsesmenSementaraIsGadar(button, setStatus);
             if (!assessmentResult.found) {
                 setStatus('Asesmen Sementara belum tersedia; melanjutkan tanpa perubahan.');

@@ -36,6 +36,26 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertSame($data, ResumeMedisReportData::withAuthoritativeRegistrationDates($data, null));
     }
 
+    public function testAuthoritativeDatesPreserveMongoDocumentObjects()
+    {
+        $data = new \ArrayObject([
+            'registrasi' => new \ArrayObject([
+                'tglregistrasi' => '2026-12-09 06:12:07',
+                'namaruangan' => 'LILY Kamar 3',
+            ]),
+        ]);
+        $registration = (object) [
+            'tglregistrasi' => '2026-12-09 06:12:58',
+            'tglpulang' => '2026-12-11 01:12:05',
+        ];
+
+        $result = ResumeMedisReportData::withAuthoritativeRegistrationDates($data, $registration);
+
+        $this->assertSame('2026-12-09 06:12:58', $result['registrasi']['tglregistrasi']);
+        $this->assertSame('2026-12-11 01:12:05', $result['registrasi']['tglpulang']);
+        $this->assertSame('LILY Kamar 3', $result['registrasi']['namaruangan']);
+    }
+
     public function testReportTemplateMatchesTheInpatientReferenceLayout()
     {
         $repositoryRoot = dirname(__DIR__, 3);
@@ -72,7 +92,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('->where(\'id\', $r[\'emrid\'])', $controller);
     }
 
-    public function testProcedureRowsAreUsedOnlyWhenTheMongoSnapshotHasNoPrintableProcedures()
+    public function testDatabaseProcedureNamesAreMappedToDoctorActions()
     {
         $this->assertFalse(ResumeMedisReportData::hasProcedureDetails([['no' => 1]]));
         $this->assertTrue(ResumeMedisReportData::hasProcedureDetails([
@@ -103,6 +123,47 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertCount(2, $mapped);
         $this->assertSame('Eksisi', $mapped[0]['ketTindakanDokter']);
         $this->assertArrayNotHasKey('diagnosaIcd9', $mapped[0]);
+        $this->assertSame('Eksisi lokal lesi mama', $mapped[1]['ketTindakanDokter']);
         $this->assertSame('85.21--Eksisi lokal lesi mama', $mapped[1]['diagnosaIcd9']['label']);
+    }
+
+    public function testSqlProcedureDescriptionFillsAnIncompleteMongoRowWithoutDuplicatingIt()
+    {
+        $mongoDetails = [
+            [
+                'ketTindakanDokter' => '',
+                'diagnosaIcd9' => ['label' => '85.21--Eksisi lokal lesi mama'],
+            ],
+        ];
+        $databaseRows = [
+            (object) [
+                'keterangantindakan' => 'Eksisi',
+                'kddiagnosatindakan' => '85.21',
+                'namadiagnosatindakan' => 'Eksisi lokal lesi mama',
+            ],
+        ];
+
+        $merged = ResumeMedisReportData::mergeProcedureRows($mongoDetails, $databaseRows);
+
+        $this->assertCount(1, $merged);
+        $this->assertSame('Eksisi', $merged[0]['ketTindakanDokter']);
+        $this->assertSame('85.21--Eksisi lokal lesi mama', $merged[0]['diagnosaIcd9']['label']);
+    }
+
+    public function testTherapyIsLeftAlignedAndResumeDatesUseTheExactRegistration()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+        $billingController = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/Kasir/BillingCtrl.php');
+
+        $this->assertNotFalse($view);
+        $this->assertNotFalse($controller);
+        $this->assertNotFalse($billingController);
+        $this->assertStringContainsString('white-space:pre-wrap;text-align:left;padding-left:2px', $view);
+        $this->assertStringContainsString('ResumeMedisReportData::mergeProcedureRows(', $controller);
+        $this->assertStringContainsString("->where('norec', \$r['norec_pd'])", $controller);
+        $this->assertStringContainsString("->where('pd.norec', \$registration->norec)", $controller);
+        $this->assertStringContainsString("->when(\$r->filled('norec_pd')", $billingController);
     }
 }

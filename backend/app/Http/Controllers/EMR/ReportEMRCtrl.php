@@ -1265,10 +1265,16 @@ class ReportEMRCtrl extends Controller
         $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
 
-        // start generate parameter kebutuhan save dokumen
-
+        // Resolve every report to the same profile/registration row used by
+        // billing, preferring the exact norec_pd passed by the combined report.
         if (isset($r['noregistrasi']) && $r['noregistrasi'] != "") {
-            $registrasi = PasienDaftar::where('noregistrasi', '=', $r['noregistrasi'])->first();
+            $registrationQuery = PasienDaftar::where('kdprofile', $this->kdProfile)
+                ->where('statusenabled', true)
+                ->where('noregistrasi', '=', $r['noregistrasi']);
+            if (!empty($r['norec_pd'])) {
+                $registrationQuery->where('norec', $r['norec_pd']);
+            }
+            $registrasi = $registrationQuery->first();
         } else {
             $dataawal = DB::connection('mongodb')
                 ->table($collection)
@@ -1277,8 +1283,25 @@ class ReportEMRCtrl extends Controller
                 ->where('emrpasienfk', $r['emrpasienfk'])
                 ->first();
 
-            $registrasi = PasienDaftar::where('noregistrasi', '=', $dataawal['registrasi']['noregistrasi'])->first();
-            $r['noregistrasi'] = $registrasi->noregistrasi;
+            if (empty($dataawal)) {
+                abort(404, 'Data EMR tidak ditemukan.');
+            }
+            $registrationQuery = PasienDaftar::where('kdprofile', $this->kdProfile)
+                ->where('statusenabled', true);
+            if (!empty($dataawal['registrasi']['norec_pd'])) {
+                $registrationQuery->where('norec', $dataawal['registrasi']['norec_pd']);
+            } else {
+                $registrationQuery->where('noregistrasi', $dataawal['registrasi']['noregistrasi'] ?? '');
+            }
+            $registrasi = $registrationQuery->first();
+            if ($registrasi) {
+                $r['noregistrasi'] = $registrasi->noregistrasi;
+                $r['norec_pd'] = $registrasi->norec;
+            }
+        }
+
+        if (!$registrasi) {
+            abort(404, 'Data pendaftaran pasien tidak ditemukan.');
         }
 
         // List collection dengan tampilan landscape
@@ -2322,36 +2345,41 @@ class ReportEMRCtrl extends Controller
         if ($collection === 'resumeMedis' && !empty($data) && !empty($registrasi)) {
             $data = ResumeMedisReportData::withAuthoritativeRegistrationDates($data, $registrasi);
 
-            // Procedures are also persisted in the normalized diagnosis tables. Older
-            // Mongo resume documents may contain only the initial empty UI row, so
-            // hydrate the report from SQL when there is nothing printable in the snapshot.
-            if (!ResumeMedisReportData::hasProcedureDetails($data['detailTindakan'] ?? [])
-                && !empty($registrasi->noregistrasi)) {
-                $procedureQuery = DB::table('pasiendaftar_t as pd')
-                    ->join('antrianpasiendiperiksa_t as apd', 'apd.noregistrasifk', '=', 'pd.norec')
-                    ->join('diagnosatindakanpasien_t as dtp', 'dtp.objectpasienfk', '=', 'apd.norec')
-                    ->join('detaildiagnosatindakanpasien_t as ddt', 'ddt.objectdiagnosatindakanpasienfk', '=', 'dtp.norec')
-                    ->leftJoin('diagnosatindakan_m as dt', 'dt.id', '=', 'ddt.objectdiagnosatindakanfk')
-                    ->select('ddt.keterangantindakan', 'dt.kddiagnosatindakan', 'dt.namadiagnosatindakan')
-                    ->where('pd.kdprofile', $this->kdProfile)
-                    ->where('pd.noregistrasi', $registrasi->noregistrasi)
-                    ->where('dtp.kdprofile', $this->kdProfile)
-                    ->where('dtp.statusenabled', true)
-                    ->where('ddt.kdprofile', $this->kdProfile)
-                    ->where('ddt.statusenabled', true);
+            // Procedures are stored in normalized SQL tables as well as in the
+            // resume snapshot. Merge SQL rows every time so a stale/incomplete
+            // Mongo detail row cannot hide a database action such as "Eksisi".
+            $procedureQuery = DB::table('pasiendaftar_t as pd')
+                ->join('antrianpasiendiperiksa_t as apd', 'apd.noregistrasifk', '=', 'pd.norec')
+                ->join('diagnosatindakanpasien_t as dtp', 'dtp.objectpasienfk', '=', 'apd.norec')
+                ->join('detaildiagnosatindakanpasien_t as ddt', 'ddt.objectdiagnosatindakanpasienfk', '=', 'dtp.norec')
+                ->leftJoin('diagnosatindakan_m as dt', 'dt.id', '=', 'ddt.objectdiagnosatindakanfk')
+                ->leftJoin('diagnosatindakan_m as dt_rm', 'dt_rm.id', '=', 'ddt.objectdiagnosatindakanrmfk')
+                ->leftJoin('diagnosatindakan_m as dt_klaim', 'dt_klaim.id', '=', 'ddt.objectdiagnosatindakanklaimfk')
+                ->select(
+                    'ddt.keterangantindakan',
+                    DB::raw('COALESCE(dt.kddiagnosatindakan, dt_rm.kddiagnosatindakan, dt_klaim.kddiagnosatindakan) as kddiagnosatindakan'),
+                    DB::raw('COALESCE(dt.namadiagnosatindakan, dt_rm.namadiagnosatindakan, dt_klaim.namadiagnosatindakan) as namadiagnosatindakan')
+                )
+                ->where('pd.norec', $registrasi->norec)
+                ->where('pd.kdprofile', $this->kdProfile)
+                ->where('pd.statusenabled', true)
+                ->where('apd.statusenabled', true)
+                ->where('dtp.kdprofile', $this->kdProfile)
+                ->where('dtp.statusenabled', true)
+                ->where('ddt.kdprofile', $this->kdProfile)
+                ->where('ddt.statusenabled', true);
 
-                // The form writes procedures against the selected patient visit. Keep
-                // legacy documents without an APD snapshot registration-scoped instead.
-                if (!empty($data['registrasi']['norec_apd'])) {
-                    $procedureQuery->where('apd.norec', $data['registrasi']['norec_apd']);
-                }
+            // The hospitalization can span multiple APD/room rows. Include every
+            // procedure attached to this exact registration, not only the one APD
+            // cached in an older Mongo resume snapshot.
+            $procedureRows = $procedureQuery
+                ->orderBy('ddt.tglinputdiagnosa', 'asc')
+                ->get();
 
-                $procedureRows = $procedureQuery
-                    ->orderBy('ddt.tglinputdiagnosa', 'asc')
-                    ->get();
-
-                $data['detailTindakan'] = ResumeMedisReportData::mapProcedureRows($procedureRows);
-            }
+            $data['detailTindakan'] = ResumeMedisReportData::mergeProcedureRows(
+                $data['detailTindakan'] ?? [],
+                $procedureRows
+            );
         }
 
         // BEST PRACTICE nya masuk DB, shorted hasil ErrorCorrection buat QRCode nya,

@@ -38,6 +38,7 @@ use App\Models\Transaksi\AntrianPasienDiperiksa;
 use App\Models\Transaksi\AntrianPasienRegistrasi;
 use App\Models\Transaksi\FormulirSkemaPenyinaranRadioterapi;
 use App\Models\Transaksi\BundleKlaim;
+use App\Services\SpriAutoCreationData;
 use Barryvdh\DomPDF\Facade\Pdf;
 
 class EMRCtrl extends Controller
@@ -744,6 +745,256 @@ class EMRCtrl extends Controller
                 'exception' => $e->getMessage(),
             ]);
             return $this->respond([], 500, 'Gagal memeriksa atau memperbaiki Status Pasien Asesmen Sementara.');
+        }
+    }
+
+    /**
+     * Ensure a saved SPRI exists before the combined Rekam Medis PDF is opened.
+     * Existing documents are never rewritten: only a missing document is
+     * generated from the registration's billing date and same-day doctor CPPT.
+     */
+    public function ensureSpriForRekamMedis(Request $r)
+    {
+        $norecPd = trim((string) $r->input('norec_pd', ''));
+        $noregistrasi = trim((string) $r->input('noregistrasi', ''));
+        $kdProfile = (int) $this->kdProfile;
+        if ($norecPd === '' || $noregistrasi === '' || $kdProfile <= 0) {
+            return $this->respond([], 422, 'Nomor registrasi, data pendaftaran, dan profil wajib tersedia.');
+        }
+
+        try {
+            // Lock this registration through the existence check and write so two
+            // clicks cannot create duplicate SPRIs for the same visit.
+            DB::beginTransaction();
+            $registration = PasienDaftar::where('norec', $norecPd)
+                ->where('noregistrasi', $noregistrasi)
+                ->where('kdprofile', $kdProfile)
+                ->where('statusenabled', true)
+                ->lockForUpdate()
+                ->first();
+
+            if (!$registration) {
+                DB::rollBack();
+                return $this->respond([], 404, 'Data pendaftaran pasien tidak ditemukan.');
+            }
+
+            $billingDate = SpriAutoCreationData::dateOnly($registration->tglregistrasi);
+            if ($billingDate === null) {
+                DB::rollBack();
+                return $this->respond([], 422, 'Tanggal masuk billing pada pendaftaran tidak tersedia.');
+            }
+
+            $spriQuery = DB::connection('mongodb')
+                ->table('SuratPermintaanDirawat')
+                ->where('profile.kdprofile', $kdProfile)
+                ->where('statusenabled', true)
+                ->whereNull('namatemplate');
+            $existingSpri = (clone $spriQuery)
+                ->where('registrasi.norec_pd', $norecPd)
+                ->orderByDesc('created_at')
+                ->first();
+            if (!$existingSpri) {
+                // Older saved forms can lack norec_pd in their registration
+                // snapshot; the registration number is also how the combined
+                // report resolves an SPRI for this visit.
+                $existingSpri = (clone $spriQuery)
+                    ->where('registrasi.noregistrasi', $noregistrasi)
+                    ->orderByDesc('created_at')
+                    ->first();
+            }
+
+            if ($existingSpri) {
+                DB::commit();
+                return $this->respond([
+                    'exists' => true,
+                    'created' => false,
+                    'billing_date' => $billingDate,
+                    'cppt_found' => null,
+                ], 200, 'SPRI sudah tersedia; pembuatan otomatis dilewati.');
+            }
+
+            $registrationData = DB::table('pasiendaftar_t as pd')
+                ->leftJoin('ruangan_m as ru', 'ru.id', '=', 'pd.objectruanganlastfk')
+                ->leftJoin('kelas_m as kls', 'kls.id', '=', 'pd.objectkelasfk')
+                ->leftJoin('kelompokpasien_m as kp', 'kp.id', '=', 'pd.objectkelompokpasienlastfk')
+                ->leftJoin('rekanan_m as rk', 'rk.id', '=', 'pd.objectrekananfk')
+                ->leftJoin('pegawai_m as pg', 'pg.id', '=', 'pd.objectpegawaifk')
+                ->select(
+                    'pd.norec as norec_pd',
+                    'pd.noregistrasi',
+                    'pd.nocmfk',
+                    'pd.tglregistrasi',
+                    'pd.tglpulang',
+                    'pd.objectruanganlastfk as objectruanganfk',
+                    'pd.objectkelasfk',
+                    'pd.objectkelompokpasienlastfk',
+                    'pd.objectrekananfk',
+                    'pd.objectpegawaifk',
+                    'ru.namaruangan',
+                    'kls.namakelas',
+                    'kp.kelompokpasien',
+                    'rk.namarekanan',
+                    'pg.namalengkap as dokter'
+                )
+                ->where('pd.norec', $norecPd)
+                ->where('pd.noregistrasi', $noregistrasi)
+                ->where('pd.kdprofile', $kdProfile)
+                ->where('pd.statusenabled', true)
+                ->first();
+
+            $patient = DB::table('pasien_m as ps')
+                ->leftJoin('jeniskelamin_m as jk', 'jk.id', '=', 'ps.objectjeniskelaminfk')
+                ->leftJoin('hubungankeluarga_m as hk', 'hk.id', '=', 'ps.hubungankeluargapj')
+                ->leftJoin('alamat_m as alm', 'alm.nocmfk', '=', 'ps.id')
+                ->select(
+                    'ps.id as nocmfk',
+                    'ps.nocm',
+                    'ps.namapasien',
+                    'ps.tgllahir',
+                    'ps.nohp',
+                    'ps.penanggungjawab',
+                    'hk.hubungankeluarga',
+                    'jk.jeniskelamin',
+                    'alm.alamatlengkap'
+                )
+                ->where('ps.id', $registration->nocmfk)
+                ->where('ps.kdprofile', $kdProfile)
+                ->where('ps.statusenabled', true)
+                ->first();
+
+            if (!$registrationData || !$patient) {
+                DB::rollBack();
+                return $this->respond([], 404, 'Identitas pasien atau detail pendaftaran tidak ditemukan.');
+            }
+
+            $norecApd = DB::table('antrianpasiendiperiksa_t')
+                ->where('noregistrasifk', $norecPd)
+                ->where('kdprofile', $kdProfile)
+                ->where('statusenabled', true)
+                ->orderByDesc('tglregistrasi')
+                ->value('norec');
+            $registrationData->norec_apd = $norecApd;
+
+            $cpptRows = DB::connection('mongodb')
+                ->table('CPPTDetail')
+                ->select('tgl', 'created_at', 'A', 'P')
+                ->where('norec_pd', $norecPd)
+                ->where('kdprofile', $kdProfile)
+                ->where('statusenabled', true)
+                ->where('flag', 'dokter')
+                ->whereNull('namatemplate')
+                ->orderByDesc('created_at')
+                ->get();
+            $cppt = SpriAutoCreationData::findDoctorCpptForDate($cpptRows, $billingDate);
+
+            $doctorName = trim((string) ($registrationData->dokter ?? ''));
+            $patientAge = '';
+            if (!empty($patient->tgllahir)) {
+                $birthDate = SpriAutoCreationData::dateOnly($patient->tgllahir);
+                if ($birthDate !== null) {
+                    $birth = new \DateTimeImmutable($birthDate, new \DateTimeZone('Asia/Jakarta'));
+                    $reference = new \DateTimeImmutable($billingDate, new \DateTimeZone('Asia/Jakarta'));
+                    $age = $birth->diff($reference);
+                    $patientAge = sprintf('%d thn %d bln %d hr', $age->y, $age->m, $age->d);
+                }
+            }
+
+            $patientData = [
+                'nocmfk' => $patient->nocmfk,
+                'nocm' => $patient->nocm,
+                'namapasien' => $patient->namapasien,
+                'jeniskelamin' => $patient->jeniskelamin,
+                'tgllahir' => $patient->tgllahir,
+                'nohp' => $patient->nohp,
+                'alamatlengkap' => $patient->alamatlengkap,
+                'penanggungjawab' => $patient->penanggungjawab,
+                'hubungankeluarga' => $patient->hubungankeluarga,
+                'umur' => $patientAge,
+            ];
+            $registrationSnapshot = [
+                'norec_apd' => $norecApd,
+                'norec_pd' => $registrationData->norec_pd,
+                'noregistrasi' => $registrationData->noregistrasi,
+                'tglregistrasi' => $registrationData->tglregistrasi,
+                'kelompokpasien' => $registrationData->kelompokpasien,
+                'namarekanan' => $registrationData->namarekanan,
+                'namakelas' => $registrationData->namakelas,
+                'objectruanganfk' => $registrationData->objectruanganfk,
+                'tglpulang' => $registrationData->tglpulang,
+                'namaruangan' => $registrationData->namaruangan,
+                'dokter' => $doctorName,
+                'objectpegawaifk' => $registrationData->objectpegawaifk,
+            ];
+
+            $documentData = [
+                'pasien' => $patientData,
+                'registrasi' => $registrationSnapshot,
+                'namaPasien' => $patient->namapasien,
+                'CBPasien' => $patient->namapasien,
+                'jeniskelamin' => $patient->jeniskelamin,
+                'norm' => $patient->nocm,
+                'tanggalLahirPasien' => $patient->tgllahir,
+                'tanggalKunjunganPasien' => $registrationData->tglregistrasi,
+                'DDDokter' => [
+                    'label' => $doctorName,
+                    'value' => $registrationData->objectpegawaifk,
+                ],
+                'CBDokter' => $doctorName,
+                'ruangan' => $registrationData->namaruangan,
+                'telepon' => $patient->nohp,
+                'alamat' => $patient->alamatlengkap,
+                'kepalaPenanggungJawab' => $patient->penanggungjawab ?: '-',
+                'hubungan' => $patient->hubungankeluarga ?: '-',
+                'tglPembuatan' => $billingDate,
+                'tanggal' => $billingDate,
+                'tanggalAdmission' => $billingDate,
+                'tanggalTindakan' => $billingDate,
+                'tanggalRawatInap' => $billingDate,
+                'diagnosa' => $cppt['diagnosis'] ?? '',
+                'rencanaTindakan' => $cppt['plan'] ?? '',
+            ];
+
+            $saveResponse = $this->saveSuratKeterangan(new Request([
+                'id' => '',
+                'norec_emr' => '',
+                'collection' => 'SuratPermintaanDirawat',
+                'url_form' => 'module-emr-profile-pasien-page-emr-surat-permintaan-dirawat',
+                'name_form' => 'Surat Permintaan Dirawat',
+                'jenis_emr' => 'asesmen_medis',
+                'data' => $documentData,
+            ]));
+            $savePayload = method_exists($saveResponse, 'getData') ? $saveResponse->getData(true) : [];
+            $saveCode = (int) ($savePayload['metaData']['code'] ?? 500);
+            if ($saveCode < 200 || $saveCode >= 300) {
+                while (DB::transactionLevel() > 0) {
+                    DB::rollBack();
+                }
+                return $saveResponse;
+            }
+
+            DB::commit();
+            return $this->respond([
+                'exists' => false,
+                'created' => true,
+                'billing_date' => $billingDate,
+                'cppt_found' => $cppt !== null,
+                'cppt_date' => $cppt['date'] ?? null,
+                'norec_emr' => $savePayload['response']['norec_emr'] ?? null,
+                'id' => $savePayload['response']['id'] ?? null,
+            ], 200, $cppt
+                ? 'SPRI berhasil dibuat dari CPPT dokter pada tanggal masuk billing.'
+                : 'SPRI berhasil dibuat; CPPT dokter pada tanggal masuk billing tidak ditemukan.');
+        } catch (\Throwable $e) {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            \Illuminate\Support\Facades\Log::error('Gagal memastikan SPRI sebelum membuka Rekam Medis.', [
+                'norec_pd' => $norecPd,
+                'noregistrasi' => $noregistrasi,
+                'exception' => $e->getMessage(),
+            ]);
+
+            return $this->respond([], 500, 'Gagal memeriksa atau membuat SPRI untuk Rekam Medis.');
         }
     }
 
