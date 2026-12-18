@@ -2438,7 +2438,7 @@ class ReportEMRCtrl extends Controller
         }
         $canvasPNG = new Png($pasien['tte']);
         $canvasPNG->setMargin(5);
-        $canvasPNG->setSize(130);
+        $canvasPNG->setSize($collection === 'resumeMedis' ? 140 : 130);
 
         $canvasPNG->setErrorCorrectionLevel(new ErrorCorrectionLevelLow);
         $writer = new PngWriter();

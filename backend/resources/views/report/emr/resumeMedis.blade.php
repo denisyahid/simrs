@@ -12,6 +12,14 @@
             padding: 0;
         }
 
+        html,
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 10.5pt;
+            line-height: 1.15;
+            color: #000;
+        }
+
         small {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif !important;
         }
@@ -27,23 +35,67 @@
             margin-bottom: .6rem;
         }
 
+        .salinan .tebal {
+            font-size: 12pt;
+        }
+
         .tebal {
-            font-weight: bold
+            font-weight: bold;
+        }
+
+        .resume-header {
+            width: 100%;
+            border: 1px solid #000;
+            border-collapse: collapse;
+        }
+
+        .resume-header th {
+            padding: 2px 3px;
+            vertical-align: top;
+        }
+
+        .section-table {
+            width: 100%;
+            border: 1px solid #000;
+            border-collapse: collapse;
+            page-break-inside: avoid;
+        }
+
+        .section-table td {
+            border: 1px solid #000;
+            padding: 3px 4px;
+            vertical-align: top;
+        }
+
+        .diagnosis-table,
+        .procedure-table {
+            width: 100%;
+            border: 1px solid #000;
+            border-collapse: collapse;
+            page-break-inside: avoid;
+        }
+
+        .diagnosis-cell,
+        .procedure-cell {
+            border: 1px solid #000;
+            padding: 3px;
+            vertical-align: top;
         }
 
         .inner-table,
         .inner-th,
         .inner-td {
-            border: 1px solid black;
+            border: 1px solid #000;
         }
 
+        .inner-th,
         .inner-td {
             padding: 3px;
         }
 
         .normal {
             font-weight: normal;
-            font-family: Arial;
+            font-family: 'Times New Roman', Times, serif;
         }
 
         .label-top {
@@ -54,15 +106,30 @@
             font-size: 10.5pt;
         }
 
+        .document-title {
+            font-family: Helvetica, Arial, sans-serif;
+            font-size: 15pt;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .doctor-signature-qr {
+            display: block;
+            width: 105pt;
+            height: 105pt;
+            margin: 0 auto;
+        }
+
         hr {
-            border: 0.5px solid black;
-            margin: 1px;
+            border: 0;
+            border-top: 0.5px solid #000;
+            margin: 1px 0;
         }
 
         .styled-pre {
             font-weight: normal;
-            font-family: Arial;
-            font-size: 10.5;
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 10.5pt;
             color: black;
             display: unset;
         }
@@ -78,7 +145,7 @@
             </tr>
         </thead>
     </table>
-    <table style="border: 1px solid black;width:100%;border-collapse: collapse;border-bottom:none">
+    <table class="resume-header" style="border: 1px solid black;width:100%;border-collapse: collapse;border-bottom:none">
         <thead>
             <tr>
                 <th width="60%" style="border: 1px solid black">
@@ -175,8 +242,7 @@
             </tr>
             <tr>
                 <th style="border: 1px solid black;text-align: center;border-bottom:none;position:relative;">
-                    <span class=tebal
-                        style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;font-size:15pt;text-transform:uppercase;position:relative;top:-4px">RESUME MEDIS RAWAT INAP</span>
+                    <span class="tebal document-title" style="position:relative;top:-4px">RESUME MEDIS RAWAT INAP</span>
                 </th>
             </tr>
         </thead>
@@ -244,7 +310,7 @@
     $detailObatResep = $data['detailObatResep'] ?? [];
 @endphp
 
-<table style="border: 1px solid black;width:100%;border-collapse: collapse; position:relative; top:-46px">
+<table class="section-table" style="position:relative;top:-46px">
     <tr>
         <td style="border: 1px solid black;text-align: left; padding-left:4px" width="25%">
             <span class="normal" style="font-size:10.5pt;display:block">Tanggal Masuk :</span>
@@ -264,7 +330,7 @@
         </td>
     </tr>
 </table>
-<table style="width:100%;border-collapse: collapse; position:relative; top:-46px">
+<table class="section-table" style="position:relative;top:-46px">
     <tr>
         <td style="border: 1px solid black;text-align: left;padding-left:4px" width="40%">
             <span class="normal" style="font-size:10pt">Penangung Pembayaran :</span>
@@ -379,9 +445,9 @@
     </table>
     <hr>
 
-    <table style="width:100%">
+    <table class="diagnosis-table">
         <tr>
-            <td width="43%" class="label-top">
+            <td width="43%" class="label-top diagnosis-cell">
                 <table width="100%" class="label-top">
                     <tr>
                         <td width="25%" class="label-top"><span class="normal medium block">Diagnosa Utama :</span></td>
@@ -401,7 +467,7 @@
                     </tr>
                 </table>
             </td>
-            <td width="26%" class="label-top">
+            <td width="26%" class="label-top diagnosis-cell">
                 <table width="100%">
                     <tr>
                         <td width="45%" class="label-top"><span class="normal medium block">ICD 10 :</span></td>
@@ -421,7 +487,7 @@
                     </tr>
                 </table>
             </td>
-            <td width="31%" class="label-top">
+            <td width="31%" class="label-top diagnosis-cell">
                 <table width="100%">
                     <tr>
                         <td width="35%" class="label-top"><span class="normal medium block">Diagnosa Dokter :</span></td>
@@ -437,9 +503,9 @@
     </table>
     <hr>
 
-    <table style="width:100%">
+    <table class="procedure-table">
         <tr>
-            <td width="63%" class="label-top">
+            <td width="63%" class="label-top procedure-cell">
                 <table width="100%" class="label-top">
                     <tr>
                         <td width="25%" class="label-top"><span class="normal medium block">Tindakan Dokter :</span></td>
@@ -451,7 +517,7 @@
                     </tr>
                 </table>
             </td>
-            <td width="37%" class="label-top">
+            <td width="37%" class="label-top procedure-cell">
                 <table width="100%">
                     <tr>
                         <td width="45%" class="label-top"><span class="normal medium block">ICD 9 :</span></td>
@@ -618,7 +684,7 @@
                     </tr>
                     <tr>
                         <td style="text-align:center">
-                            <img src="data:image/png;base64, {!! $tte !!}">
+                            <img src="data:image/png;base64, {{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
                         </td>
                     </tr>
                     <tr>
