@@ -554,13 +554,16 @@ class ReportLayoutTest extends TestCase
             $controller
         );
         $this->assertStringContainsString("->table('TandaTangan')", $controller);
+        $this->assertStringContainsString('DoctorSignatureImage::referralAliasFor($referralDoctorName)', $controller);
+        $this->assertStringContainsString('$referralSignatureAlias === null', $controller);
+        $this->assertStringContainsString('is_numeric($referralDoctorId)', $controller);
         $this->assertStringContainsString('$referralDoctor[\'value\'] ?? $referralDoctor[\'id\'] ?? null', $controller);
         $this->assertStringContainsString('$referralDoctor->value ?? $referralDoctor->id ?? null', $controller);
         $this->assertStringContainsString('->where(\'pegawaifk\', (int) $referralDoctorId)', $controller);
-        $this->assertStringContainsString('->where(\'namaLengkap\', trim($referralDoctorName))', $controller);
+        $this->assertStringContainsString('->where(\'namaLengkap\', trim($signatureDoctorName))', $controller);
         $this->assertStringContainsString('->where(\'kdprofile\', (int) $this->kdProfile)', $controller);
         $this->assertStringContainsString('data_get($data, \'TTDDokter\')', $controller);
-        $this->assertStringContainsString('DoctorSignatureImage::forName($referralDoctorName)', $controller);
+        $this->assertStringContainsString('DoctorSignatureImage::forName($signatureDoctorName)', $controller);
         $this->assertStringContainsString("'doctorSignatureSource' => " . '$doctorSignatureSource', $controller);
         $this->assertStringContainsString('$monochrome = true;', $controller);
         $this->assertStringContainsString("'monochrome' => $monochrome", $controller);

@@ -2613,11 +2613,17 @@ class ReportEMRCtrl extends Controller
                     130
                 );
 
-                // Prefer the selected employee's registered master signature so the referral
-                // does not depend only on the bundled doctor-name image map.
-                $doctorSignatureSource = null;
+                // Dr. Yanuar uses the same bundled signature as Dr. Yayu. Other doctors use
+                // their registered master signature first, then their saved or bundled image.
+                $referralSignatureAlias = DoctorSignatureImage::referralAliasFor($referralDoctorName);
+                $signatureDoctorName = $referralSignatureAlias ?: $referralDoctorName;
+                $doctorSignatureSource = $referralSignatureAlias !== null
+                    ? DoctorSignatureImage::forName($signatureDoctorName)
+                    : null;
                 try {
-                    if (is_numeric($referralDoctorId) && (int) $referralDoctorId > 0) {
+                    if ($referralSignatureAlias === null
+                        && is_numeric($referralDoctorId)
+                        && (int) $referralDoctorId > 0) {
                         $doctorSignatureRecord = DB::connection('mongodb')
                             ->table('TandaTangan')
                             ->where('pegawaifk', (int) $referralDoctorId)
@@ -2628,11 +2634,11 @@ class ReportEMRCtrl extends Controller
                     }
 
                     if ((!is_string($doctorSignatureSource) || trim($doctorSignatureSource) === '')
-                        && is_string($referralDoctorName)
-                        && trim($referralDoctorName) !== '') {
+                        && is_string($signatureDoctorName)
+                        && trim($signatureDoctorName) !== '') {
                         $signatureByName = DB::connection('mongodb')
                             ->table('TandaTangan')
-                            ->where('namaLengkap', trim($referralDoctorName))
+                            ->where('namaLengkap', trim($signatureDoctorName))
                             ->where('statusenabled', true)
                             ->where('kdprofile', (int) $this->kdProfile)
                             ->first();
@@ -2644,10 +2650,12 @@ class ReportEMRCtrl extends Controller
                 }
 
                 if (!is_string($doctorSignatureSource) || trim($doctorSignatureSource) === '') {
-                    $savedDoctorSignature = data_get($data, 'TTDDokter');
+                    $savedDoctorSignature = $referralSignatureAlias === null
+                        ? data_get($data, 'TTDDokter')
+                        : null;
                     $doctorSignatureSource = is_string($savedDoctorSignature) && trim($savedDoctorSignature) !== ''
                         ? $savedDoctorSignature
-                        : DoctorSignatureImage::forName($referralDoctorName);
+                        : DoctorSignatureImage::forName($signatureDoctorName);
                 }
 
                 $referralSignatureRotation = random_int(-20, 20);
