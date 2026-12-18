@@ -209,7 +209,9 @@ class ResumeMedisReportData
             return '';
         }
 
-        return strtolower(preg_replace('/\s+/u', ' ', $value));
+        $value = strtolower(preg_replace('/\s+/u', ' ', $value));
+
+        return preg_replace('/\s*--\s*/', '--', $value);
     }
 
     private static function toArray($value)

@@ -241,6 +241,14 @@
         }
     }
 
+    // Older resume documents store the doctor action at the top level even when
+    // detailTindakan only contains the empty UI row. Match the reference print
+    // which uses that top-level text as the doctor actions when present.
+    $legacyDoctorAction = trim((string) ($data['ketTindakanDokter'] ?? ''));
+    if ($legacyDoctorAction !== '') {
+        $tindakanDokter = [$legacyDoctorAction];
+    }
+
     $detailObatResep = $data['detailObatResep'] ?? [];
 @endphp
 
@@ -335,6 +343,9 @@
                         <td><span class="normal medium">%</span></td>
                     </tr>
                 </table>
+                @if (!empty($data['pemeriksaanFisik'] ?? ''))
+                    <span class="normal medium block">{{ $data['pemeriksaanFisik'] }}</span>
+                @endif
             </td>
         </tr>
     </table>
