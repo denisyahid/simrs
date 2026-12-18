@@ -98,6 +98,15 @@ class BirthCertificateCombinedReportTest extends TestCase
         }
     }
 
+    public function testBirthCertificateUsesTheMalangbongHospitalName()
+    {
+        $view = $this->readBackendFile('resources/views/report/registrasi/surat-keterangan-lahir.blade.php');
+
+        $this->assertStringContainsString('Di Rumah Sakit Umum Daerah Malangbong', $view);
+        $this->assertStringContainsString('In Malangbong Regional General Hospital', $view);
+        $this->assertStringNotContainsString('BALI MANDARA', $view);
+    }
+
     public function testDoctorSignatureOverlaysAboutThirtyPercentOfTheBarcodeAndNamesStayBelow()
     {
         $view = $this->readBackendFile('resources/views/report/registrasi/surat-keterangan-lahir.blade.php');
