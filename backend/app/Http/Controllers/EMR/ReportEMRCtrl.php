@@ -2348,6 +2348,8 @@ class ReportEMRCtrl extends Controller
             // Procedures are stored in normalized SQL tables as well as in the
             // resume snapshot. Merge SQL rows every time so a stale/incomplete
             // Mongo detail row cannot hide a database action such as "Eksisi".
+            // Match the history endpoint's registration/profile scope: older linked
+            // APD/procedure rows may not have active status/profile flags populated.
             $procedureQuery = DB::table('pasiendaftar_t as pd')
                 ->join('antrianpasiendiperiksa_t as apd', 'apd.noregistrasifk', '=', 'pd.norec')
                 ->join('diagnosatindakanpasien_t as dtp', 'dtp.objectpasienfk', '=', 'apd.norec')
@@ -2361,13 +2363,7 @@ class ReportEMRCtrl extends Controller
                     DB::raw('COALESCE(dt.namadiagnosatindakan, dt_rm.namadiagnosatindakan, dt_klaim.namadiagnosatindakan) as namadiagnosatindakan')
                 )
                 ->where('pd.norec', $registrasi->norec)
-                ->where('pd.kdprofile', $this->kdProfile)
-                ->where('pd.statusenabled', true)
-                ->where('apd.statusenabled', true)
-                ->where('dtp.kdprofile', $this->kdProfile)
-                ->where('dtp.statusenabled', true)
-                ->where('ddt.kdprofile', $this->kdProfile)
-                ->where('ddt.statusenabled', true);
+                ->where('pd.kdprofile', $this->kdProfile);
 
             // The hospitalization can span multiple APD/room rows. Include every
             // procedure attached to this exact registration, not only the one APD
