@@ -176,721 +176,466 @@
             <tr>
                 <th style="border: 1px solid black;text-align: center;border-bottom:none;position:relative;">
                     <span class=tebal
-                        style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;font-size:15pt;text-transform:uppercase;position:relative;top:-4px">RESUME
-                        MEDIS</span>
+                        style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;font-size:15pt;text-transform:uppercase;position:relative;top:-4px">RESUME MEDIS RAWAT INAP</span>
                 </th>
             </tr>
         </thead>
     </table>
 
-    <table style="border: 1px solid black;width:100%;border-collapse: collapse; position:relative; top:-46px">
+@php
+    $resumeFooterDate = $registrasi['tglpulang'] ?? null;
+    if (empty($resumeFooterDate)) {
+        $resumeFooterDate = $registrasi['tglregistrasi'] ?? null;
+    }
+    $resumeDoctor = $registrasi['dokter'] ?? ($identitas['dpjp'] ?? '');
+    $diagnosaUtama = [];
+    $diagnosaSekunder = [];
+    $diagnosaDokter = [];
+    $diagnosisRows = $data['diagnosaDokter'] ?? [];
+
+    if (is_array($diagnosisRows)) {
+        foreach ($diagnosisRows as $diagnosis) {
+            $doctorDescription = trim((string) ($diagnosis['ketDiagnosaDok'] ?? ''));
+            if ($doctorDescription !== '') {
+                $diagnosaDokter[] = $doctorDescription;
+            }
+
+            $diagnosisType = $diagnosis['jenisDiagnosa']['label'] ?? '';
+            $diagnosisLabel = trim((string) ($diagnosis['diagnosaIcd10']['label'] ?? ''));
+            if ($diagnosisLabel === '') {
+                continue;
+            }
+
+            $diagnosisParts = explode('--', $diagnosisLabel, 2);
+            $mappedDiagnosis = [
+                'code' => $diagnosisParts[0] ?? '',
+                'name' => $diagnosisParts[1] ?? ($diagnosisParts[0] ?? ''),
+            ];
+
+            if ($diagnosisType === 'Primary / utama') {
+                $diagnosaUtama[] = $mappedDiagnosis;
+            } elseif ($diagnosisType === 'Secondary') {
+                $diagnosaSekunder[] = $mappedDiagnosis;
+            }
+        }
+    }
+
+    $tindakan = [];
+    $tindakanDokter = [];
+    $procedureRows = $data['detailTindakan'] ?? [];
+    if (is_array($procedureRows)) {
+        foreach ($procedureRows as $procedure) {
+            $doctorDescription = trim((string) ($procedure['ketTindakanDokter'] ?? ''));
+            if ($doctorDescription !== '') {
+                $tindakanDokter[] = $doctorDescription;
+            }
+
+            $procedureLabel = trim((string) ($procedure['diagnosaIcd9']['label'] ?? ''));
+            if ($procedureLabel !== '') {
+                $procedureParts = explode('--', $procedureLabel, 2);
+                $tindakan[] = [
+                    'code' => $procedureParts[0] ?? '',
+                    'name' => $procedureParts[1] ?? ($procedureParts[0] ?? ''),
+                ];
+            }
+        }
+    }
+
+    $detailObatResep = $data['detailObatResep'] ?? [];
+@endphp
+
+<table style="border: 1px solid black;width:100%;border-collapse: collapse; position:relative; top:-46px">
+    <tr>
+        <td style="border: 1px solid black;text-align: left; padding-left:4px" width="25%">
+            <span class="normal" style="font-size:10.5pt;display:block">Tanggal Masuk :</span>
+            <span class="normal" style="font-size:10.5pt;display:block">
+                {{ !empty($registrasi['tglregistrasi']) ? date('d/m/Y H:i:s', strtotime($registrasi['tglregistrasi'])) : '' }}
+            </span>
+        </td>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px" width="35%">
+            <span class="normal" style="font-size:10.5pt;display:block">Tanggal Keluar / Meninggal :</span>
+            <span class="normal" style="font-size:10.5pt;display:block">
+                {{ !empty($registrasi['tglpulang']) ? date('d/m/Y H:i:s', strtotime($registrasi['tglpulang'])) : '' }}
+            </span>
+        </td>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px">
+            <span class="normal" style="font-size:10pt">Ruang Rawat Terakhir :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:5px">{{ $registrasi['namaruangan'] ?? '' }}</span>
+        </td>
+    </tr>
+</table>
+<table style="width:100%;border-collapse: collapse; position:relative; top:-46px">
+    <tr>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px" width="40%">
+            <span class="normal" style="font-size:10pt">Penangung Pembayaran :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:10px">{{ $registrasi['kelompokpasien'] ?? '' }}</span>
+        </td>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px">
+            <span class="normal" style="font-size:10pt">Diagnosis/Masalah waktu Masuk :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:10px">{{ $data['diagnosisMasuk'] ?? '' }}</span>
+        </td>
+    </tr>
+    <tr>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px" width="50%">
+            <span class="normal" style="font-size:10pt">Cara Masuk :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:15px">{{ $registrasi['asalrujukan'] ?? '' }}</span>
+        </td>
+        <td style="border: 1px solid black;text-align: left;padding-left:4px">
+            <span class="normal" style="font-size:10pt">Alergi (reaksi obat) :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:10px">{{ $data['alergiReaksiObat'] ?? '' }}</span>
+        </td>
+    </tr>
+    <tr>
+        <td colspan="2" style="border: 1px solid black;text-align: left;padding-left:4px">
+            <span class="normal" style="font-size:10pt">DPJP :</span>
+            <span class="normal" style="font-size:10.5pt;margin-left:10px">{{ $resumeDoctor }}</span>
+        </td>
+    </tr>
+</table>
+
+<div style="display:block;position:relative;top:-1.8rem">
+    <hr>
+    <table width="100%">
         <tr>
-            <td style="border: 1px solid black;text-align: left; padding-left:4px" width="25%">
-                <span class="normal" style="font-size:10.5pt;display:block">Tanggal Masuk :</span>
-                <span class="normal"
-                    style="font-size:10.5pt;display:block">{{ date('d/m/Y h:m:s', strtotime($registrasi['tglregistrasi'])) }}</span>
-            </td>
-            <td style="border: 1px solid black;text-align: left;padding-left:4px" width="35%">
-                <span class="normal" style="font-size:10.5pt;display:block">Tanggal Keluar / Meninggal :</span>
-                <span class="normal"
-                    style="font-size:10.5pt;display:block">{{ $registrasi['tglpulang'] != null ? date('d/m/Y h:m:s', strtotime($registrasi['tglpulang'])) : '' }}</span>
-            </td>
-            <td style="border: 1px solid black;text-align: left;padding-left:4px">
-                <span class="normal" style="font-size:10pt">Ruang Rawat Terakhir :</span>
-                <span class="normal" style="font-size:10.5pt;margin-left:5px">{{ $registrasi['namaruangan'] }}</span>
+            <td class="label-top" width="25%"><span class="normal medium block">Ringkasan Riwayat Penyakit</span></td>
+            <td width="2%" class="label-top"><span class="normal medium block">:</span></td>
+            <td class="label-top"><span class="normal medium">{{ $data['riwayatPenyakit'] ?? '' }}</span></td>
+        </tr>
+    </table>
+    <hr>
+    <table width="100%">
+        <tr>
+            <td width="25%" class="label-top"><span class="normal medium">Pemeriksaan Fisik</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td>
+                <table width="100%">
+                    <tr>
+                        <td width="6%"><span class="normal medium block">TD</span></td>
+                        <td width="8%"><span class="normal medium block">{{ $data['tekananDarah'] ?? '' }}</span></td>
+                        <td width="13%"><span class="normal medium block">mmhg</span></td>
+                        <td width="6%"><span class="normal medium block">Nadi</span></td>
+                        <td width="7%" style="text-align:center"><span class="normal medium block">{{ $data['nadi'] ?? '' }}</span></td>
+                        <td width="13%"><span class="normal medium block">x/mnt</span></td>
+                        <td width="14%"><span class="normal medium block">Pernafasan</span></td>
+                        <td width="8%" style="text-align:center"><span class="normal medium block">{{ $data['pernapasan'] ?? '' }}</span></td>
+                        <td><span class="normal medium block">x/mnt</span></td>
+                    </tr>
+                    <tr>
+                        <td width="6%"><span class="normal medium">Suhu</span></td>
+                        <td width="8%" style="text-align:center"><span class="normal medium">{{ $data['suhu'] ?? '' }}</span></td>
+                        <td width="13%"><span class="normal medium">c</span></td>
+                        <td width="6%"><span class="normal medium">TB</span></td>
+                        <td width="7%" style="text-align:center"><span class="normal medium">{{ $data['tinggiBadan'] ?? '' }}</span></td>
+                        <td width="13%"><span class="normal medium">cm</span></td>
+                        <td width="8%"><span class="normal medium">BB</span></td>
+                        <td width="8%"><span class="normal medium">{{ $data['beratBadan'] ?? '' }}</span></td>
+                        <td><span class="normal medium">kg</span></td>
+                        <td width="10%"><span class="normal medium">SPO2</span></td>
+                        <td width="8%"><span class="normal medium">{{ $data['SPO2'] ?? '' }}</span></td>
+                        <td><span class="normal medium">%</span></td>
+                    </tr>
+                </table>
             </td>
         </tr>
     </table>
-    <table style="width:100%;border-collapse: collapse; position:relative; top:-46px">
+
+    @if (!empty($data['pemeriksaanFisikLain'] ?? ''))
+        <hr>
+        <table width="100%">
+            <tr>
+                <td width="25%" class="label-top"><span class="normal medium block">Pemeriksaan Fisik Lainnya</span></td>
+                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+                <td><span class="normal medium block">{{ $data['pemeriksaanFisikLain'] }}</span></td>
+            </tr>
+        </table>
+    @endif
+
+    <hr>
+    <table width="100%">
         <tr>
-            <td style="border: 1px solid black;text-align: left; padding-left:4px;border-top:none" width="40%">
-                <span class="normal" style="font-size:10pt">Penangung Pembayaran :</span>
-                <span class="normal"
-                    style="font-size:10.5pt;margin-left:10px">{{ $registrasi['kelompokpasien'] }}</span>
+            <td width="25%" class="label-top">
+                <span class="normal medium block">Pemeriksaan Penunjang /<br>Diagnostik Terpenting</span>
             </td>
-            <td style="border: 1px solid black;text-align: left;padding-left:4px;border-top:none">
-                <span class="normal" style="font-size:10pt">Diagnosis/Masalah waktu Masuk :</span>
-                <span class="normal" style="font-size:10.5pt;margin-left:10px"></span>
-            </td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top" style="white-space:pre-wrap">{{ $data['pemeriksaPenunjang'] ?? '' }}</td>
         </tr>
     </table>
-    <table style="width:100%;border-collapse: collapse; position:relative; top:-46px">
+    <hr>
+    <div style="height:50pt"></div>
+    <table width="100%">
         <tr>
-            <td style="border: 1px solid black;text-align: left; padding-left:4px;border-top:none">
-                <span class="normal" style="font-size:10pt">Asal Rujukan :</span>
-                <span class="normal" style="font-size:10.5pt;margin-left:15px">{{ $registrasi['asalrujukan'] }}</span>
-            </td>
+            <td width="25%" class="label-top"><span class="normal medium block">Terapi pengobatan selama di rumah sakit</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top" style="white-space:pre-wrap;text-align:justify">{{ $data['terapi'] ?? '' }}</td>
         </tr>
     </table>
+    <hr>
+    <table width="100%">
+        <tr>
+            <td width="25%" class="label-top"><span class="normal medium block">Perkembangan setelah perawatan</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top"><span class="normal medium block">{{ $data['perkembanganSetelahPerawatan'] ?? '' }}</span></td>
+        </tr>
+    </table>
+    <hr>
 
-    <div style="display: block;position:relative;top:-1.8rem">
-        <hr>
-        <table width="100%">
-            <tr>
-                <td class="label-top" width="25%">
-                    <span class="normal medium block">Ringkasan Riwayat Penyakit</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium block">:</span></td>
-                <td class="label-top">
-                    <span
-                        class="normal medium">{{ isset($data['riwayatPenyakit']) ? $data['riwayatPenyakit'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium">Pemeriksaan Fisik</span>
-                </td>
-                <td width="2%" class="label-top">
-                    <span class="normal medium">:</span>
-                </td>
-
-                <td>
-                    <table width="100%">
-                        <tr>
-                            <td width="6%">
-                                <span class="normal medium block">TD</span>
-                            </td>
-                            <td width="8%">
-                                <span
-                                    class="normal medium block">{{ isset($data['tekananDarah']) ? $data['tekananDarah'] : '' }}</span>
-                            </td>
-                            <td width="13%">
-                                <span class="normal medium block">mmhg</span>
-                            </td>
-                            <td width="6%">
-                                <span class="normal medium block">Nadi</span>
-                            </td>
-                            <td width="7%" style="text-align: center">
-                                <span
-                                    class="normal medium block">{{ isset($data['nadi']) ? $data['nadi'] : '' }}</span>
-                            </td>
-                            <td width="13%">
-                                <span class="normal medium block">x/mnt</span>
-                            </td>
-                            <td width="14%">
-                                <span class="normal medium block">Pernafasan</span>
-                            </td>
-                            <td width="8%" style="text-align: center">
-                                <span
-                                    class="normal medium block">{{ isset($data['pernapasan']) ? $data['pernapasan'] : '' }}</span>
-                            </td>
-                            <td>
-                                <span class="normal medium block">x/mnt</span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td width="6%">
-                                <span class="normal medium">Suhu</span>
-                            </td>
-                            <td width="8%" style="text-align: center">
-                                <span class="normal medium">{{ isset($data['suhu']) ? $data['suhu'] : '' }}</span>
-                            </td>
-                            <td width="13%">
-                                <span class="normal medium">c</span>
-                            </td>
-                            <td width="6%">
-                                <span class="normal medium">TB</span>
-                            </td>
-                            <td width="7%" style="text-align: center">
-                                <span
-                                    class="normal medium">{{ isset($data['tinggiBadan']) ? $data['tinggiBadan'] : '' }}</span>
-                            </td>
-                            <td width="13%">
-                                <span class="normal medium">cm</span>
-                            </td>
-                            <td width="8%">
-                                <span class="normal medium">BB</span>
-                            </td>
-                            <td width="8%">
-                                <span
-                                    class="normal medium">{{ isset($data['beratBadan']) ? $data['beratBadan'] : '' }}</span>
-                            </td>
-                            <td>
-                                <span class="normal medium">kg</span>
-                            </td>
-                            <td width="10%">
-                                <span class="normal medium">SPO2</span>
-                            </td>
-                            <td width="8%">
-                                <span class="normal medium">{{ isset($data['SPO2']) ? $data['SPO2'] : '' }}</span>
-                            </td>
-                            <td>
-                                <span class="normal medium">%</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Pemeriksaan Fisik Lainnya</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium ">:</span></td>
-                <td>
-                    <span
-                        class="normal medium block">{{ isset($data['pemeriksaanFisikLain']) ? $data['pemeriksaanFisikLain'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="27%">
-            <tr>
-                <td width="98%" class="label-top">
-                    <span class="normal medium block">Pemeriksaan Penunjang /</span>
-                    <span class="normal medium block">Diagnostik Terpenting</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td style="display: inline !important;white-space: normal;"></td>
-            </tr>
-        </table>
-        <pre class="styled-pre label-top"
-            style="position: relative;top:-2.1rem;left:12rem;padding-right:11.9rem !important;white-space: pre-wrap;">{{ isset($data['pemeriksaPenunjang']) ? $data['pemeriksaPenunjang'] : '' }}</pre>
-        <hr>
-        <table width="27%">
-            <tr>
-                <td width="98%" class="label-top">
-                    <span class="normal medium block">Terapi pengobatan selama di rumah sakit</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                {{-- <td class="label-top">
-                    <span class="normal medium block">{{ isset($data['terapi']) ? $data['terapi'] : '' }}</span>
-                </td> --}}
-            </tr>
-        </table>
-        <span class="normal medium block"
-            style="position: relative;top:-2.2rem;left:12rem;padding-right:11.9rem;text-align:justify">{{ isset($data['terapi']) ? $data['terapi'] : '' }}</span>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="">
-                    <span class="normal medium block">Hasil Konsultasi</span>
-                </td>
-                <td width="2%"><span class="normal medium">:</span></td>
-                <td>
-                    <span
-                        class="normal medium block">{{ isset($data['hasilKonsultasi']) ? $data['hasilKonsultasi'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table style="width:100%">
-            <tr>
-                <td width="53%" class="label-top">
-                    <table width="100%" class="label-top">
-                        <tr>
-                            <td width="25%" class="label-top">
-                                <span class="normal medium block">Diagnosa Utama</span>
-                            </td>
-                            <td class="label-top" width="70%">
-                                @php
-                                    $diagnosaUtama = [];
-                                    $diagnosaSekunder = [];
-                                    $diagnosaDokter = [];
-
-                                    foreach ($data['diagnosaDokter'] as $item) {
-                                        $diagnosaDokter[] = isset($item['ketDiagnosaDok']) ? $item['ketDiagnosaDok'] : null;
-
-                                        if (isset($item['jenisDiagnosa']) && is_array($item['jenisDiagnosa']) && isset($item['jenisDiagnosa']['label'])) {
-                                            if ($item['jenisDiagnosa']['label'] == 'Primary / utama') {
-                                                if (isset($item['diagnosaIcd10']) && is_array($item['diagnosaIcd10']) && isset($item['diagnosaIcd10']['label']) && $item['diagnosaIcd10']['label'] != '') {
-                                                    $diagUtama = $item['diagnosaIcd10']['label'];
-                                                    $diagnosaUtama[] = explode('--', $diagUtama);
-                                                }
-                                            } elseif ($item['jenisDiagnosa']['label'] == 'Secondary') {
-                                                if (isset($item['diagnosaIcd10']) && is_array($item['diagnosaIcd10']) && isset($item['diagnosaIcd10']['label']) && $item['diagnosaIcd10']['label'] != '') {
-                                                    $diagSecond = $item['diagnosaIcd10']['label'];
-                                                    $diagnosaSekunder[] = explode('--', $diagSecond);
-                                                }
-                                            }
-                                        }
-                                    }
-                                @endphp
-                                @foreach ($diagnosaUtama as $item)
-                                    <span class="normal medium block">{{ $item[1] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="label-top">
-                                <span class="normal medium block">Diagnosa Sekunder</span>
-                            </td>
-                            <td class="label-top">
-                                @foreach ($diagnosaSekunder as $item)
-                                    <span class="normal medium block">{{ $loop->iteration }}.
-                                        {{ $item[1] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="16%" class="label-top">
-                    <table width="100%">
-                        <tr>
-                            <td width="45%" class="label-top">
-                                <span class="normal medium block">ICD 10</span>
-                            </td>
-                            <td class="label-top">
-                                @foreach ($diagnosaUtama as $item)
-                                    <span class="normal medium block">{{ $item[0] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="label-top"></td>
-                            <td class="label-top">
-                                @foreach ($diagnosaSekunder as $item)
-                                    <span class="normal medium block">{{ $loop->iteration }}.
-                                        {{ $item[0] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="23%" class="label-top">
-                    <table width="100%">
-                        <tr>
-                            <td width="35%" class="label-top">
-                                <span class="normal medium block">Diagnosa Dokter</span>
-                            </td>
-                            <td width="65%" class="label-top">
-                                @foreach ($diagnosaDokter as $item)
-                                    <span class="normal medium block">{{ $item }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
-
-        <table style="width:100%">
-            <tr>
-                <td width="53%" class="label-top">
-                    <table width="100%" class="label-top">
-                        <tr>
-                            <td width="25%" class="label-top">
-                                <span class="normal medium block">Tindakan / Prosedur</span>
-                            </td>
-                            <td class="label-top" width="70%">
-                                @php
-                                    $tindakan = [];
-                                    $tindakanDokter = [];
-                                    foreach ($data['detailTindakan'] as $item) {
-                                        $tindakanDokter[] = isset($item['ketTindakanDokter']) ? $item['ketTindakanDokter'] : null;
-                                        $tindakans = isset($item['diagnosaIcd9']['label']) ? $item['diagnosaIcd9']['label'] : null;
-                                        if ($tindakans != null) {
-                                            $tindakan[] = explode('--', $tindakans);
-                                        }
-                                    }
-                                @endphp
-                                @foreach ($tindakan as $item)
-                                    <span class="normal medium block">{{ $loop->iteration }} .
-                                        {{ $item[1] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="16%" class="label-top">
-                    <table width="100%">
-                        <tr>
-                            <td width="45%" class="label-top">
-                                <span class="normal medium block">ICD 9</span>
-                            </td>
-                            <td class="label-top">
-                                @foreach ($tindakan as $item)
-                                    <span class="normal medium block">{{ $loop->iteration }}.
-                                        {{ $item[0] }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="23%" class="label-top">
-                    <table width="100%">
-                        <tr>
-                            <td width="35%" class="label-top">
-                                <span class="normal medium block label-top">Tindakan Dokter</span>
-                            </td>
-                            <td width="65%" class="label-top">
-                                @foreach ($tindakanDokter as $item)
-                                    <span class="normal medium block">{{ $item }}</span>
-                                @endforeach
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table>
-
-        {{-- <table width="50%" style="border: 1px solid black">
-                <tr>
-                    <td>
-
-                    </td>
-                </tr>
-            </table> --}}
-        {{-- <table width="100%" style="border: 1px solid black">
-            <tr>
-                <td width="50%" class="label-top">
-                    <table width="100%" style="border: 1px solid black">
-                        <tr>
-                            <td style="border: 1px solid black" class="label-top">
-                                <span class="normal medium block">Diagnosis Utama</span>
-                            </td>
-                            <td style="border: 1px solid black">
-                                <span class="normal medium block">Lorem, ipsum dolor sit amet consectetur adipisicing elit.</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="50%">
-                    <table width="100%" style="border: 1px solid black">
-                        <tr>
-                            <td style="border: 1px solid black">
-                                <span class="normal medium block">ICD 10</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="20%">
-                    <table width="100%" style="border: 1px solid black">
-                        <tr>
-                            <td style="border: 1px solid black;" class="label-top">
-                                <span class="normal medium block">Diagnosa Dokter</span>
-                            </td>
-                            <td style="border: 1px solid black" width="10%">
-                                <span class="normal medium block">Lorem ipsum dolor sit amet consectetur adipisicing elit. Enim, repudiandae.</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-        </table> --}}
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="">
-                    <span class="normal medium block">Alergi (reaksi Obat)</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%"><span class="normal medium">:</span></td>
-                <td>
-                    <span class="normal medium block">-</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="">
-                    <span class="normal medium block">Hasil Laboratorium Belum selesai (Pending)</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%"><span class="normal medium">:</span></td>
-                <td>
-                    <span class="normal medium block">-</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="">
-                    <span class="normal medium block">Diet</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%"><span class="normal medium">:</span></td>
-                <td>
-                    <span class="normal medium block">{{ isset($data['diet']) ? $data['diet'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Interuksi/Anjuran dan Edukasi (Follow Up)</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td class="label-top">
-                    <span
-                        class="normal medium block">{{ isset($data['hasilIntruksi']) ? $data['hasilIntruksi'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <hr>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Kesadaran</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td class="label-top">
-                    <span class="normal medium block">{{ isset($data['kesadaran']) ? $data['kesadaran'] : '' }}</span>
-                </td>
-                <td class="label-top" width="12%">
-                    <span class="normal medium block">Skala Nyeri</span>
-                </td>
-                <td class="label-top" width="2%">
-                    <span class="normal medium block">:</span>
-                </td>
-                <td class="label-top" width="20%">
-                    <span
-                        class="normal medium block">{{ isset($data['skalaNyeri']['label']) ? $data['skalaNyeri']['label'] : '' }}</span>
-                </td>
-                <td class="label-top" width="5%">
-                    <span class="normal medium block">GCS</span>
-                </td>
-                <td class="label-top" width="2%">
-                    <span class="normal medium block">:</span>
-                </td>
-                <td class="label-top">
-                    <span class="normal medium block">{{ isset($data['gcs']) ? $data['gcs'] : '' }}</span>
-                </td>
-            </tr>
-        </table>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Pengobatan dilanjut</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td class="label-top">
-                    <span
-                        class="normal medium block">{{ isset($data['poli']['label']) ? $data['poli']['label'] : '' }}</span>
-                </td>
-                <td class="label-top">
-                    <span class="normal medium block">Tanggal Kontrol Poliklinik</span>
-                </td>
-                <td class="label-top">
-                    <span class="normal medium block">{{ $identitas['tglkontrol'] }}</span>
-                    {{-- class="normal medium block">{{ isset($identitas['tglkontrol']) ? $identitas['tglkontrol'] : '' }}</span> --}}
-                </td>
-            </tr>
-        </table>
-        <table width="100%">
-            <tr>
-                <td width="21%" class="label-top">
-                    <span class="normal medium block">Kondisi Waktu Keluar</span>
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td width="12%">
-                    <input type="checkbox"
-                        {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Sembuh' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Sembuh</span>
-                </td>
-                <td width="14%">
-                    <input type="checkbox"
-                        {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Pindah RS' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Pindah RS</span>
-                </td>
-                <td width="10%">
-                    <input type="checkbox"
-                        {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'PAPS' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">PAPS</span>
-                </td>
-                <td width="13%">
-                    <input type="checkbox"
-                        {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Meninggal' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Meninggal</span>
-                </td>
-                <td width="12%">
-                    <input type="checkbox"
-                        {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Lainnya' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Lain-lain</span>
-                </td>
-                @if (isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Lainnya')
-                    <td width="2%">
-                        <span class="normal medium" style="position: relative;top:-5px">Ket:</span>
-                    </td>
-                    <td width="10%">
-                        <span class="normal medium"
-                            style="position: relative;top:-5px">{{ $data['kondisiKeluarLainya'] ? $data['kondisiKeluarLainya'] : '' }}</span>
-                    </td>
-                @endif
-
-            </tr>
-        </table>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Prognosis Ad. Function</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td width="15%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdFunct_1']) && $data['prognosisAdFunct_1'] == 'Ad Bonam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Ad. Bonam</span>
-                </td>
-                <td width="15%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdFunct_2']) && $data['prognosisAdFunct_2'] == 'Ad Malam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Ad. Malam</span>
-                </td>
-                <td width="20%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdFunct_3']) && $data['prognosisAdFunct_3'] == 'Dubia Ad Bonam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Dubia Ad. Bonam</span>
-                </td>
-                <td>
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdFunct_4']) && $data['prognosisAdFunct_4'] == 'Dubia Ad Malam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Dubia Ad. Malam</span>
-                </td>
-            </tr>
-        </table>
-        <table width="100%">
-            <tr>
-                <td width="25%" class="label-top">
-                    <span class="normal medium block">Prognosis Ad. Vitam</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-                <td width="15%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdVitam_1']) && $data['prognosisAdVitam_1'] == 'Ad Bonam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Ad. Bonam</span>
-                </td>
-                <td width="15%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdVitam_2']) && $data['prognosisAdVitam_2'] == 'Ad Malam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Ad. Malam</span>
-                </td>
-                <td width="20%">
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdVitam_3']) && $data['prognosisAdVitam_3'] == 'Dubia Ad Bonam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Dubia Ad. Bonam</span>
-                </td>
-                <td>
-                    <input type="checkbox"
-                        {{ isset($data['prognosisAdVitam_4']) && $data['prognosisAdVitam_4'] == 'Dubia Ad Malam' ? 'checked' : '' }} />
-                    <span class="normal medium" style="position: relative;top:-7px">Dubia Ad. Malam</span>
-                </td>
-            </tr>
-        </table>
-        <table width="100%">
-            <tr>
-                <td class="label-top">
-                    <span class="normal medium block">Terapi Pulang :</span>
-                    {{-- <span class="normal medium block">Diagnostik Terpenting</span> --}}
-                </td>
-            </tr>
-            <tr>
-                <td>
-                    <table style="border-collapse: collapse;" width="100%" class="inner-table" style="pag">
-                        <tr>
-                            <th class="inner-th" width="55%">
-                                <span class="normal medium">Nama Obat</span>
-                            </th>
-                            <th class="inner-th" width="10%">
-                                <span class="normal medium">Jumlah</span>
-                            </th>
-                            <th class="inner-th">
-                                <span class="normal medium">Dosis</span>
-                            </th>
-                            <th class="inner-th" width="10%">
-                                <span class="normal medium">Frekuensi</span>
-                            </th>
-                            <th class="inner-th">
-                                <span class="normal medium">Waktu Pakai</span>
-                            </th>
-                        </tr>
-                        @if (isset($data['detailObatResep']))
-                            @foreach ($data['detailObatResep'] as $item)
-                                @if (isset($item['obat']))
-                                    <tr>
-                                        <td class="inner-td">
-                                            <span
-                                                class="normal medium">{{ isset($item['obat']['label']) ? $item['obat']['label'] : '' }}</span>
-                                        </td>
-                                        <td class="inner-td" style="text-align: center">
-                                            <span
-                                                class="normal medium">{{ isset($item['jumlah']) ? $item['jumlah'] : '' }}</span>
-                                        </td>
-                                        <td class="inner-td" style="text-align: center">
-                                            <span
-                                                class="normal medium">{{ isset($item['dosis']) ? $item['dosis'] : '' }}</span>
-                                        </td>
-                                        <td class="inner-td" style="text-align: center">
-                                            <span
-                                                class="normal medium">{{ isset($item['aturanPakai']) ? $item['aturanPakai'] : '' }}</span>
-                                        </td>
-                                        <td class="inner-td" style="text-align: center">
-                                            <span
-                                                class="normal medium">{{ isset($item['waktuPakai']) ? $item['waktuPakai'] : '' }}</span>
-                                        </td>
-                                    </tr>
-                                @endif
+    <table style="width:100%">
+        <tr>
+            <td width="43%" class="label-top">
+                <table width="100%" class="label-top">
+                    <tr>
+                        <td width="25%" class="label-top"><span class="normal medium block">Diagnosa Utama :</span></td>
+                        <td class="label-top" width="70%">
+                            @foreach ($diagnosaUtama as $diagnosis)
+                                <span class="normal medium block">{{ $diagnosis['name'] }}</span>
                             @endforeach
-                        @else
-                            <tr>
-                                <td class="inner-td" colspan="5" style="text-align: center">
-                                    <span class="normal medium">Belum Ada Data</span>
-                                </td>
-                            </tr>
-                        @endif
-                    </table>
-                </td>
-            </tr>
-        </table>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="label-top"><span class="normal medium block">Diagnosa Sekunder :</span></td>
+                        <td class="label-top">
+                            @foreach ($diagnosaSekunder as $diagnosis)
+                                <span class="normal medium block">{{ $loop->iteration }}. {{ $diagnosis['name'] }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                </table>
+            </td>
+            <td width="26%" class="label-top">
+                <table width="100%">
+                    <tr>
+                        <td width="45%" class="label-top"><span class="normal medium block">ICD 10 :</span></td>
+                        <td class="label-top">
+                            @foreach ($diagnosaUtama as $diagnosis)
+                                <span class="normal medium block">{{ $diagnosis['code'] }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="label-top"></td>
+                        <td class="label-top">
+                            @foreach ($diagnosaSekunder as $diagnosis)
+                                <span class="normal medium block">{{ $loop->iteration }}. {{ $diagnosis['code'] }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                </table>
+            </td>
+            <td width="31%" class="label-top">
+                <table width="100%">
+                    <tr>
+                        <td width="35%" class="label-top"><span class="normal medium block">Diagnosa Dokter :</span></td>
+                        <td width="65%" class="label-top">
+                            @foreach ($diagnosaDokter as $diagnosis)
+                                <span class="normal medium block">{{ $diagnosis }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    <hr>
 
-        <br>
+    <table style="width:100%">
+        <tr>
+            <td width="63%" class="label-top">
+                <table width="100%" class="label-top">
+                    <tr>
+                        <td width="25%" class="label-top"><span class="normal medium block">Tindakan Dokter :</span></td>
+                        <td class="label-top" width="75%">
+                            @foreach ($tindakanDokter as $procedure)
+                                <span class="normal medium block">{{ $procedure }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                </table>
+            </td>
+            <td width="37%" class="label-top">
+                <table width="100%">
+                    <tr>
+                        <td width="45%" class="label-top"><span class="normal medium block">ICD 9 :</span></td>
+                        <td class="label-top">
+                            @foreach ($tindakan as $procedure)
+                                <span class="normal medium block">{{ $loop->iteration }}. {{ $procedure['code'] }}</span>
+                            @endforeach
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    <hr>
+
+    <table width="100%">
+        <tr>
+            <td width="25%" class="label-top"><span class="normal medium block">Edukasi / Instruksi tindak lanjut</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top">
+                <span class="normal medium block">{{ $data['edukasiInstruksiTindakLanjut'] ?? ($data['edukasiTindakLanjut'] ?? '') }}</span>
+            </td>
+        </tr>
+    </table>
+    <hr>
+    <table width="100%">
+        <tr>
+            <td width="25%" class="label-top"><span class="normal medium block">Interuksi/Anjuran dan Edukasi (Follow Up)</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top"><span class="normal medium block">{{ $data['hasilIntruksi'] ?? '' }}</span></td>
+        </tr>
+    </table>
+
+    @if (!empty($data['diet'] ?? ''))
+        <hr>
         <table width="100%">
             <tr>
-                <td width="80%" style="vertical-align:bottom">
-                    <table width="100%">
-                        <tr>
-                            <td>
-                                <span class="normal medium block">Lembar 1 : Pasien</span>
-                                <span class="normal medium block">Lembar 2 : Rekam Medis</span>
-                                <span class="normal medium block">Lembar 3 : Penjamin</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-                <td width="50%">
-                    <table width="90%">
-                        <tr>
-                            <td>
-                                <span class="normal medium block">Garut, {{ \Carbon\Carbon::parse($data['registrasi']['tglregistrasi'])->format('d F Y') }}</span>
-                                <span class="normal medium block">Dokter Pengangung Jawab Pelayanan</span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="text-align:center">
-                                <img src="data:image/png;base64, {!! $tte !!}">
-                                {{-- <img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data={{ $identitas['tte'] }}" /> --}}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td style="text-align: center">
-                                <span class="normal medium block">{{ $identitas['dpjp'] }}</span>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
+                <td width="25%"><span class="normal medium block">Diet</span></td>
+                <td width="2%"><span class="normal medium">:</span></td>
+                <td><span class="normal medium block">{{ $data['diet'] }}</span></td>
             </tr>
         </table>
-        <table style="margin-top: 5px">
-            <tr>
-                <td>
-                    <span class="normal medium block" style="font-size:9.5pt">Disclaimer : Dokumen ini milik pasien
-                        yang bersifat rahasia,dan tidak boleh disebarluaskan</span>
-                </td>
-            </tr>
-        </table>
+    @endif
 
-        <div>
+    @if (!empty($data['kesadaran'] ?? '') || !empty($data['skalaNyeri']['label'] ?? '') || !empty($data['gcs'] ?? ''))
+        <hr>
+        <table width="100%">
+            <tr>
+                <td width="25%" class="label-top"><span class="normal medium block">Kesadaran</span></td>
+                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+                <td class="label-top"><span class="normal medium block">{{ $data['kesadaran'] ?? '' }}</span></td>
+                <td width="12%" class="label-top"><span class="normal medium block">Skala Nyeri</span></td>
+                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+                <td width="20%" class="label-top"><span class="normal medium block">{{ $data['skalaNyeri']['label'] ?? '' }}</span></td>
+                <td width="5%" class="label-top"><span class="normal medium block">GCS</span></td>
+                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+                <td class="label-top"><span class="normal medium block">{{ $data['gcs'] ?? '' }}</span></td>
+            </tr>
+        </table>
+    @endif
+
+    <table style="border-collapse:collapse" width="100%" class="inner-table">
+        <tr>
+            <th class="inner-th" width="55%"><span class="normal medium">Nama Obat Pulang</span></th>
+            <th class="inner-th" width="10%"><span class="normal medium">Jumlah</span></th>
+            <th class="inner-th"><span class="normal medium">Dosis</span></th>
+            <th class="inner-th" width="10%"><span class="normal medium">Frekuensi</span></th>
+            <th class="inner-th"><span class="normal medium">Waktu Pakai</span></th>
+        </tr>
+        @if (is_array($detailObatResep))
+            @foreach ($detailObatResep as $item)
+                @if (!empty($item['obat']['label'] ?? ''))
+                    <tr>
+                        <td class="inner-td"><span class="normal medium">{{ $item['obat']['label'] }}</span></td>
+                        <td class="inner-td" style="text-align:center"><span class="normal medium">{{ $item['jumlah'] ?? '' }}</span></td>
+                        <td class="inner-td" style="text-align:center"><span class="normal medium">{{ $item['dosis'] ?? '' }}</span></td>
+                        <td class="inner-td" style="text-align:center"><span class="normal medium">{{ $item['aturanPakai'] ?? '' }}</span></td>
+                        <td class="inner-td" style="text-align:center"><span class="normal medium">{{ $item['waktuPakai'] ?? '' }}</span></td>
+                    </tr>
+                @endif
+            @endforeach
+        @endif
+    </table>
+    <hr>
+
+    <table width="100%">
+        <tr>
+            <td width="21%" class="label-top"><span class="normal medium block">Kondisi Waktu Keluar</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td width="12%">
+                <input type="checkbox" {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Sembuh' ? 'checked' : '' }} />
+                <span class="normal medium" style="position:relative;top:-7px">Sembuh</span>
+            </td>
+            <td width="14%">
+                <input type="checkbox" {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Pindah RS' ? 'checked' : '' }} />
+                <span class="normal medium" style="position:relative;top:-7px">Pindah RS</span>
+            </td>
+            <td width="10%">
+                <input type="checkbox" {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'PAPS' ? 'checked' : '' }} />
+                <span class="normal medium" style="position:relative;top:-7px">PAPS</span>
+            </td>
+            <td width="13%">
+                <input type="checkbox" {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Meninggal' ? 'checked' : '' }} />
+                <span class="normal medium" style="position:relative;top:-7px">Meninggal</span>
+            </td>
+            <td width="12%">
+                <input type="checkbox" {{ isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Lainnya' ? 'checked' : '' }} />
+                <span class="normal medium" style="position:relative;top:-7px">Lain-lain</span>
+            </td>
+            @if (isset($data['kondisiKeluar']) && $data['kondisiKeluar'] == 'Lainnya')
+                <td width="2%"><span class="normal medium" style="position:relative;top:-5px">Ket:</span></td>
+                <td width="10%"><span class="normal medium" style="position:relative;top:-5px">{{ $data['kondisiKeluarLainya'] ?? '' }}</span></td>
+            @endif
+        </tr>
+    </table>
+    <table width="100%">
+        <tr>
+            <td width="25%" class="label-top"><span class="normal medium block">Tanggal Kontrol Poliklinik</span></td>
+            <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+            <td class="label-top"><span class="normal medium block">{{ $identitas['tglkontrol'] ?? '' }}</span></td>
+        </tr>
+    </table>
+
+    @foreach ([
+        'Function' => 'prognosisAdFunct',
+        'Vitam' => 'prognosisAdVitam',
+        'Sanationam' => 'prognosisAdSanationam',
+    ] as $prognosisType => $fieldPrefix)
+        <table width="100%">
+            <tr>
+                <td width="25%" class="label-top"><span class="normal medium block">Prognosis Ad. {{ $prognosisType }}</span></td>
+                <td width="2%" class="label-top"><span class="normal medium">:</span></td>
+                <td width="15%">
+                    <input type="checkbox" {{ isset($data[$fieldPrefix . '_1']) && $data[$fieldPrefix . '_1'] == 'Ad Bonam' ? 'checked' : '' }} />
+                    <span class="normal medium" style="position:relative;top:-7px">Ad. Bonam</span>
+                </td>
+                <td width="15%">
+                    <input type="checkbox" {{ isset($data[$fieldPrefix . '_2']) && $data[$fieldPrefix . '_2'] == 'Ad Malam' ? 'checked' : '' }} />
+                    <span class="normal medium" style="position:relative;top:-7px">Ad. Malam</span>
+                </td>
+                <td width="20%">
+                    <input type="checkbox" {{ isset($data[$fieldPrefix . '_3']) && $data[$fieldPrefix . '_3'] == 'Dubia Ad Bonam' ? 'checked' : '' }} />
+                    <span class="normal medium" style="position:relative;top:-7px">Dubia Ad. Bonam</span>
+                </td>
+                <td>
+                    <input type="checkbox" {{ isset($data[$fieldPrefix . '_4']) && $data[$fieldPrefix . '_4'] == 'Dubia Ad Malam' ? 'checked' : '' }} />
+                    <span class="normal medium" style="position:relative;top:-7px">Dubia Ad. Malam</span>
+                </td>
+            </tr>
+        </table>
+    @endforeach
+
+    <br>
+    <table width="100%" style="page-break-inside:avoid;break-inside:avoid">
+        <tr>
+            <td width="80%"></td>
+            <td width="50%">
+                <table width="90%">
+                    <tr>
+                        <td>
+                            <span class="normal medium block">Garut, {{ $resumeFooterDate ? \Carbon\Carbon::parse($resumeFooterDate)->format('d F Y') : '' }}</span>
+                            <span class="normal medium block">Dokter Penanggung Jawab Pelayanan</span>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center">
+                            <img src="data:image/png;base64, {!! $tte !!}">
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center"><span class="normal medium block">{{ $resumeDoctor }}</span></td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+    <table style="margin-top:5px">
+        <tr>
+            <td>
+                <span class="normal medium block" style="font-size:9.5pt">Disclaimer : Dokumen ini milik pasien yang bersifat rahasia,dan tidak boleh disebarluaskan</span>
+            </td>
+        </tr>
+    </table>
+</div>
 </body>
 
 </html>

@@ -98,6 +98,37 @@ class BirthCertificateCombinedReportTest extends TestCase
         }
     }
 
+    public function testAttendantNameAndRolesStayBelowTheBarcodeAndSignatureHasItsOwnAnchor()
+    {
+        $view = $this->readBackendFile('resources/views/report/registrasi/surat-keterangan-lahir.blade.php');
+        $qrColumn = strpos($view, 'class="birth-report-qr-cell"');
+        $qrCode = strpos($view, 'class="birth-report-qrcode"', $qrColumn);
+        $doctorDetails = strpos($view, 'class="birth-report-doctor-details"', $qrCode);
+        $doctorName = strpos($view, '{{ $dataLahir->dokterPenolong }}', $doctorDetails);
+        $attendantRole = strpos($view, 'Penolong Persalinan', $doctorDetails);
+        $englishRole = strpos($view, 'Attending physician', $doctorDetails);
+        $signatureCell = strpos($view, 'class="birth-report-doctor-signature-cell"', $englishRole);
+        $signatureImage = strpos($view, 'class="birth-report-doctor-signature"', $signatureCell);
+
+        $this->assertNotFalse($qrColumn);
+        $this->assertNotFalse($qrCode);
+        $this->assertNotFalse($doctorDetails);
+        $this->assertNotFalse($doctorName);
+        $this->assertNotFalse($attendantRole);
+        $this->assertNotFalse($englishRole);
+        $this->assertNotFalse($signatureCell);
+        $this->assertNotFalse($signatureImage);
+        $this->assertTrue($qrColumn < $qrCode && $qrCode < $doctorDetails);
+        $this->assertTrue($doctorName < $attendantRole && $attendantRole < $englishRole && $englishRole < $signatureCell);
+
+        $signatureCellStyles = $this->extractCssRule($view, '.birth-report-doctor-signature-cell');
+        $signatureStyles = $this->extractCssRule($view, '.birth-report-doctor-signature');
+        $this->assertMatchesRegularExpression('/height\s*:\s*3cm\s*;/i', $signatureCellStyles);
+        $this->assertMatchesRegularExpression('/vertical-align\s*:\s*top/i', $signatureCellStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*static\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/max-height\s*:\s*3cm\s*;/i', $signatureStyles);
+    }
+
     public function testTmIndexExcludesOnlyByNyBabiesWithoutAValidSep()
     {
         $indexPath = dirname(__DIR__, 3) . '/tm/index.php';
@@ -110,6 +141,14 @@ class BirthCertificateCombinedReportTest extends TestCase
         $this->assertStringContainsString("AND NOT EXISTS (\n          SELECT 1\n          FROM pemakaianasuransi_t baby_sep", $index);
         $this->assertStringContainsString("UPPER(BTRIM(baby_sep.nosep)) NOT IN ('-', 'NULL', 'N/A')", $index);
         $this->assertStringContainsString('NULLIF(BTRIM(baby_sep.nosep), \'\') IS NOT NULL', $index);
+    }
+
+    private function extractCssRule($source, $selector)
+    {
+        $quotedSelector = preg_quote($selector, '/');
+        $this->assertSame(1, preg_match('/' . $quotedSelector . '\\s*\\{([^}]*)\\}/s', $source, $matches));
+
+        return $matches[1];
     }
 
     private function readBackendFile($relativePath)

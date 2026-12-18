@@ -7,8 +7,8 @@
             <h3> {{ props.FORM_NAME }}</h3>
           </div>
           <div class="right">
-            <ButtonEmr :NOREC_EMRPASIEN="NOREC_EMRPASIEN" :COLLECTION="COLLECTION" :isLoading="isLoading" @simpan="simpan"
-              @kembaliKeun="kembaliKeun"></ButtonEmr>
+            <ButtonEmr :NOREC_EMRPASIEN="NOREC_EMRPASIEN" :COLLECTION="COLLECTION" :ID="input.id"
+              :ID_EMR="input.id" :isLoading="isLoading" @simpan="simpan" @kembaliKeun="kembaliKeun"></ButtonEmr>
           </div>
         </div>
       </div>
