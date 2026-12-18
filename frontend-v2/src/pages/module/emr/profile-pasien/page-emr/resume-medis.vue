@@ -862,18 +862,17 @@ const setView = () => {
   useViewWrapper().setPageTitle(import.meta.env.VITE_PROJECT)
   useViewWrapper().setFullWidth(true)
 }
-const loadRiwayat = () => {
-
+const loadRiwayat = async () => {
   input.value.dokterDPJP = { label: props.registrasi.dokter, value: props.registrasi.objectpegawaifk }
-  useApi().get(
-    `/emr/get-emr?nocmfk=${ID_PASIEN}&norec_pd=${props.registrasi.norec_pd}&collection=${COLLECTION.value}&emrpasienfk=${NOREC_EMRPASIEN.value}`).then((response: any) => {
-      if (response.length) {
-        input.value = response[0] //set ke inputan
-        if (NOREC_EMRPASIEN.value == '') {
-          NOREC_EMRPASIEN.value = response[0].emrpasienfk
-        }
-      }
-    })
+  const response: any = await useApi().get(
+    `/emr/get-emr?nocmfk=${ID_PASIEN}&norec_pd=${props.registrasi.norec_pd}&collection=${COLLECTION.value}&emrpasienfk=${NOREC_EMRPASIEN.value}`
+  )
+  if (response.length) {
+    input.value = response[0] //set ke inputan
+    if (NOREC_EMRPASIEN.value == '') {
+      NOREC_EMRPASIEN.value = response[0].emrpasienfk
+    }
+  }
 }
 
 
@@ -884,6 +883,16 @@ const SourceHasilLab = async () => {
     });
     sourceDataLab.value = response
   })
+}
+
+const hasProcedureData = (detail: any) => {
+  const description = String(detail?.ketTindakanDokter ?? '').trim()
+  const diagnosis = detail?.diagnosaIcd9
+  const diagnosisValue = diagnosis && typeof diagnosis === 'object'
+    ? (diagnosis.value ?? diagnosis.label)
+    : diagnosis
+
+  return description !== '' || String(diagnosisValue ?? '').trim() !== ''
 }
 
 const simpan = async () => {
@@ -915,15 +924,13 @@ const simpan = async () => {
     }
   });
 
-  input.value.detailTindakan.forEach(element => {
-    if(input.value.detailTindakan.length > 1){
-      if(!element.ketTindakanDokter && !element.diagnosaIcd9){
-        H.alert('error','1 Baris Tindakan tidak boleh kosong')
-        isLoading.value = false
-        return
-      }
-    }
-  });
+  const currentProcedureDetails = Array.isArray(input.value.detailTindakan) ? input.value.detailTindakan : []
+  const procedureDetails = currentProcedureDetails.filter(hasProcedureData)
+  if (currentProcedureDetails.length > 1 && currentProcedureDetails.some((detail: any) => !hasProcedureData(detail))) {
+    H.alert('error', '1 Baris Tindakan tidak boleh kosong')
+    isLoading.value = false
+    return
+  }
 
   if (input.value.diagnosaDokter[0].jenisDiagnosa != undefined) {
     await useApi().post(`/diagnosa/save-more-diagnosa`, { 'diagnosis': input.value.diagnosaDokter, 'noregistrasifk': props.registrasi.norec_apd }).then((response: any) => {
@@ -933,8 +940,8 @@ const simpan = async () => {
     })
   }
 
-  if (input.value.detailTindakan[0].ketTindakanDokter != undefined) {
-    await useApi().post('/diagnosa/save-more-diagnosa-ix', { 'diagnosaPerawat': input.value.detailTindakan, 'noregistrasifk': props.registrasi.norec_apd }).then((response: any) => {
+  if (procedureDetails.length > 0) {
+    await useApi().post('/diagnosa/save-more-diagnosa-ix', { 'diagnosaPerawat': procedureDetails, 'noregistrasifk': props.registrasi.norec_apd }).then((response: any) => {
       riwayatDiagnosa9()
     }).catch((e: any) => {
       console.log(e)
@@ -1221,13 +1228,17 @@ const riwayatDiagnosa10 = async () => {
 const riwayatDiagnosa9 = async () => {
   await useApi().get(
     `/diagnosa/riwayat-diagnosa-ix?nocmfk=${ID_PASIEN}&norec_pd=${props.registrasi.norec_pd}`).then((response: any) => {
-      if (response.data.length <= 0) {
-        input.value.detailTindakan = [{
-          no: 1,
-          norecDiagnosa9: '',
-        }]
+      const procedureHistory = Array.isArray(response.data) ? response.data : []
+      if (procedureHistory.length <= 0) {
+        const snapshotDetails = Array.isArray(input.value.detailTindakan) ? input.value.detailTindakan : []
+        if (!snapshotDetails.some(hasProcedureData)) {
+          input.value.detailTindakan = [{
+            no: 1,
+            norecDiagnosa9: '',
+          }]
+        }
       } else {
-        input.value.detailTindakan = response.data.map((detail: any, i: any) => {
+        input.value.detailTindakan = procedureHistory.map((detail: any, i: any) => {
           return {
             no: i + 1,
             norecDiagnosa9: detail.norec_diagnosapasien,

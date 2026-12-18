@@ -150,6 +150,46 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertSame('85.21--Eksisi lokal lesi mama', $merged[0]['diagnosaIcd9']['label']);
     }
 
+    public function testIcd9OnlyResumeSnapshotUsesItsDescriptionAsTheDoctorAction()
+    {
+        $mongoDetails = [
+            (object) [
+                'ketTindakanDokter' => '',
+                'diagnosaIcd9' => (object) [
+                    'label' => '85.21--Eksisi lokal lesi mama',
+                    'value' => 8521,
+                ],
+            ],
+        ];
+
+        $merged = ResumeMedisReportData::mergeProcedureRows($mongoDetails, []);
+
+        $this->assertCount(1, $merged);
+        $this->assertSame('Eksisi lokal lesi mama', $merged[0]['ketTindakanDokter']);
+        $this->assertSame('85.21--Eksisi lokal lesi mama', $merged[0]['diagnosaIcd9']['label']);
+        $this->assertSame(8521, $merged[0]['diagnosaIcd9']['value']);
+    }
+
+    public function testResumePageSavesIcd9OnlyActionsAndHistoryKeepsFreeTextRows()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $resumePage = file_get_contents($repositoryRoot . '/frontend-v2/src/pages/module/emr/profile-pasien/page-emr/resume-medis.vue');
+        $diagnosisController = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/InputDiagnosaCtrl.php');
+
+        $this->assertNotFalse($resumePage);
+        $this->assertNotFalse($diagnosisController);
+        $this->assertStringContainsString('const procedureDetails = currentProcedureDetails.filter(hasProcedureData)', $resumePage);
+        $this->assertStringContainsString('if (procedureDetails.length > 0)', $resumePage);
+        $this->assertStringContainsString('const loadRiwayat = async () =>', $resumePage);
+
+        $historyStart = strpos($diagnosisController, 'public function riwayatDiagnosaIX(Request $request)');
+        $historyEnd = strpos($diagnosisController, 'public function riwayatDiagnosaO(Request $request)', $historyStart);
+        $this->assertNotFalse($historyStart);
+        $this->assertNotFalse($historyEnd);
+        $historyMethod = substr($diagnosisController, $historyStart, $historyEnd - $historyStart);
+        $this->assertStringContainsString("->leftjoin('diagnosatindakan_m as dt'", $historyMethod);
+    }
+
     public function testTherapyIsLeftAlignedAndResumeDatesUseTheExactRegistration()
     {
         $repositoryRoot = dirname(__DIR__, 3);

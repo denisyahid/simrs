@@ -52,21 +52,18 @@ class ResumeMedisReportData
      */
     public static function mergeProcedureRows($existingDetails, $rows)
     {
-        $existingDetails = array_values(self::toArray($existingDetails));
+        $existingDetails = self::normalizeProcedureDetails($existingDetails);
         $databaseDetails = self::mapProcedureRows($rows);
         if (!$databaseDetails) {
-            return $existingDetails;
+            return self::fillMissingProcedureDescriptions($existingDetails);
         }
         if (!$existingDetails) {
-            return $databaseDetails;
+            return self::fillMissingProcedureDescriptions($databaseDetails);
         }
 
         $merged = [];
         $consumedDatabaseRows = [];
         foreach ($existingDetails as $existingDetail) {
-            if (is_object($existingDetail)) {
-                $existingDetail = self::toArray($existingDetail);
-            }
             if (!is_array($existingDetail)) {
                 $merged[] = $existingDetail;
                 continue;
@@ -98,7 +95,55 @@ class ResumeMedisReportData
             }
         }
 
-        return $merged;
+        return self::fillMissingProcedureDescriptions($merged);
+    }
+
+    /** Normalize Mongo document rows and their nested ICD-9 selection for report templates. */
+    private static function normalizeProcedureDetails($details)
+    {
+        $details = array_values(self::toArray($details));
+        foreach ($details as $index => $detail) {
+            if (is_object($detail)) {
+                $detail = self::toArray($detail);
+            }
+            if (is_array($detail) && isset($detail['diagnosaIcd9']) && is_object($detail['diagnosaIcd9'])) {
+                $detail['diagnosaIcd9'] = self::toArray($detail['diagnosaIcd9']);
+            }
+            $details[$index] = $detail;
+        }
+
+        return $details;
+    }
+
+    /**
+     * A resume snapshot may contain only the selected ICD-9 action. Use its
+     * readable diagnosis name when neither SQL nor the snapshot has free text.
+     */
+    private static function fillMissingProcedureDescriptions($details)
+    {
+        foreach ($details as $index => $detail) {
+            if (!is_array($detail)
+                || trim((string) ($detail['ketTindakanDokter'] ?? '')) !== '') {
+                continue;
+            }
+
+            $diagnosis = self::toArray($detail['diagnosaIcd9'] ?? []);
+            $label = trim((string) ($diagnosis['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+
+            $labelParts = explode('--', $label, 2);
+            $description = trim((string) ($labelParts[1] ?? ''));
+            if ($description === '') {
+                $description = trim((string) ($labelParts[0] ?? ''));
+            }
+            if ($description !== '') {
+                $details[$index]['ketTindakanDokter'] = $description;
+            }
+        }
+
+        return $details;
     }
 
     /**
