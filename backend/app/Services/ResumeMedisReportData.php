@@ -9,18 +9,17 @@ class ResumeMedisReportData
      * snapshot embedded in the Mongo EMR document. The snapshot is intentionally
      * left unchanged by saveEMR() when an existing form is edited.
      */
-    public static function withAuthoritativeRegistrationDates(array $data, $registration)
+    public static function withAuthoritativeRegistrationDates($data, $registration)
     {
         if (empty($registration)) {
             return $data;
         }
 
-        if (!isset($data['registrasi']) || !is_array($data['registrasi'])) {
-            $data['registrasi'] = [];
-        }
-
-        $data['registrasi']['tglregistrasi'] = $registration->tglregistrasi ?? null;
-        $data['registrasi']['tglpulang'] = $registration->tglpulang ?? null;
+        $data = self::toArray($data);
+        $registrationSnapshot = self::toArray($data['registrasi'] ?? []);
+        $registrationSnapshot['tglregistrasi'] = $registration->tglregistrasi ?? null;
+        $registrationSnapshot['tglpulang'] = $registration->tglpulang ?? null;
+        $data['registrasi'] = $registrationSnapshot;
 
         return $data;
     }
@@ -47,8 +46,65 @@ class ResumeMedisReportData
     }
 
     /**
-     * Adapt the normalized SQL procedure rows to the shape used by the EMR
-     * report template when the Mongo resume snapshot has no saved procedures.
+     * Merge normalized SQL procedure rows with the Mongo resume snapshot.
+     * SQL contains the saved free-text description (for example, "Eksisi") and
+     * can fill an incomplete Mongo row that only retained its ICD-9 selection.
+     */
+    public static function mergeProcedureRows($existingDetails, $rows)
+    {
+        $existingDetails = array_values(self::toArray($existingDetails));
+        $databaseDetails = self::mapProcedureRows($rows);
+        if (!$databaseDetails) {
+            return $existingDetails;
+        }
+        if (!$existingDetails) {
+            return $databaseDetails;
+        }
+
+        $merged = [];
+        $consumedDatabaseRows = [];
+        foreach ($existingDetails as $existingDetail) {
+            if (is_object($existingDetail)) {
+                $existingDetail = self::toArray($existingDetail);
+            }
+            if (!is_array($existingDetail)) {
+                $merged[] = $existingDetail;
+                continue;
+            }
+
+            foreach ($databaseDetails as $databaseIndex => $databaseDetail) {
+                if (isset($consumedDatabaseRows[$databaseIndex])
+                    || !self::procedureRowsMatch($existingDetail, $databaseDetail)) {
+                    continue;
+                }
+
+                if (trim((string) ($existingDetail['ketTindakanDokter'] ?? '')) === '') {
+                    $existingDetail['ketTindakanDokter'] = $databaseDetail['ketTindakanDokter'] ?? '';
+                }
+                if (empty($existingDetail['diagnosaIcd9']['label'])
+                    && !empty($databaseDetail['diagnosaIcd9']['label'])) {
+                    $existingDetail['diagnosaIcd9'] = $databaseDetail['diagnosaIcd9'];
+                }
+                $consumedDatabaseRows[$databaseIndex] = true;
+                break;
+            }
+
+            $merged[] = $existingDetail;
+        }
+
+        foreach ($databaseDetails as $databaseIndex => $databaseDetail) {
+            if (!isset($consumedDatabaseRows[$databaseIndex])) {
+                $merged[] = $databaseDetail;
+            }
+        }
+
+        return $merged;
+    }
+
+    /**
+     * Adapt normalized SQL procedure rows to the shape used by the EMR report.
+     * If the free-text action is empty, the master procedure name is still a
+     * meaningful doctor-action description and should not be hidden under ICD-9.
      */
     public static function mapProcedureRows($rows)
     {
@@ -64,13 +120,20 @@ class ResumeMedisReportData
                 continue;
             }
 
+            if ($description === '') {
+                $description = $name !== '' ? $name : $code;
+            }
+
             $detail = [
                 'ketTindakanDokter' => $description,
             ];
 
             if ($code !== '' || $name !== '') {
+                $label = $code !== '' && $name !== ''
+                    ? $code . '--' . $name
+                    : ($code !== '' ? $code : $name);
                 $detail['diagnosaIcd9'] = [
-                    'label' => $code . '--' . $name,
+                    'label' => $label,
                 ];
             }
 
@@ -78,5 +141,42 @@ class ResumeMedisReportData
         }
 
         return $details;
+    }
+
+    private static function procedureRowsMatch(array $left, array $right)
+    {
+        $leftLabel = self::normalizeProcedureText($left['diagnosaIcd9']['label'] ?? '');
+        $rightLabel = self::normalizeProcedureText($right['diagnosaIcd9']['label'] ?? '');
+        if ($leftLabel !== '' && $rightLabel !== '') {
+            return $leftLabel === $rightLabel;
+        }
+
+        $leftDescription = self::normalizeProcedureText($left['ketTindakanDokter'] ?? '');
+        $rightDescription = self::normalizeProcedureText($right['ketTindakanDokter'] ?? '');
+
+        return $leftDescription !== '' && $leftDescription === $rightDescription;
+    }
+
+    private static function normalizeProcedureText($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '') {
+            return '';
+        }
+
+        return strtolower(preg_replace('/\s+/u', ' ', $value));
+    }
+
+    private static function toArray($value)
+    {
+        if (is_array($value)) {
+            return $value;
+        }
+
+        if ($value instanceof \Traversable) {
+            return iterator_to_array($value, true);
+        }
+
+        return is_object($value) ? get_object_vars($value) : [];
     }
 }

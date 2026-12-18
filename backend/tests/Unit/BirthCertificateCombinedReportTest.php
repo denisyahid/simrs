@@ -98,35 +98,42 @@ class BirthCertificateCombinedReportTest extends TestCase
         }
     }
 
-    public function testAttendantNameAndRolesStayBelowTheBarcodeAndSignatureHasItsOwnAnchor()
+    public function testDoctorSignatureOverlaysAboutThirtyPercentOfTheBarcodeAndNamesStayBelow()
     {
         $view = $this->readBackendFile('resources/views/report/registrasi/surat-keterangan-lahir.blade.php');
         $qrColumn = strpos($view, 'class="birth-report-qr-cell"');
-        $qrCode = strpos($view, 'class="birth-report-qrcode"', $qrColumn);
-        $doctorDetails = strpos($view, 'class="birth-report-doctor-details"', $qrCode);
+        $qrLayout = strpos($view, 'class="birth-report-qr-layout"', $qrColumn);
+        $qrCode = strpos($view, 'class="birth-report-qrcode"', $qrLayout);
+        $signatureImage = strpos($view, 'class="birth-report-doctor-signature"', $qrCode);
+        $doctorDetails = strpos($view, 'class="birth-report-doctor-details"', $signatureImage);
         $doctorName = strpos($view, '{{ $dataLahir->dokterPenolong }}', $doctorDetails);
         $attendantRole = strpos($view, 'Penolong Persalinan', $doctorDetails);
         $englishRole = strpos($view, 'Attending physician', $doctorDetails);
-        $signatureCell = strpos($view, 'class="birth-report-doctor-signature-cell"', $englishRole);
-        $signatureImage = strpos($view, 'class="birth-report-doctor-signature"', $signatureCell);
 
         $this->assertNotFalse($qrColumn);
+        $this->assertNotFalse($qrLayout);
         $this->assertNotFalse($qrCode);
+        $this->assertNotFalse($signatureImage);
         $this->assertNotFalse($doctorDetails);
         $this->assertNotFalse($doctorName);
         $this->assertNotFalse($attendantRole);
         $this->assertNotFalse($englishRole);
-        $this->assertNotFalse($signatureCell);
-        $this->assertNotFalse($signatureImage);
-        $this->assertTrue($qrColumn < $qrCode && $qrCode < $doctorDetails);
-        $this->assertTrue($doctorName < $attendantRole && $attendantRole < $englishRole && $englishRole < $signatureCell);
+        $this->assertTrue($qrColumn < $qrLayout && $qrLayout < $qrCode && $qrCode < $signatureImage);
+        $this->assertTrue($signatureImage < $doctorDetails && $doctorName < $attendantRole && $attendantRole < $englishRole);
+        $this->assertStringContainsString('class="birth-report-signature-spacer"', $view);
+        $this->assertStringNotContainsString('birth-report-doctor-signature-cell', $view);
 
-        $signatureCellStyles = $this->extractCssRule($view, '.birth-report-doctor-signature-cell');
+        $qrLayoutStyles = $this->extractCssRule($view, '.birth-report-qr-layout');
+        $qrCodeStyles = $this->extractCssRule($view, '.birth-report-qrcode');
         $signatureStyles = $this->extractCssRule($view, '.birth-report-doctor-signature');
-        $this->assertMatchesRegularExpression('/height\s*:\s*3cm\s*;/i', $signatureCellStyles);
-        $this->assertMatchesRegularExpression('/vertical-align\s*:\s*top/i', $signatureCellStyles);
-        $this->assertMatchesRegularExpression('/position\s*:\s*static\s*;/i', $signatureStyles);
-        $this->assertMatchesRegularExpression('/max-height\s*:\s*3cm\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*relative\s*;/i', $qrLayoutStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*100px\s*;/i', $qrLayoutStyles);
+        $this->assertMatchesRegularExpression('/height\s*:\s*100px\s*;/i', $qrLayoutStyles);
+        $this->assertMatchesRegularExpression('/width\s*:\s*100px\s*;/i', $qrCodeStyles);
+        $this->assertMatchesRegularExpression('/position\s*:\s*absolute\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/left\s*:\s*70px\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/top\s*:\s*34px\s*;/i', $signatureStyles);
+        $this->assertMatchesRegularExpression('/max-height\s*:\s*46pt\s*;/i', $signatureStyles);
     }
 
     public function testTmIndexExcludesOnlyByNyBabiesWithoutAValidSep()

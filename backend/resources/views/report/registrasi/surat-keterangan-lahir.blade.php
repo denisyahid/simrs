@@ -79,11 +79,27 @@
         line-height: 1.1;
     }
 
+    .birth-report-qr-cell {
+        overflow: visible;
+    }
+
+    .birth-report-qr-layout {
+        position: relative;
+        width: 100px;
+        height: 100px;
+        margin: 0 auto;
+        overflow: visible;
+    }
+
     .birth-report-qrcode {
         display: block;
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        left: 0;
         width: 100px;
-        height: auto;
-        margin: 0 auto;
+        height: 100px;
+        margin: 0;
     }
 
     .birth-report-doctor-details {
@@ -98,19 +114,22 @@
         display: block;
     }
 
-    .birth-report-doctor-signature-cell {
-        height: 3cm;
-        vertical-align: top !important;
-    }
-
+    /* Start at 70% of the 100px QR width: the signature overlays about 30% of the barcode. */
     .birth-report-doctor-signature {
         display: block;
-        position: static;
+        position: absolute;
+        z-index: 2;
+        top: 34px;
+        left: 70px;
         width: auto;
         height: auto;
         max-width: 64pt;
-        max-height: 3cm;
-        margin: 0 auto;
+        max-height: 46pt;
+        margin: 0;
+    }
+
+    .birth-report-signature-spacer {
+        height: 0;
     }
     </style>
 </head>
@@ -595,22 +614,23 @@
                                 <table cellspacing="0" cellpadding="0" border="0" class="birth-report-signature-layout">
                                     <tr>
                                         <td class="birth-report-qr-cell">
-                                            <img class="birth-report-qrcode"
-                                                src="data:image/svg+xml;base64,{{ $qrcode }}" border="0"
-                                                alt="QR code verifikasi surat kelahiran">
+                                            <div class="birth-report-qr-layout">
+                                                <img class="birth-report-qrcode"
+                                                    src="data:image/svg+xml;base64,{{ $qrcode }}" border="0"
+                                                    alt="QR code verifikasi surat kelahiran">
+                                                @if (!empty($doctorSignatureImage))
+                                                    <img class="birth-report-doctor-signature"
+                                                        src="{{ $doctorSignatureImage }}"
+                                                        alt="Tanda tangan dokter penolong">
+                                                @endif
+                                            </div>
                                             <div class="birth-report-doctor-details">
                                                 <span>{{ $dataLahir->dokterPenolong }}</span>
                                                 <span>Penolong Persalinan</span>
                                                 <span><i>Attending physician</i></span>
                                             </div>
                                         </td>
-                                        <td class="birth-report-doctor-signature-cell">
-                                            @if (!empty($doctorSignatureImage))
-                                                <img class="birth-report-doctor-signature"
-                                                    src="{{ $doctorSignatureImage }}"
-                                                    alt="Tanda tangan dokter penolong">
-                                            @endif
-                                        </td>
+                                        <td class="birth-report-signature-spacer"></td>
                                     </tr>
                                 </table>
                             </td>

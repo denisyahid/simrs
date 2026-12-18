@@ -1078,6 +1078,9 @@ class BillingCtrl extends Controller
             ->where('pd.statusenabled', true)
             ->where('pd.kdprofile', $this->kdProfile)
             ->where('pd.noregistrasi', $r['noregistrasi'])
+            ->when($r->filled('norec_pd'), function ($query) use ($r) {
+                $query->where('pd.norec', $r->input('norec_pd'));
+            })
             ->first();
 
         $data =  DB::table('pelayananpasien_t as pp')
@@ -1145,6 +1148,10 @@ class BillingCtrl extends Controller
             ->where('pp.statusenabled', true)
             ->where('pp.kdprofile', $this->kdProfile)
             ->where('pd.noregistrasi', $r['noregistrasi'])
+            ->where('pd.kdprofile', $this->kdProfile)
+            ->when($r->filled('norec_pd'), function ($query) use ($r) {
+                $query->where('pd.norec', $r->input('norec_pd'));
+            })
             ->orderBy('prd.namaproduk', 'ASC')
             ->where('pp.hargasatuan', '>', 0)
             ->where('pp.jumlah', '>', 0)

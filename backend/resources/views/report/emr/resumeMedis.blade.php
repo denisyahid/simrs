@@ -226,7 +226,7 @@
     if (is_array($procedureRows)) {
         foreach ($procedureRows as $procedure) {
             $doctorDescription = trim((string) ($procedure['ketTindakanDokter'] ?? ''));
-            if ($doctorDescription !== '') {
+            if ($doctorDescription !== '' && !in_array($doctorDescription, $tindakanDokter, true)) {
                 $tindakanDokter[] = $doctorDescription;
             }
 
@@ -366,7 +366,7 @@
         <tr>
             <td width="25%" class="label-top"><span class="normal medium block">Terapi pengobatan selama di rumah sakit</span></td>
             <td width="2%" class="label-top"><span class="normal medium">:</span></td>
-            <td class="label-top" style="white-space:pre-wrap;text-align:justify">{{ $data['terapi'] ?? '' }}</td>
+            <td class="label-top" style="white-space:pre-wrap;text-align:left;padding-left:2px">{{ $data['terapi'] ?? '' }}</td>
         </tr>
     </table>
     <hr>
