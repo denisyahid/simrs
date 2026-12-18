@@ -611,6 +611,19 @@ LEFT JOIN (
 ) cb ON cb.nosbmfk = pd.nostruklastfk
 LEFT JOIN diagnosa_cte diag ON diag.noregistrasifk = pd.norec
 WHERE pd.statusenabled = true
+  AND NOT (
+      ps.isbayi IS TRUE
+      AND COALESCE(ps.namapasien, '') ILIKE '%By Ny%'
+      AND NOT EXISTS (
+          SELECT 1
+          FROM pemakaianasuransi_t baby_sep
+          WHERE baby_sep.noregistrasifk = pd.norec
+            AND baby_sep.kdprofile = pd.kdprofile
+            AND baby_sep.statusenabled = true
+            AND NULLIF(BTRIM(baby_sep.nosep), '') IS NOT NULL
+            AND UPPER(BTRIM(baby_sep.nosep)) NOT IN ('-', 'NULL', 'N/A')
+      )
+  )
 ";
 
 $params = [];

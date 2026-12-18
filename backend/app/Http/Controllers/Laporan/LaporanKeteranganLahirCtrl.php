@@ -8,6 +8,7 @@ use App\Services\MonochromeReportImage;
 use App\Services\ReportImageDataUri;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Cache;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 use App\Models\Transaksi\KeteranganLahir;
@@ -369,31 +370,18 @@ class LaporanKeteranganLahirCtrl extends Controller
         //new
         $dataLahirQuery = DB::table("keteranganlahir_t as kl")
             ->select(
-                "kl.normIbu",
                 "kl.norec",
-                "kl.namaanak",
-                "kl.namasuami",
-                "kl.noregistrasifk",
-                "kl.norm",
                 "kl.berat",
                 "kl.tinggi",
                 "kl.tanggal",
                 "kl.created_at",
                 "kl.noskl",
                 "kl.dokterPenolong",
-                "apd.noregistrasi as nomorregistrasi",
-                "apdd.objectpegawaifk",
-                "pg.namalengkap as dokter",
-                "apd.tglpulang",
-                "apd.tglcetak",
-                "p.namaibu",
-                "ibu.alamatlengkap",
-                "p.alamatrmh",
-                "ibu.tgllahir as tgllahiribu",
                 "p.namapasien as namaanak",
-                "ibu.namapasien as namaibuuk",
-                "p.nocmfkibu",
                 "jk.jeniskelamin",
+                "ibu.alamatlengkap",
+                "ibu.tgllahir as tgllahiribu",
+                "ibu.namapasien as namaibuuk",
                 "ibu.noidentitas",
                 "alibu.alamatlengkap as alamat_normibu",
                 "forRealIbu.namapasien as namaibuForReal",
@@ -402,13 +390,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                 "alforRealIbu.alamatlengkap as alamatIbuForReal"
             )
             ->leftJoin("pasien_m as p", "p.id", "kl.nocmfk")
-            ->leftJoin("keteranganlahir_t as woilah", "woilah.normIbu", "p.nocm")
-            ->leftJoin("pasiendaftar_t as pd", "pd.nocmfk", "kl.nocmfk")
-            ->leftJoin("antrianpasiendiperiksa_t as apdd", "apdd.noregistrasi", "kl.noregistrasifk")
-            ->leftJoin("pegawai_m as pg", "pg.id", "apdd.objectpegawaifk")
             ->join("jeniskelamin_m as jk", "jk.id", "kl.objekjeniskelaminfk")
-            ->leftJoin("pasiendaftar_t as apd", "apd.noregistrasi", "kl.noregistrasifk")
-            ->leftJoin("alamat_m as al", "al.nocmfk", "p.id")
             ->leftJoin("pasien_m as ibu", "ibu.nocm", "p.nocmfkibu")
             ->leftJoin("alamat_m as alibu", "alibu.nocmfk", "ibu.id")
             ->leftJoin("pasien_m as forRealIbu", "forRealIbu.nocm", "kl.normIbu")
@@ -437,13 +419,18 @@ class LaporanKeteranganLahirCtrl extends Controller
             abort(404, 'Surat keterangan lahir tidak ditemukan.');
         }
 
-        $logoImage = 'img/logo-rs.png';
-        $background = '';
         if ($dataLahir->jeniskelamin === 'Laki-laki') {
-            $background = 'img/skl-lakik.png';
+            $backgroundAsset = $monochrome
+                ? 'img/skl-lakik-report-bw.jpg'
+                : 'img/skl-lakik-report.jpg';
         } else {
-            $background = 'img/skl-cewek.png';
+            $backgroundAsset = $monochrome
+                ? 'img/skl-cewek-report-bw.jpg'
+                : 'img/skl-cewek-report.jpg';
         }
+        $logoAsset = $monochrome ? 'img/logo-rs-report-bw.png' : 'img/logo-rs-report.png';
+        $background = ReportImageDataUri::fromPath(public_path($backgroundAsset));
+        $logoImage = ReportImageDataUri::fromPath(public_path($logoAsset));
 
 
 
@@ -460,18 +447,11 @@ class LaporanKeteranganLahirCtrl extends Controller
         $key = route('dokumen.signature.pg', ['key' => base64_encode($dataLahir->norec)]);
         $qrcode = base64_encode(
             QrCode::format('svg')
-                ->size(200)
+                ->size(120)
                 ->errorCorrection('H')
                 ->generate($key)
         );
-        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir);
-        if ($monochrome) {
-            $background = MonochromeReportImage::asDataUri(public_path($background), 1400);
-            $logoImage = MonochromeReportImage::asDataUri(public_path($logoImage), 400);
-            if (!empty($doctorSignatureImage)) {
-                $doctorSignatureImage = MonochromeReportImage::asDataUri($doctorSignatureImage, 420);
-            }
-        }
+        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir, $monochrome);
 
         // Formatting dates
         $tgllahiranak = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
@@ -485,6 +465,7 @@ class LaporanKeteranganLahirCtrl extends Controller
         $blade = 'report.registrasi.surat-keterangan-lahir';
         if (true) { // Default to PDF
             $pdf = App::make('dompdf.wrapper');
+            $pdf->setOptions(['isRemoteEnabled' => false]);
             $pdf->loadView(
                 $blade,
                 [
@@ -508,34 +489,21 @@ class LaporanKeteranganLahirCtrl extends Controller
     public function cetakKelahiranKlaim(Request $r)
     {
         set_time_limit(120);
-        //new
+        $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $dataLahir = DB::table("keteranganlahir_t as kl")
             ->select(
-                "kl.normIbu",
                 "kl.norec",
-                "kl.namaanak",
-                "kl.namasuami",
-                "kl.noregistrasifk",
-                "kl.norm",
                 "kl.berat",
                 "kl.tinggi",
                 "kl.tanggal",
                 "kl.created_at",
                 "kl.noskl",
                 "kl.dokterPenolong",
-                "apd.noregistrasi as nomorregistrasi",
-                "apdd.objectpegawaifk",
-                "pg.namalengkap as dokter",
-                "apd.tglpulang",
-                "apd.tglcetak",
-                "p.namaibu",
-                "ibu.alamatlengkap",
-                "p.alamatrmh",
-                "ibu.tgllahir as tgllahiribu",
                 "p.namapasien as namaanak",
-                "ibu.namapasien as namaibuuk",
-                "p.nocmfkibu",
                 "jk.jeniskelamin",
+                "ibu.alamatlengkap",
+                "ibu.tgllahir as tgllahiribu",
+                "ibu.namapasien as namaibuuk",
                 "ibu.noidentitas",
                 "alibu.alamatlengkap as alamat_normibu",
                 "forRealIbu.namapasien as namaibuForReal",
@@ -544,13 +512,7 @@ class LaporanKeteranganLahirCtrl extends Controller
                 "alforRealIbu.alamatlengkap as alamatIbuForReal"
             )
             ->leftJoin("pasien_m as p", "p.id", "kl.nocmfk")
-            ->leftJoin("keteranganlahir_t as woilah", "woilah.normIbu", "p.nocm")
-            ->leftJoin("pasiendaftar_t as pd", "pd.nocmfk", "kl.nocmfk")
-            ->leftJoin("antrianpasiendiperiksa_t as apdd", "apdd.noregistrasi", "kl.noregistrasifk")
-            ->leftJoin("pegawai_m as pg", "pg.id", "apdd.objectpegawaifk")
             ->join("jeniskelamin_m as jk", "jk.id", "kl.objekjeniskelaminfk")
-            ->leftJoin("pasiendaftar_t as apd", "apd.noregistrasi", "kl.noregistrasifk")
-            ->leftJoin("alamat_m as al", "al.nocmfk", "p.id")
             ->leftJoin("pasien_m as ibu", "ibu.nocm", "p.nocmfkibu")
             ->leftJoin("alamat_m as alibu", "alibu.nocmfk", "ibu.id")
             ->leftJoin("pasien_m as forRealIbu", "forRealIbu.nocm", "kl.normIbu")
@@ -558,47 +520,42 @@ class LaporanKeteranganLahirCtrl extends Controller
             ->where("kl.noregistrasifk", $r->get("noregistrasi"))
             ->first();
 
-
-        $background = '';
-        if ($dataLahir->jeniskelamin === 'Laki-laki') {
-            $background = 'img/skl-lakik.png';
-        } else {
-            $background = 'img/skl-cewek.png';
+        if (empty($dataLahir)) {
+            abort(404, 'Surat keterangan lahir tidak ditemukan.');
         }
 
-
-
-        $dataIbu = DB::table("pasien_m as ps")
-            ->select('ps.*', 'alm.alamatlengkap')
-            ->leftJoin('alamat_m as alm', 'alm.nocmfk', 'ps.id')
-            ->leftJoin('keteranganlahir_t as kl', 'kl.normIbu', 'ps.nocm')
-            ->first();
+        if ($dataLahir->jeniskelamin === 'Laki-laki') {
+            $backgroundAsset = $monochrome
+                ? 'img/skl-lakik-report-bw.jpg'
+                : 'img/skl-lakik-report.jpg';
+        } else {
+            $backgroundAsset = $monochrome
+                ? 'img/skl-cewek-report-bw.jpg'
+                : 'img/skl-cewek-report.jpg';
+        }
+        $background = ReportImageDataUri::fromPath(public_path($backgroundAsset));
+        $logoAsset = $monochrome ? 'img/logo-rs-report-bw.png' : 'img/logo-rs-report.png';
+        $logoImage = ReportImageDataUri::fromPath(public_path($logoAsset));
 
         $profile = Profile::find($this->kdProfile);
         $pageWidth = 950;
-
-        // Generate QR Code
         $key = route('dokumen.signature.pg', ['key' => base64_encode($dataLahir->norec)]);
         $qrcode = base64_encode(
             QrCode::format('svg')
-                ->size(200)
+                ->size(120)
                 ->errorCorrection('H')
                 ->generate($key)
         );
-        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir);
+        $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir, $monochrome);
 
-        // Formatting dates
-        $tgllahiranak = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
-        $hari = $this->hari_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
-        $tglcetak = $this->tanggal_indonesia(date("Y-m-d", strtotime($dataLahir->created_at)));
-
-        $dataLahir->hariindo = $hari;
-        $dataLahir->tglindo = $tgllahiranak;
-        $dataLahir->tglcetakindo = $tglcetak;
+        $dataLahir->hariindo = $this->hari_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
+        $dataLahir->tglindo = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
+        $dataLahir->tglcetakindo = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->created_at)));
 
         $blade = 'report.registrasi.surat-keterangan-lahir';
         if (true) { // Default to PDF
             $pdf = App::make('dompdf.wrapper');
+            $pdf->setOptions(['isRemoteEnabled' => false]);
             $pdf->loadView(
                 $blade,
                 [
@@ -606,10 +563,9 @@ class LaporanKeteranganLahirCtrl extends Controller
                     'print' => false,
                     'qrcode' => $qrcode,
                     'doctorSignatureImage' => $doctorSignatureImage,
-                    'dataIbu' => $dataIbu,
                     'dataLahir' => $dataLahir,
                     'background' => $background,
-                    'logoImage' => 'img/logo-rs.png'
+                    'logoImage' => $logoImage
                 ]
             );
             $pdf->setPaper('A4', 'portrait');
@@ -619,26 +575,28 @@ class LaporanKeteranganLahirCtrl extends Controller
         return view($blade, compact('pageWidth'));
     }
 
-
-    private function resolveBirthAttendantSignature($dataLahir)
+    private function resolveBirthAttendantSignature($dataLahir, $monochrome = false)
     {
         $doctorName = trim((string) ($dataLahir->dokterPenolong ?? ''));
-        $pegawaiId = null;
+        if ($doctorName === '') {
+            return '';
+        }
 
-        if ($doctorName !== '') {
+        $profileId = (int) $this->kdProfile;
+        $cacheKey = 'birth-report.signature.' . $profileId . '.' . sha1($doctorName);
+        $signatureImage = Cache::remember($cacheKey . '.color', now()->addHours(6), function () use ($doctorName, $profileId) {
             $pegawaiId = DB::table('pegawai_m')
                 ->where('namalengkap', $doctorName)
                 ->where('statusenabled', true)
-                ->where('kdprofile', (int) $this->kdProfile)
+                ->where('kdprofile', $profileId)
                 ->value('id');
-        }
 
-        if ($doctorName !== '') {
+            $signatureImage = null;
             try {
                 $signatureQuery = DB::connection('mongodb')
                     ->table('TandaTangan')
                     ->where('statusenabled', true)
-                    ->where('kdprofile', (int) $this->kdProfile);
+                    ->where('kdprofile', $profileId);
 
                 if (!empty($pegawaiId)) {
                     $signatureQuery->where('pegawaifk', (int) $pegawaiId);
@@ -647,20 +605,45 @@ class LaporanKeteranganLahirCtrl extends Controller
                 }
 
                 $signatureRecord = $signatureQuery->first();
-                $signatureImage = is_array($signatureRecord)
+                $storedSignature = is_array($signatureRecord)
                     ? ($signatureRecord['ttd'] ?? null)
                     : (is_object($signatureRecord) ? ($signatureRecord->ttd ?? null) : null);
 
-                if (is_string($signatureImage)
-                    && preg_match('#^data:image/(?:png|jpe?g);base64,#i', trim($signatureImage))) {
-                    return trim($signatureImage);
+                if (is_string($storedSignature)
+                    && preg_match('#^data:image/(?:png|jpe?g);base64,#i', trim($storedSignature))) {
+                    $signatureImage = trim($storedSignature);
                 }
             } catch (Exception $exception) {
                 // Keep the birth report printable when signature storage is unavailable.
             }
+
+            if (empty($signatureImage)) {
+                $signatureImage = ReportImageDataUri::fromPath(DoctorSignatureImage::forName($doctorName));
+            }
+            if (!is_string($signatureImage) || trim($signatureImage) === '') {
+                return '';
+            }
+
+            try {
+                return ReportImageDataUri::optimize($signatureImage, 260) ?: $signatureImage;
+            } catch (\Throwable $exception) {
+                // Preserve the certificate if the optional image optimizer is unavailable.
+                return $signatureImage;
+            }
+        });
+
+        if (!is_string($signatureImage) || trim($signatureImage) === '' || !$monochrome) {
+            return $signatureImage;
         }
 
-        return ReportImageDataUri::fromPath(DoctorSignatureImage::forName($doctorName));
+        return Cache::remember($cacheKey . '.monochrome', now()->addHours(6), function () use ($signatureImage) {
+            try {
+                return MonochromeReportImage::asDataUri($signatureImage, 260) ?: $signatureImage;
+            } catch (\Throwable $exception) {
+                // Preserve the certificate if monochrome image processing is unavailable.
+                return $signatureImage;
+            }
+        });
     }
 
     public function getPasienIstri(Request $req)
