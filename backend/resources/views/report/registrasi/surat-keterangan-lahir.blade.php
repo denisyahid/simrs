@@ -68,8 +68,8 @@
 
     .birth-report-doctor-signature {
         display: block;
-        max-width: 140px;
-        max-height: 72px;
+        max-width: 90px;
+        max-height: 45px;
         margin: 0 auto;
     }
 </style>
@@ -88,7 +88,7 @@
                         </tr> --}}
                         <tr>
                             <p style="text-align: center;">
-                                <img alt="" src="img/logo-rs.png" border="0"
+                                <img alt="" src="{{ $logoImage ?? 'img/logo-rs.png' }}" border="0"
                                     style="width: 70px; text-align:center;" alt="">
                             </p>
                         </tr>
