@@ -74,6 +74,28 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringNotContainsString("date('d/m/Y h:m:s'", $view);
     }
 
+    public function testResumeTemplateUsesReferenceTypographyBordersAndAnEmbeddedSignatureImage()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+
+        $this->assertNotFalse($view);
+        $this->assertNotFalse($controller);
+        $this->assertStringContainsString("font-family: 'Times New Roman', Times, serif;", $view);
+        $this->assertStringContainsString('font-size: 10.5pt;', $view);
+        $this->assertStringContainsString('font-size: 12pt;', $view);
+        $this->assertStringContainsString('font-size: 15pt;', $view);
+        $this->assertStringContainsString('class="resume-header"', $view);
+        $this->assertStringContainsString('class="section-table"', $view);
+        $this->assertStringContainsString('class="diagnosis-table"', $view);
+        $this->assertStringContainsString('class="procedure-table"', $view);
+        $this->assertStringContainsString('src="data:image/png;base64, {{ $tte }}"', $view);
+        $this->assertStringContainsString('class="doctor-signature-qr"', $view);
+        $this->assertStringContainsString('alt="Kode QR tanda tangan elektronik dokter"', $view);
+        $this->assertStringContainsString("\$canvasPNG->setSize(\$collection === 'resumeMedis' ? 140 : 130);", $controller);
+    }
+
     public function testResumePrintPassesTheLoadedMongoRecordIdToTheGenericReport()
     {
         $repositoryRoot = dirname(__DIR__, 3);
