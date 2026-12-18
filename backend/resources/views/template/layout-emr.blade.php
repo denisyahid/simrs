@@ -13,6 +13,7 @@
             }
         </style>
     @endif
+    @include('template.report-checkbox-reset')
 </head>
 
 <body>

@@ -23,6 +23,34 @@ class NewbornShkBillingTest extends TestCase
         $this->assertStringContainsString('DATE(baby_pd.tglpulang) = DATE(pd.tglpulang)', $tmSource);
     }
 
+    public function testTmPatientSearchClearsDateFiltersAndSearchesAllPeriods()
+    {
+        $tmPath = dirname(__DIR__, 3) . '/tm/index.php';
+        $tmSource = file_get_contents($tmPath);
+        $this->assertNotFalse($tmSource);
+
+        $this->assertStringContainsString('$searchAllPeriods = $search !== \'\';', $tmSource);
+        $this->assertStringContainsString('$tgl_awal = \'\';', $tmSource);
+        $this->assertStringContainsString('$tgl_akhir = \'\';', $tmSource);
+        $this->assertStringContainsString('if (!$searchAllPeriods) {', $tmSource);
+        $this->assertStringContainsString(
+            "foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter'] as \$dateParam)",
+            $tmSource
+        );
+        $this->assertStringContainsString(
+            "foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter', 'search', 'page', 'action', 'export_excel'] as \$dateParam)",
+            $tmSource
+        );
+
+        $searchModePosition = strpos($tmSource, '$searchAllPeriods = $search !== \'\';');
+        $dateResetPosition = strpos($tmSource, 'if ($searchAllPeriods) {', $searchModePosition);
+        $defaultDateRangePosition = strpos($tmSource, 'if (empty($tgl_awal) && empty($tgl_akhir))', $dateResetPosition);
+        $this->assertNotFalse($searchModePosition);
+        $this->assertNotFalse($dateResetPosition);
+        $this->assertNotFalse($defaultDateRangePosition);
+        $this->assertTrue($searchModePosition < $dateResetPosition && $dateResetPosition < $defaultDateRangePosition);
+    }
+
     public function testTmAddsTransfusiLabelWhenBillingContainsTransfusionProduct()
     {
         $tmPath = dirname(__DIR__, 3) . '/tm/index.php';

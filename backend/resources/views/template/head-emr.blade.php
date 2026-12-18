@@ -146,6 +146,7 @@
     </style>
 
     @stack('style')
+    @include('template.report-checkbox-reset')
 
 </head>
 

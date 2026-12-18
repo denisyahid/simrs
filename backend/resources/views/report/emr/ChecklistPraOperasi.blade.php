@@ -184,6 +184,7 @@
         }
 
     </style>
+    @include('template.report-checkbox-reset')
 </head>
 
 @php

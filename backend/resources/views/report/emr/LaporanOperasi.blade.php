@@ -194,6 +194,7 @@
             .hitam { background-color: #000 !important; }
         </style>
     @endif
+    @include('template.report-checkbox-reset')
 </head>
 
 <body class="A4" style="font-family:DejaVu Sans, sans-serif;;height: auto" onload="window.print()">
