@@ -294,14 +294,14 @@
                             <td class="label-normal" style="text-align:left;">
                                 <font style="font-size: 9pt;font-weight: 400" face="sans-serif">
                                     <b>
-                                        Di Rumah Sakit Umum Daerah BALI MANDARA
+                                        Di Rumah Sakit Umum Daerah Malangbong
                                     </b>
                                 </font>
                                 <br>
                                 <font style="font-size: 9pt;font-weight: 400" face="sans-serif">
                                     <b>
                                         <i>
-                                            In BALI MANDARA General Hospital
+                                            In Malangbong Regional General Hospital
                                         </i>
                                     </b>
                                 </font>
