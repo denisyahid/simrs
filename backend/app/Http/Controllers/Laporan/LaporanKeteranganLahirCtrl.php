@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Laporan;
 
 use App\Http\Controllers\Controller;
 use App\Services\DoctorSignatureImage;
+use App\Services\MonochromeReportImage;
 use App\Services\ReportImageDataUri;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
@@ -362,9 +363,11 @@ class LaporanKeteranganLahirCtrl extends Controller
 
     public function cetakKelahiran(Request $r)
     {
-        set_time_limit(120);
+        $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
+        $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
+        set_time_limit($combinedPdf ? 600 : 120);
         //new
-        $dataLahir = DB::table("keteranganlahir_t as kl")
+        $dataLahirQuery = DB::table("keteranganlahir_t as kl")
             ->select(
                 "kl.normIbu",
                 "kl.norec",
@@ -409,14 +412,32 @@ class LaporanKeteranganLahirCtrl extends Controller
             ->leftJoin("pasien_m as ibu", "ibu.nocm", "p.nocmfkibu")
             ->leftJoin("alamat_m as alibu", "alibu.nocmfk", "ibu.id")
             ->leftJoin("pasien_m as forRealIbu", "forRealIbu.nocm", "kl.normIbu")
-            ->leftJoin("alamat_m as alforRealIbu", "alforRealIbu.nocmfk", "forRealIbu.id")
-            ->where("kl.nocmfk", $r->get("nocmfk"))
-            ->where("kl.noregistrasifk", $r->get("noregis"))
-            ->where("kl.norm", $r->get("norm"))
-            ->orWhere("kl.norec", $r->get("norec"))
-            ->first();
+            ->leftJoin("alamat_m as alforRealIbu", "alforRealIbu.nocmfk", "forRealIbu.id");
 
+        // Prefer the exact certificate record when printing from the medical
+        // record bundle; otherwise use the legacy patient/registration filters.
+        if ($r->filled('norec')) {
+            $dataLahirQuery->where('kl.norec', $r->get('norec'));
+        } else {
+            if (!$r->filled('nocmfk') && !$r->filled('noregis') && !$r->filled('norm')) {
+                abort(404, 'Surat keterangan lahir tidak ditemukan.');
+            }
+            if ($r->filled('nocmfk')) {
+                $dataLahirQuery->where('kl.nocmfk', $r->get('nocmfk'));
+            }
+            if ($r->filled('noregis')) {
+                $dataLahirQuery->where('kl.noregistrasifk', $r->get('noregis'));
+            }
+            if ($r->filled('norm')) {
+                $dataLahirQuery->where('kl.norm', $r->get('norm'));
+            }
+        }
+        $dataLahir = $dataLahirQuery->first();
+        if (empty($dataLahir)) {
+            abort(404, 'Surat keterangan lahir tidak ditemukan.');
+        }
 
+        $logoImage = 'img/logo-rs.png';
         $background = '';
         if ($dataLahir->jeniskelamin === 'Laki-laki') {
             $background = 'img/skl-lakik.png';
@@ -444,6 +465,13 @@ class LaporanKeteranganLahirCtrl extends Controller
                 ->generate($key)
         );
         $doctorSignatureImage = $this->resolveBirthAttendantSignature($dataLahir);
+        if ($monochrome) {
+            $background = MonochromeReportImage::asDataUri(public_path($background), 1400);
+            $logoImage = MonochromeReportImage::asDataUri(public_path($logoImage), 400);
+            if (!empty($doctorSignatureImage)) {
+                $doctorSignatureImage = MonochromeReportImage::asDataUri($doctorSignatureImage, 420);
+            }
+        }
 
         // Formatting dates
         $tgllahiranak = $this->tanggal_indonesia(date('Y-m-d', strtotime($dataLahir->tanggal)));
@@ -466,11 +494,12 @@ class LaporanKeteranganLahirCtrl extends Controller
                     'doctorSignatureImage' => $doctorSignatureImage,
                     // 'dataIbu' => $dataIbu,
                     'dataLahir' => $dataLahir,
-                    'background' => $background
+                    'background' => $background,
+                    'logoImage' => $logoImage
                 ]
             );
             $pdf->setPaper('A4', 'portrait');
-            return $pdf->stream();
+            return $combinedPdf ? $pdf : $pdf->stream();
         }
 
         return view($blade, compact('pageWidth'));
@@ -579,7 +608,8 @@ class LaporanKeteranganLahirCtrl extends Controller
                     'doctorSignatureImage' => $doctorSignatureImage,
                     'dataIbu' => $dataIbu,
                     'dataLahir' => $dataLahir,
-                    'background' => $background
+                    'background' => $background,
+                    'logoImage' => 'img/logo-rs.png'
                 ]
             );
             $pdf->setPaper('A4', 'portrait');

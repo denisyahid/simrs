@@ -24,6 +24,7 @@ use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelLow;
 use App\Http\Controllers\Bridging\BridgingBPJSCtrl;
 use App\Http\Controllers\Kasir\BillingCtrl;
 use App\Http\Controllers\Laboratorium\LaboratoriumCtrl;
+use App\Http\Controllers\Laporan\LaporanKeteranganLahirCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
@@ -310,7 +311,7 @@ class ReportEMRCtrl extends Controller
         $registration = DB::table('pasiendaftar_t as pd')
             ->join('pasien_m as ps', 'ps.id', '=', 'pd.nocmfk')
             ->leftJoin('kebangsaan_m as kb', 'kb.id', '=', 'ps.objectkebangsaanfk')
-            ->select('pd.norec', 'pd.noregistrasi', 'kb.name as bangsa')
+            ->select('pd.norec', 'pd.noregistrasi', 'pd.nocmfk', 'ps.nocm', 'kb.name as bangsa')
             ->where('pd.norec', $norecPd)
             ->where('pd.noregistrasi', $noregistrasi)
             ->where('pd.kdprofile', $kdProfile)
@@ -391,22 +392,21 @@ class ReportEMRCtrl extends Controller
 
                 if (!$emrDocument) {
                     $this->logCombinedPdfStage('emr.' . $collection, $stageStartedAt, 0);
-                    continue;
-                }
+                } else {
+                    $emrParams = $commonParams;
+                    if (isset($emrDocument['emrpasienfk'])) {
+                        $emrParams['emrpasienfk'] = $emrDocument['emrpasienfk'];
+                    }
+                    if (isset($emrDocument['id'])) {
+                        $emrParams['id'] = $emrDocument['id'];
+                    }
 
-                $emrParams = $commonParams;
-                if (isset($emrDocument['emrpasienfk'])) {
-                    $emrParams['emrpasienfk'] = $emrDocument['emrpasienfk'];
+                    $emrPdf = $this->cetakEMR($collection, new Request($emrParams));
+                    $this->appendCombinedPdf($pdfMerger, $emrPdf, $collection, $combinedPdfTempPaths);
+                    $pdfCount++;
+                    $this->logCombinedPdfStage('emr.' . $collection, $stageStartedAt, 1);
+                    unset($emrPdf, $emrParams);
                 }
-                if (isset($emrDocument['id'])) {
-                    $emrParams['id'] = $emrDocument['id'];
-                }
-
-                $emrPdf = $this->cetakEMR($collection, new Request($emrParams));
-                $this->appendCombinedPdf($pdfMerger, $emrPdf, $collection, $combinedPdfTempPaths);
-                $pdfCount++;
-                $this->logCombinedPdfStage('emr.' . $collection, $stageStartedAt, 1);
-                unset($emrPdf, $emrParams);
             } catch (\MongoDB\Driver\Exception\Exception $exception) {
                 \Illuminate\Support\Facades\Log::error(
                     'MongoDB EMR source unavailable while building the combined record PDF.',
@@ -416,6 +416,17 @@ class ReportEMRCtrl extends Controller
                     ]
                 );
                 abort(503, 'Data EMR tidak dapat diakses saat ini. Silakan coba kembali setelah koneksi MongoDB pulih.');
+            }
+
+            // Place the birth certificate directly after SPRI, including when
+            // there is no SPRI document for this registration.
+            if ($collection === 'SuratPermintaanDirawat') {
+                $pdfCount += $this->appendBirthCertificatesForRegistration(
+                    $registration,
+                    $commonParams,
+                    $pdfMerger,
+                    $combinedPdfTempPaths
+                );
             }
         }
 
@@ -608,6 +619,42 @@ class ReportEMRCtrl extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="' . $safeFilename . '.pdf"',
         ]);
+    }
+
+    /** Append active birth certificates associated with the current baby's registration. */
+    private function appendBirthCertificatesForRegistration($registration, $commonParams, $pdfMerger, &$combinedPdfTempPaths)
+    {
+        $startedAt = microtime(true);
+        $birthCertificates = DB::table('keteranganlahir_t as kl')
+            ->where('kl.nocmfk', $registration->nocmfk)
+            ->where('kl.statusenabled', true)
+            ->orderBy('kl.created_at', 'asc')
+            ->orderBy('kl.norec', 'asc')
+            ->get(['kl.norec', 'kl.nocmfk', 'kl.noregistrasifk', 'kl.norm']);
+
+        foreach ($birthCertificates as $index => $birthCertificate) {
+            $birthCertificateStartedAt = microtime(true);
+            $birthCertificateParams = array_merge($commonParams, [
+                'norec' => $birthCertificate->norec,
+                'nocmfk' => $birthCertificate->nocmfk,
+                'noregis' => $birthCertificate->noregistrasifk ?: $registration->noregistrasi,
+                'norm' => $birthCertificate->norm ?: $registration->nocm,
+            ]);
+            $birthCertificatePdf = App::make(LaporanKeteranganLahirCtrl::class)
+                ->cetakKelahiran(new Request($birthCertificateParams));
+            $this->appendCombinedPdf(
+                $pdfMerger,
+                $birthCertificatePdf,
+                'Surat keterangan lahir',
+                $combinedPdfTempPaths
+            );
+            $this->logCombinedPdfStage('birth_certificate.' . ($index + 1), $birthCertificateStartedAt, 1);
+            unset($birthCertificatePdf, $birthCertificateParams);
+        }
+
+        $this->logCombinedPdfStage('birth_certificates', $startedAt, count($birthCertificates));
+
+        return count($birthCertificates);
     }
 
     /**
