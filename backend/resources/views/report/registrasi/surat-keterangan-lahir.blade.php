@@ -5,15 +5,13 @@
     <title>
         Cetak Keterangan Lahir
     </title>
-</head>
-<style type="text/css" media="print">
-    @media print {
-        @page {
-            size: auto;
-            margin: 0;
-            /* size: portrait; */
-        }
+    <style type="text/css">
+    @page {
+        size: A4 portrait;
+        margin: 0;
+    }
 
+    @media print {
         footer {
             display: none
         }
@@ -56,28 +54,48 @@
         color: #000;
     }
 
+    .birth-report-signature-section,
+    .birth-report-signature-layout {
+        page-break-inside: avoid;
+        break-inside: avoid;
+    }
+
+    .birth-report-signature-section {
+        margin-top: 2px;
+    }
+
     .birth-report-signature-layout {
         width: 100%;
+        margin: 0;
         table-layout: fixed;
+        border-collapse: collapse;
     }
 
     .birth-report-signature-layout td {
         width: 50%;
+        padding: 0;
         text-align: center;
         vertical-align: bottom;
+        line-height: 1.1;
     }
 
     .birth-report-qrcode {
-        width: 120px;
+        display: block;
+        width: 100px;
+        height: auto;
+        margin: 0 auto;
     }
 
     .birth-report-doctor-signature {
         display: block;
+        width: auto;
+        height: auto;
         max-width: 64pt;
-        max-height: 46pt;
+        max-height: 3cm;
         margin: 0 auto;
     }
-</style>
+    </style>
+</head>
 
 <body style="margin: 0;">
     <table cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" border="0" style="width:100%;border:0px; height: 10%">
@@ -523,7 +541,7 @@
                     </table>
 
                     <table cellspacing="0" cellpadding="0" border="0" width="100%" align="center"
-                        style="margin-top: 10px">
+                        style="margin-top: 3px">
                         <tr>
                             <td height="5" width="31%">
                             </td>
@@ -536,7 +554,7 @@
                                 </font>
                             </td>
                         </tr>
-                        <tr style="padding: 50px !important;">
+                        <tr>
                             <td height="5" width="31%">
                             </td>
                             <td></td>
@@ -551,7 +569,7 @@
                         </tr>
                     </table>
                     <table cellspacing="0" cellpadding="0" border="0" width="100%" align="center"
-                        style="margin-top: 10px">
+                        class="birth-report-signature-section">
                         <tr>
                             <td height="5" width="31%"></td>
                             <td></td>
