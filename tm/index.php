@@ -1302,13 +1302,12 @@ $resetUrl = '?' . $resetQuery;
                     <th class="text-xs px-1 py-1">Tgl Pulang</th>
                     <th class="text-xs px-1 py-1">Ruang Akhir</th>
                     <th class="text-xs px-1 py-1">Cara Bayar</th>
-                    <th class="text-xs px-1 py-1">No SEP</th>
                     <th class="text-xs px-1 py-1 print-hide">Aksi</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($data)): ?>
-                    <tr><td colspan="7" class="text-center py-4 text-gray-500">❌ Tidak ada data</td></tr>
+                    <tr><td colspan="6" class="text-center py-4 text-gray-500">❌ Tidak ada data</td></tr>
                 <?php else: ?>
                     <?php $NO = 1; foreach ($data as $row): ?>
                         <?php 
@@ -1329,8 +1328,11 @@ $resetUrl = '?' . $resetQuery;
                                 ));
                             $linkBilling = "/service/kasir/billing/report/rincian-biaya?noregistrasi=" . urlencode($row['noregistrasi']) . "&bangsa=" . urlencode($row['bangsa'] ?? 'WNI') . "&user=" . urlencode($userCetak) . "&kdprofile=" . $kdProfile . "&token=" . urlencode($token);
                             $penjamin = (string) ($row['penjamin'] ?? '');
-                            $canShowRekamMedis = stripos($penjamin, 'BPJS') !== false
-                                || stripos($penjamin, 'LAPAD') !== false;
+                            $isLapadPatient = stripos($penjamin, 'LAPAD') !== false;
+                            $sepNumber = trim((string) ($row['nosep'] ?? ''));
+                            $hasSep = !in_array(strtoupper($sepNumber), array('', '-', 'NULL', 'N/A'), true);
+                            $canShowRekamMedis = $isLapadPatient
+                                || (stripos($penjamin, 'BPJS') !== false && $hasSep);
                             $linkRekamMedis = '';
                             if ($canShowRekamMedis && !empty($row['noregistrasi']) && !empty($norec_pd) && $token !== '') {
                                 $linkRekamMedis = 'http://192.168.22.251:8002/service/emr/cetak-all-rekam-medis?' . http_build_query(array(
@@ -1360,7 +1362,7 @@ $resetUrl = '?' . $resetQuery;
     data-emr-url="<?= htmlspecialchars($linkEmr, ENT_QUOTES, 'UTF-8') ?>">
                             <th class="text-xs px-1 py-1"><?= $NO++ ?></th>
                             <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars((string) ($row['nama_pasien_tampilan'] ?? $row['namapasien_tabel'] ?? $row['namapasien'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="border text-xs px-1 py-0.5 font-bold"><?= !empty($row['tglpulang']) ? date('d-m-Y', strtotime($row['tglpulang'])) : '-' ?></td>
+                            <td class="border text-xs px-1 py-0.5 font-bold"><?= !empty($row['tglpulang']) ? date('d - m', strtotime($row['tglpulang'])) : '-' ?></td>
                             <td class="border text-xs px-1 py-0.5 font-bold"><?= htmlspecialchars($row['ruangan_akhir'] ?? '-') ?></td>
                             <td class="border text-xs px-1 py-0.5">
                                 <?php
@@ -1374,9 +1376,6 @@ $resetUrl = '?' . $resetQuery;
                                 }
                                 ?>
                             </td>
-                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars($row['nosep'] ?? '-') ?></td>
-
-
                             <td class="border flex justify-content-between text-xs px-1 py-0.5 print-hide text-center gap-1">
                                 <!-- Tombol EMR → modal card LIST_EMR (ajax_emr_detail.php native) -->
                                 <button type="button"
