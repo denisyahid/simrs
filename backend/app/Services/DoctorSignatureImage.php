@@ -15,6 +15,7 @@ class DoctorSignatureImage
         'atep' => 'atep.png',
         'ferry' => 'dr-ferry.png',
         'hendi' => 'dr-hendi.png',
+        'peri' => 'dr-hendi.png',
         'kevin' => 'dr-kevin.png',
         'neng' => 'dr-neng.png',
         'sandi' => 'dr-sandi.png',
@@ -58,7 +59,15 @@ class DoctorSignatureImage
     /** Return the bundled-signature owner for referral-specific doctor aliases. */
     public static function referralAliasFor($doctorName)
     {
-        return in_array('yanuar', self::nameTokens($doctorName), true) ? 'Yayu' : null;
+        $nameTokens = self::nameTokens($doctorName);
+        if (in_array('yanuar', $nameTokens, true)) {
+            return 'Yayu';
+        }
+        if (in_array('peri', $nameTokens, true)) {
+            return 'Hendi';
+        }
+
+        return null;
     }
 
     /** Resolve the laboratory signature using the shared doctor-name mapping. */

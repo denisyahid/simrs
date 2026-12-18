@@ -18,6 +18,7 @@ class ReportImageVariantsTest extends TestCase
             ['Atep', 'atep.png'],
             ['dr. Ferry', 'dr-ferry.png'],
             ['dr. Hendi', 'dr-hendi.png'],
+            ['dr. Peri Hidayat', 'dr-hendi.png'],
             ['dr. Kevin', 'dr-kevin.png'],
             ['dr. Neng', 'dr-neng.png'],
             ['dr. Sandi', 'dr-sandi.png'],
@@ -52,6 +53,17 @@ class ReportImageVariantsTest extends TestCase
         $this->assertSame('Yayu', DoctorSignatureImage::referralAliasFor('dr. Yanuar'));
         $this->assertNull(DoctorSignatureImage::referralAliasFor('dr. Sandi'));
         $this->assertSame($yayuPath, DoctorSignatureImage::forName('dr. Yanuar'));
+    }
+
+    public function testReferralPeriUsesTheHendiSignatureAlias()
+    {
+        $hendiPath = public_path('img/doctor-signatures/dr-hendi.png');
+        $periName = 'Dr. Peri Hidayat';
+
+        $this->assertFileExists($hendiPath);
+        $this->assertSame('Hendi', DoctorSignatureImage::referralAliasFor($periName));
+        $this->assertSame($hendiPath, DoctorSignatureImage::forName($periName));
+        $this->assertSame($hendiPath, DoctorSignatureImage::forName(DoctorSignatureImage::referralAliasFor($periName)));
     }
 
     public function testLaboratoryNailahUsesHerOwnSignature()

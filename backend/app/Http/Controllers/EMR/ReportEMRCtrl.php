@@ -2727,8 +2727,8 @@ class ReportEMRCtrl extends Controller
                     130
                 );
 
-                // Dr. Yanuar uses the same bundled signature as Dr. Yayu. Other doctors use
-                // their registered master signature first, then their saved or bundled image.
+                // Dr. Yanuar and Dr. Peri Hidayat use their configured bundled aliases.
+                // Other doctors use their registered master signature first, then a saved or bundled image.
                 $referralSignatureAlias = DoctorSignatureImage::referralAliasFor($referralDoctorName);
                 $signatureDoctorName = $referralSignatureAlias ?: $referralDoctorName;
                 $doctorSignatureSource = $referralSignatureAlias !== null
