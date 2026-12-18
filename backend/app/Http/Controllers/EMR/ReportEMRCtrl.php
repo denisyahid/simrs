@@ -2348,12 +2348,12 @@ class ReportEMRCtrl extends Controller
             // Procedures are stored in normalized SQL tables as well as in the
             // resume snapshot. Merge SQL rows every time so a stale/incomplete
             // Mongo detail row cannot hide a database action such as "Eksisi".
-            // Match the history endpoint's registration/profile scope: older linked
-            // APD/procedure rows may not have active status/profile flags populated.
+            // Scope to this registration/profile and use the detail row's direct APD
+            // reference, as the other diagnosis reports do. Some legacy rows have a
+            // valid detail-to-APD link but an incomplete DTP parent relationship.
             $procedureQuery = DB::table('pasiendaftar_t as pd')
                 ->join('antrianpasiendiperiksa_t as apd', 'apd.noregistrasifk', '=', 'pd.norec')
-                ->join('diagnosatindakanpasien_t as dtp', 'dtp.objectpasienfk', '=', 'apd.norec')
-                ->join('detaildiagnosatindakanpasien_t as ddt', 'ddt.objectdiagnosatindakanpasienfk', '=', 'dtp.norec')
+                ->join('detaildiagnosatindakanpasien_t as ddt', 'ddt.noregistrasifk', '=', 'apd.norec')
                 ->leftJoin('diagnosatindakan_m as dt', 'dt.id', '=', 'ddt.objectdiagnosatindakanfk')
                 ->leftJoin('diagnosatindakan_m as dt_rm', 'dt_rm.id', '=', 'ddt.objectdiagnosatindakanrmfk')
                 ->leftJoin('diagnosatindakan_m as dt_klaim', 'dt_klaim.id', '=', 'ddt.objectdiagnosatindakanklaimfk')
