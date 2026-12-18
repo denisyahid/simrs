@@ -28,6 +28,7 @@ use App\Http\Controllers\Laporan\LaporanKeteranganLahirCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\ResumeMedisReportData;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\File;
@@ -2314,6 +2315,44 @@ class ReportEMRCtrl extends Controller
         //     // $data['registrasi']['dokter'] = $dataDOOD['dod'];
         //     $data['registrasi']['dokter'] = $dataDOOD->dod;
         // }
+
+        // Resume Medis stores a registration snapshot in Mongo, but saveEMR() deliberately
+        // leaves that snapshot untouched on edits. Use the current SQL registration for
+        // dates so the printout reflects the same registration record as billing.
+        if ($collection === 'resumeMedis' && !empty($data) && !empty($registrasi)) {
+            $data = ResumeMedisReportData::withAuthoritativeRegistrationDates($data, $registrasi);
+
+            // Procedures are also persisted in the normalized diagnosis tables. Older
+            // Mongo resume documents may contain only the initial empty UI row, so
+            // hydrate the report from SQL when there is nothing printable in the snapshot.
+            if (!ResumeMedisReportData::hasProcedureDetails($data['detailTindakan'] ?? [])
+                && !empty($registrasi->noregistrasi)) {
+                $procedureQuery = DB::table('pasiendaftar_t as pd')
+                    ->join('antrianpasiendiperiksa_t as apd', 'apd.noregistrasifk', '=', 'pd.norec')
+                    ->join('diagnosatindakanpasien_t as dtp', 'dtp.objectpasienfk', '=', 'apd.norec')
+                    ->join('detaildiagnosatindakanpasien_t as ddt', 'ddt.objectdiagnosatindakanpasienfk', '=', 'dtp.norec')
+                    ->leftJoin('diagnosatindakan_m as dt', 'dt.id', '=', 'ddt.objectdiagnosatindakanfk')
+                    ->select('ddt.keterangantindakan', 'dt.kddiagnosatindakan', 'dt.namadiagnosatindakan')
+                    ->where('pd.kdprofile', $this->kdProfile)
+                    ->where('pd.noregistrasi', $registrasi->noregistrasi)
+                    ->where('dtp.kdprofile', $this->kdProfile)
+                    ->where('dtp.statusenabled', true)
+                    ->where('ddt.kdprofile', $this->kdProfile)
+                    ->where('ddt.statusenabled', true);
+
+                // The form writes procedures against the selected patient visit. Keep
+                // legacy documents without an APD snapshot registration-scoped instead.
+                if (!empty($data['registrasi']['norec_apd'])) {
+                    $procedureQuery->where('apd.norec', $data['registrasi']['norec_apd']);
+                }
+
+                $procedureRows = $procedureQuery
+                    ->orderBy('ddt.tglinputdiagnosa', 'asc')
+                    ->get();
+
+                $data['detailTindakan'] = ResumeMedisReportData::mapProcedureRows($procedureRows);
+            }
+        }
 
         // BEST PRACTICE nya masuk DB, shorted hasil ErrorCorrection buat QRCode nya,
         // Simple IO ga support 1000 char

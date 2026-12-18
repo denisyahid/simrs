@@ -75,7 +75,7 @@
         width: 50%;
         padding: 0;
         text-align: center;
-        vertical-align: bottom;
+        vertical-align: top;
         line-height: 1.1;
     }
 
@@ -86,8 +86,26 @@
         margin: 0 auto;
     }
 
+    .birth-report-doctor-details {
+        display: block;
+        margin-top: 1px;
+        font-family: Tahoma, Geneva, sans-serif;
+        font-size: 9pt;
+        font-weight: bold;
+    }
+
+    .birth-report-doctor-details span {
+        display: block;
+    }
+
+    .birth-report-doctor-signature-cell {
+        height: 3cm;
+        vertical-align: top !important;
+    }
+
     .birth-report-doctor-signature {
         display: block;
+        position: static;
         width: auto;
         height: auto;
         max-width: 64pt;
@@ -576,41 +594,22 @@
                             <td height="5" width="69%">
                                 <table cellspacing="0" cellpadding="0" border="0" class="birth-report-signature-layout">
                                     <tr>
-                                        <td>
+                                        <td class="birth-report-qr-cell">
                                             <img class="birth-report-qrcode"
                                                 src="data:image/svg+xml;base64,{{ $qrcode }}" border="0"
                                                 alt="QR code verifikasi surat kelahiran">
+                                            <div class="birth-report-doctor-details">
+                                                <span>{{ $dataLahir->dokterPenolong }}</span>
+                                                <span>Penolong Persalinan</span>
+                                                <span><i>Attending physician</i></span>
+                                            </div>
                                         </td>
-                                        <td>
+                                        <td class="birth-report-doctor-signature-cell">
                                             @if (!empty($doctorSignatureImage))
                                                 <img class="birth-report-doctor-signature"
                                                     src="{{ $doctorSignatureImage }}"
                                                     alt="Tanda tangan dokter penolong">
                                             @endif
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td></td>
-                                        <td>
-                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                                <b>{{ $dataLahir->dokterPenolong }}</b>
-                                            </font>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td></td>
-                                        <td>
-                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                                <b>Penolong Persalinan</b>
-                                            </font>
-                                        </td>
-                                    </tr>
-                                    <tr>
-                                        <td></td>
-                                        <td>
-                                            <font style="font-size: 9pt;font-weight: 400" color="#sans-serif" face="Tahoma">
-                                                <b><i>Attending physician</i></b>
-                                            </font>
                                         </td>
                                     </tr>
                                 </table>
