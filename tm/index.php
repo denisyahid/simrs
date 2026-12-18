@@ -307,7 +307,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'get_emr' && !empty($_GET['nor
 // ============================================================
 // FILTER PARAMETERS
 // ============================================================
-$search         = $_GET['search'] ?? '';
+$search         = isset($_GET['search']) && is_scalar($_GET['search']) ? trim((string) $_GET['search']) : '';
+$searchAllPeriods = $search !== '';
 $filter_tipe    = $_GET['filter_tipe'] ?? 'pulang';
 $tgl_awal       = $_GET['tgl_awal'] ?? '';
 $tgl_akhir      = $_GET['tgl_akhir'] ?? '';
@@ -315,24 +316,31 @@ $tgl_pulang_filter = isset($_GET['tgl_pulang_filter']) && is_scalar($_GET['tgl_p
     ? trim((string) $_GET['tgl_pulang_filter'])
     : '';
 
-if ($tgl_pulang_filter !== '') {
-    $parsedDischargeDate = DateTime::createFromFormat('Y-m-d', $tgl_pulang_filter);
-    if ($parsedDischargeDate && $parsedDischargeDate->format('Y-m-d') === $tgl_pulang_filter) {
-        $filter_tipe = 'pulang';
-        $tgl_awal = $tgl_pulang_filter;
-        $tgl_akhir = $tgl_pulang_filter;
-    } else {
-        $tgl_pulang_filter = '';
+if ($searchAllPeriods) {
+    // A patient search spans the full history and temporarily clears date filters.
+    $tgl_awal = '';
+    $tgl_akhir = '';
+    $tgl_pulang_filter = '';
+} else {
+    if ($tgl_pulang_filter !== '') {
+        $parsedDischargeDate = DateTime::createFromFormat('Y-m-d', $tgl_pulang_filter);
+        if ($parsedDischargeDate && $parsedDischargeDate->format('Y-m-d') === $tgl_pulang_filter) {
+            $filter_tipe = 'pulang';
+            $tgl_awal = $tgl_pulang_filter;
+            $tgl_akhir = $tgl_pulang_filter;
+        } else {
+            $tgl_pulang_filter = '';
+        }
     }
-}
 
-if (empty($tgl_awal) && empty($tgl_akhir)) {
-    $tgl_awal = date('Y-m-d', strtotime('-1 day'));
-    $tgl_akhir = date('Y-m-d', strtotime('-1 day'));
-}
+    if (empty($tgl_awal) && empty($tgl_akhir)) {
+        $tgl_awal = date('Y-m-d', strtotime('-1 day'));
+        $tgl_akhir = date('Y-m-d', strtotime('-1 day'));
+    }
 
-if ($tgl_pulang_filter === '' && $filter_tipe === 'pulang' && $tgl_awal !== '' && $tgl_awal === $tgl_akhir) {
-    $tgl_pulang_filter = $tgl_awal;
+    if ($tgl_pulang_filter === '' && $filter_tipe === 'pulang' && $tgl_awal !== '' && $tgl_awal === $tgl_akhir) {
+        $tgl_pulang_filter = $tgl_awal;
+    }
 }
 
 $filter_departemen = $_GET['filter_departemen'] ?? '16';
@@ -628,29 +636,31 @@ WHERE pd.statusenabled = true
 
 $params = [];
 
-// Filter tanggal, termasuk saat pencarian pasien digunakan.
-if (!empty($tgl_awal) && !empty($tgl_akhir)) {
-    if ($filter_tipe == 'masuk') {
-        $sql .= " AND DATE(pd.tglregistrasi) BETWEEN :tgl_awal AND :tgl_akhir";
-    } else {
-        $sql .= " AND DATE(pd.tglpulang) BETWEEN :tgl_awal AND :tgl_akhir";
+// Patient searches ignore the date range and look across all periods.
+if (!$searchAllPeriods) {
+    if (!empty($tgl_awal) && !empty($tgl_akhir)) {
+        if ($filter_tipe == 'masuk') {
+            $sql .= " AND DATE(pd.tglregistrasi) BETWEEN :tgl_awal AND :tgl_akhir";
+        } else {
+            $sql .= " AND DATE(pd.tglpulang) BETWEEN :tgl_awal AND :tgl_akhir";
+        }
+        $params[':tgl_awal'] = $tgl_awal;
+        $params[':tgl_akhir'] = $tgl_akhir;
+    } elseif (!empty($tgl_awal)) {
+        if ($filter_tipe == 'masuk') {
+            $sql .= " AND DATE(pd.tglregistrasi) >= :tgl_awal";
+        } else {
+            $sql .= " AND DATE(pd.tglpulang) >= :tgl_awal";
+        }
+        $params[':tgl_awal'] = $tgl_awal;
+    } elseif (!empty($tgl_akhir)) {
+        if ($filter_tipe == 'masuk') {
+            $sql .= " AND DATE(pd.tglregistrasi) <= :tgl_akhir";
+        } else {
+            $sql .= " AND DATE(pd.tglpulang) <= :tgl_akhir";
+        }
+        $params[':tgl_akhir'] = $tgl_akhir;
     }
-    $params[':tgl_awal'] = $tgl_awal;
-    $params[':tgl_akhir'] = $tgl_akhir;
-} elseif (!empty($tgl_awal)) {
-    if ($filter_tipe == 'masuk') {
-        $sql .= " AND DATE(pd.tglregistrasi) >= :tgl_awal";
-    } else {
-        $sql .= " AND DATE(pd.tglpulang) >= :tgl_awal";
-    }
-    $params[':tgl_awal'] = $tgl_awal;
-} elseif (!empty($tgl_akhir)) {
-    if ($filter_tipe == 'masuk') {
-        $sql .= " AND DATE(pd.tglregistrasi) <= :tgl_akhir";
-    } else {
-        $sql .= " AND DATE(pd.tglpulang) <= :tgl_akhir";
-    }
-    $params[':tgl_akhir'] = $tgl_akhir;
 }
 
 if (!empty($filter_departemen)) {
@@ -1122,7 +1132,7 @@ $resetUrl = '?' . $resetQuery;
             <form method="GET" class="flex flex-wrap items-end gap-2">
                 <?php
                     $dateFilterParams = $_GET;
-                    foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter', 'page', 'action', 'export_excel'] as $dateParam) {
+                    foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter', 'search', 'page', 'action', 'export_excel'] as $dateParam) {
                         unset($dateFilterParams[$dateParam]);
                     }
                     foreach ($dateFilterParams as $key => $value) {
@@ -1215,6 +1225,11 @@ $resetUrl = '?' . $resetQuery;
                 unset($hiddenParams['filter_penjamin']);
                 unset($hiddenParams['search']);
                 unset($hiddenParams['page']);
+                if ($searchAllPeriods) {
+                    foreach (['filter_tipe', 'tgl_awal', 'tgl_akhir', 'tgl_pulang_filter'] as $dateParam) {
+                        unset($hiddenParams[$dateParam]);
+                    }
+                }
                 foreach ($hiddenParams as $key => $value) {
                     if ($key !== '') {
                         echo '<input type="hidden" name="' . htmlspecialchars($key) . '" value="' . htmlspecialchars($value) . '">';

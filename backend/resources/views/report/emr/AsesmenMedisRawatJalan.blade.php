@@ -436,6 +436,7 @@ $listPI = [
             page-break-after: always;
         }
     </style>
+    @include('template.report-checkbox-reset')
 </head>
 
 <body>

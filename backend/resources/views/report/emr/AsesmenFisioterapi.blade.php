@@ -45,6 +45,7 @@
             font-size: 9pt !important;
         }
     </style>
+    @include('template.report-checkbox-reset')
 </head>
 
 <body>

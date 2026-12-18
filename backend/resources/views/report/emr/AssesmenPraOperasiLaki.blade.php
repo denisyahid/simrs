@@ -10,6 +10,7 @@
             border: 1px solid black;
         }
     </style>
+    @include('template.report-checkbox-reset')
 </head>
 
 <body>

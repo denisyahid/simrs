@@ -7,6 +7,38 @@ use PHPUnit\Framework\TestCase;
 
 class ReportLayoutTest extends TestCase
 {
+    public function testAssessmentAndOperationCheckboxesAreTransparentAndHaveNoPadding()
+    {
+        $backendRoot = dirname(__DIR__, 2);
+        $resetPath = $backendRoot . '/resources/views/template/report-checkbox-reset.blade.php';
+        $this->assertFileExists($resetPath);
+        $resetStyles = file_get_contents($resetPath);
+        $this->assertNotFalse($resetStyles);
+        $this->assertMatchesRegularExpression(
+            '/input\\[type="checkbox"\\]\\s*\\{[^}]*background-color\\s*:\\s*transparent\\s*!important;[^}]*padding\\s*:\\s*0\\s*!important;/s',
+            $resetStyles
+        );
+
+        foreach (['head-emr.blade.php', 'layout-emr.blade.php'] as $layout) {
+            $layoutSource = file_get_contents($backendRoot . '/resources/views/template/' . $layout);
+            $this->assertNotFalse($layoutSource);
+            $this->assertStringContainsString("@include('template.report-checkbox-reset')", $layoutSource);
+        }
+
+        foreach ([
+            'AsesmenFisioterapi.blade.php',
+            'AsesmenMedisRawatInap.blade.php',
+            'AsesmenMedisRawatJalan.blade.php',
+            'AssesmenPraOperasiLaki.blade.php',
+            'AssesmenPraOperasiPerempuan.blade.php',
+            'ChecklistPraOperasi.blade.php',
+            'LaporanOperasi.blade.php',
+        ] as $standaloneView) {
+            $view = $this->readReportView('emr/' . $standaloneView);
+            $this->assertStringContainsString("@include('template.report-checkbox-reset')", $view);
+        }
+    }
+
     public function testEmergencyAssessmentKeepsItsTransparentBodyDrawingOverTheOutline()
     {
         $view = $this->readReportView('emr/AsesmenAwalMedisGawatDarurat.blade.php');
