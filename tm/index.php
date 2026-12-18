@@ -782,10 +782,21 @@ foreach ($data as &$row) {
     $patientName = function_exists('mb_substr')
         ? mb_substr($patientName, 0, 25, 'UTF-8')
         : substr($patientName, 0, 25);
-    if (!empty($billingLabels)) {
-        $patientName .= ($patientName !== '' ? ' - ' : '') . implode(' - ', $billingLabels);
+
+    $isFlowchartRoom = preg_match(
+        '/(?:^|[^A-Z0-9])(?:ICU|NICU|PICU|PICCU)(?=$|[^A-Z0-9])/i',
+        (string) ($row['ruangan_akhir'] ?? '')
+    ) === 1;
+    $patientDisplayLabels = $billingLabels;
+    if ($isFlowchartRoom) {
+        array_unshift($patientDisplayLabels, 'FLOWCHART');
+    }
+    if (!empty($patientDisplayLabels)) {
+        $patientName .= ($patientName !== '' ? ' - ' : '') . implode(' - ', $patientDisplayLabels);
     }
     $row['namapasien_tabel'] = $patientName;
+    $noRm = trim((string) ($row['nocm'] ?? ''));
+    $row['nama_pasien_tampilan'] = $noRm !== '' ? $noRm . ' - ' . $patientName : $patientName;
 
     $lamaDirawat = '-';
     $hariPerawatan = 0;
@@ -851,6 +862,9 @@ $resetUrl = '?' . $resetQuery;
         @media screen {
             .table-container { overflow-x: auto; max-width: 100%; }
             table th, table td { padding: 0.25rem 0.5rem !important; font-size: 0.75rem !important; line-height: 1rem !important; }
+        }
+        .patient-row.is-selected {
+            background-color: #bbf7d0 !important;
         }
         .btn-laboratorium-modal {
                 cursor: pointer;
@@ -1284,11 +1298,8 @@ $resetUrl = '?' . $resetQuery;
             <thead>
                 <tr>
                     <th class="text-xs px-1 py-1">No</th>
-                    <th class="text-xs px-1 py-1">Nama Pasien</th>
-                    <th class="text-xs px-1 py-1">No RM</th>
-                    <th class="text-xs px-1 py-1 print-hide">Tgl Masuk</th>
+                    <th class="text-xs px-1 py-1">No RM - Nama Pasien</th>
                     <th class="text-xs px-1 py-1">Tgl Pulang</th>
-                    <th class="text-xs px-1 py-1 print-hide">Dep.Akhir</th>
                     <th class="text-xs px-1 py-1">Ruang Akhir</th>
                     <th class="text-xs px-1 py-1">Cara Bayar</th>
                     <th class="text-xs px-1 py-1">No SEP</th>
@@ -1297,16 +1308,25 @@ $resetUrl = '?' . $resetQuery;
             </thead>
             <tbody>
                 <?php if (empty($data)): ?>
-                    <tr
-    class="hover:bg-gray-200 transition-all cursor-pointer patient-row"
-    data-nosep="<?= htmlspecialchars($row['nosep']) ?>"><td colspan="10" class="text-center py-4 text-gray-500">❌ Tidak ada data</td></tr>
+                    <tr><td colspan="7" class="text-center py-4 text-gray-500">❌ Tidak ada data</td></tr>
                 <?php else: ?>
                     <?php $NO = 1; foreach ($data as $row): ?>
                         <?php 
                             $nocmfk = $row['nocmfk'] ?? '';
                             $norec_pd = $row['norec_pd'] ?? '';
                             $norec_apd = $row['norec_apd'] ?? '';
-                            $linkEmr = "https://192.168.22.81/module/emr/profile-pasien/page-emr/surat-permintaan-dirawat?nocmfk=". urlencode($row['nocmfk'])."&norec_pasien_daftar=". urlencode($row['norec_pd'])." &norec_pd=". urlencode($row['norec_pd'])."&norec_apd=".urlencode($row['norec_apd']) ."&jenisobgyn&jenisinterna&jenistrauma&norec_emr=". urlencode($row['emrpasienfk_surat']) ."&edit=true";
+                            $linkEmr = 'https://192.168.22.81/module/emr/profile-pasien/page-emr/surat-permintaan-dirawat?'
+                                . http_build_query(array(
+                                    'nocmfk' => $nocmfk,
+                                    'norec_pasien_daftar' => $norec_pd,
+                                    'norec_pd' => $norec_pd,
+                                    'norec_apd' => $norec_apd,
+                                    'jenisobgyn' => '',
+                                    'jenisinterna' => '',
+                                    'jenistrauma' => '',
+                                    'norec_emr' => $row['emrpasienfk_surat'] ?? '',
+                                    'edit' => 'true',
+                                ));
                             $linkBilling = "/service/kasir/billing/report/rincian-biaya?noregistrasi=" . urlencode($row['noregistrasi']) . "&bangsa=" . urlencode($row['bangsa'] ?? 'WNI') . "&user=" . urlencode($userCetak) . "&kdprofile=" . $kdProfile . "&token=" . urlencode($token);
                             $penjamin = (string) ($row['penjamin'] ?? '');
                             $canShowRekamMedis = stripos($penjamin, 'BPJS') !== false
@@ -1335,13 +1355,12 @@ $resetUrl = '?' . $resetQuery;
                         ?>
                         <tr
     class="hover:bg-gray-200 transition-all patient-row cursor-pointer"
-    data-nosep="<?= htmlspecialchars($row['nosep'] ?? '') ?>">
+    title="Klik sekali untuk menandai pasien; klik dua kali untuk membuka Rekam Medis"
+    data-nosep="<?= htmlspecialchars((string) ($row['nosep'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
+    data-emr-url="<?= htmlspecialchars($linkEmr, ENT_QUOTES, 'UTF-8') ?>">
                             <th class="text-xs px-1 py-1"><?= $NO++ ?></th>
-                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars($row['namapasien_tabel'] ?? $row['namapasien'] ?? '') ?></td>
-                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars($row['nocm']) ?></td>
-                            <td class="border text-xs px-1 py-0.5 print-hide"><?= date('d-m-Y', strtotime($row['tgl_masuk'])) ?></td>
-                            <td class="border text-xs px-1 py-0.5 font-bold"><?= $row['tglpulang'] ? date('d-m-Y', strtotime($row['tglpulang'])) : '-' ?></td>
-                            <td class="border text-xs px-1 py-0.5 print-hide"><?= htmlspecialchars($row['departemen_akhir'] ?? '-') ?></td>
+                            <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars((string) ($row['nama_pasien_tampilan'] ?? $row['namapasien_tabel'] ?? $row['namapasien'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
+                            <td class="border text-xs px-1 py-0.5 font-bold"><?= !empty($row['tglpulang']) ? date('d-m-Y', strtotime($row['tglpulang'])) : '-' ?></td>
                             <td class="border text-xs px-1 py-0.5 font-bold"><?= htmlspecialchars($row['ruangan_akhir'] ?? '-') ?></td>
                             <td class="border text-xs px-1 py-0.5">
                                 <?php
@@ -1896,39 +1915,45 @@ document.addEventListener('DOMContentLoaded', function() {
 
 </script>
 <script>
-document.addEventListener("click", async function(e){
+let lastPatientRowClick = null;
+let lastPatientRowClickAt = 0;
 
-    const tr = e.target.closest(".patient-row");
+document.addEventListener('click', async function(e) {
+    const tr = e.target.closest('.patient-row');
+    if (!tr || e.target.closest('a,button')) return;
 
-    if(!tr) return;
+    // Satu klik langsung memberi penanda hijau, terlepas dari tersedianya No SEP.
+    tr.classList.add('bg-green-200', 'is-selected');
 
-    // jangan proses jika klik tombol atau link
-    if(e.target.closest("a,button")){
-        return;
-    }
+    // Jangan menyalin No SEP dua kali saat rangkaian double-click.
+    const now = Date.now();
+    const isSecondClickInDoubleClick = lastPatientRowClick === tr && now - lastPatientRowClickAt <= 600;
+    lastPatientRowClick = tr;
+    lastPatientRowClickAt = now;
+    if (isSecondClickInDoubleClick) return;
 
-    const nosep = tr.dataset.nosep;
+    const nosep = (tr.dataset.nosep || '').trim();
+    if (!nosep || nosep === '-') return;
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') return;
 
-    if(!nosep || nosep === "-"){
-        return;
-    }
-
-    try{
-
+    try {
         await navigator.clipboard.writeText(nosep);
-
-        // Background hijau tetap sampai halaman di-refresh
-        tr.classList.add("bg-green-200");
-
-        // toast
-        showToast("No SEP berhasil dicopy : " + nosep);
-
-    }catch(err){
-
+        showToast('No SEP berhasil dicopy : ' + nosep);
+    } catch (err) {
         console.log(err);
-
     }
+});
 
+document.addEventListener('dblclick', function(e) {
+    const tr = e.target.closest('.patient-row');
+    if (!tr || e.target.closest('a,button')) return;
+
+    const emrUrl = tr.dataset.emrUrl || '';
+    if (!emrUrl) return;
+
+    e.preventDefault();
+    const emrTab = window.open(emrUrl, '_blank');
+    if (emrTab) emrTab.opener = null;
 });
 
 function showToast(text){
