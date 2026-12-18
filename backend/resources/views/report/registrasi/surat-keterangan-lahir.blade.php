@@ -5,7 +5,6 @@
     <title>
         Cetak Keterangan Lahir
     </title>
-    <link href="{{ asset('css/style.css') }}" rel="stylesheet">
 </head>
 <style type="text/css" media="print">
     @media print {
@@ -51,6 +50,12 @@
         background-repeat: no-repeat;
         background-position: center;
     }
+
+    td,
+    th {
+        color: #000;
+    }
+
     .birth-report-signature-layout {
         width: 100%;
         table-layout: fixed;
@@ -68,8 +73,8 @@
 
     .birth-report-doctor-signature {
         display: block;
-        max-width: 90px;
-        max-height: 45px;
+        max-width: 64pt;
+        max-height: 46pt;
         margin: 0 auto;
     }
 </style>
