@@ -207,7 +207,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString("->when(\$r->filled('norec_pd')", $billingController);
     }
 
-    public function testResumeProcedureQueryIncludesLegacyRowsLinkedToTheRegistration()
+    public function testResumeProcedureQueryUsesTheDirectDetailToApdLinkForLegacyRows()
     {
         $repositoryRoot = dirname(__DIR__, 3);
         $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
@@ -219,10 +219,10 @@ class ResumeMedisReportDataTest extends TestCase
         $procedureQuery = substr($controller, $sectionStart, $sectionEnd - $sectionStart);
         $this->assertStringContainsString('->where(\'pd.norec\', $registrasi->norec)', $procedureQuery);
         $this->assertStringContainsString('->where(\'pd.kdprofile\', $this->kdProfile)', $procedureQuery);
+        $this->assertStringContainsString('->join(\'detaildiagnosatindakanpasien_t as ddt\', \'ddt.noregistrasifk\', \'=\', \'apd.norec\')', $procedureQuery);
+        $this->assertStringNotContainsString('->join(\'diagnosatindakanpasien_t as dtp\'', $procedureQuery);
         $this->assertStringNotContainsString('->where(\'apd.statusenabled\', true)', $procedureQuery);
-        $this->assertStringNotContainsString('->where(\'dtp.statusenabled\', true)', $procedureQuery);
         $this->assertStringNotContainsString('->where(\'ddt.statusenabled\', true)', $procedureQuery);
-        $this->assertStringNotContainsString('->where(\'dtp.kdprofile\'', $procedureQuery);
         $this->assertStringNotContainsString('->where(\'ddt.kdprofile\'', $procedureQuery);
     }
 }
