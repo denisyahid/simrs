@@ -80,7 +80,13 @@ class BirthCertificateCombinedReportTest extends TestCase
         $this->assertStringContainsString('imagesavealpha($image, true);', $imageService);
         $this->assertStringContainsString('src="{{ $logoImage ?? \'img/logo-rs.png\' }}"', $view);
         $this->assertStringContainsString('max-width: 64pt;', $view);
-        $this->assertStringContainsString('max-height: 46pt;', $view);
+        $this->assertStringContainsString('max-height: 3cm;', $view);
+        $this->assertSame(2, substr_count($birthController, '->size(100)'));
+        $this->assertStringContainsString('width: 100px;', $view);
+        $this->assertStringContainsString('page-break-inside: avoid;', $view);
+        $this->assertStringContainsString('size: A4 portrait;', $view);
+        $this->assertStringNotContainsString('media="print"', $view);
+        $this->assertStringNotContainsString('padding: 50px', $view);
         $this->assertStringNotContainsString('asset(\'css/style.css\')', $view);
 
         foreach (['skl-lakik-report.jpg', 'skl-cewek-report.jpg', 'skl-lakik-report-bw.jpg', 'skl-cewek-report-bw.jpg'] as $assetName) {

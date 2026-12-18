@@ -447,7 +447,7 @@ class LaporanKeteranganLahirCtrl extends Controller
         $key = route('dokumen.signature.pg', ['key' => base64_encode($dataLahir->norec)]);
         $qrcode = base64_encode(
             QrCode::format('svg')
-                ->size(120)
+                ->size(100)
                 ->errorCorrection('H')
                 ->generate($key)
         );
@@ -542,7 +542,7 @@ class LaporanKeteranganLahirCtrl extends Controller
         $key = route('dokumen.signature.pg', ['key' => base64_encode($dataLahir->norec)]);
         $qrcode = base64_encode(
             QrCode::format('svg')
-                ->size(120)
+                ->size(100)
                 ->errorCorrection('H')
                 ->generate($key)
         );
