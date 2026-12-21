@@ -3783,7 +3783,7 @@ class ReportEMRCtrl extends Controller
             : 1.75;
 
         $qrSize = 105;
-        $qrLeft = 70;
+        $qrLeft = 0;
         $targetArea = $qrSize * $qrSize * 0.24 * (random_int(90, 110) / 100);
         $signatureScale = 1.5;
         $signatureWidth = sqrt($targetArea * $aspectRatio) * $signatureScale;

@@ -113,10 +113,10 @@
             text-transform: uppercase;
         }
 
-        /* Keep the QR fixed beneath the floating signature, like SuratPermintaanDirawat. */
+        /* Center the fixed QR in its column; the larger signature floats outside this box. */
         .doctor-signature-layout {
             position: relative;
-            width: 175pt;
+            width: 105pt;
             height: 105pt;
             margin: 0 auto;
             overflow: visible;
@@ -127,7 +127,7 @@
             position: absolute;
             z-index: 1;
             top: 0;
-            left: 70pt;
+            left: 0;
             display: block;
             width: 105pt;
             height: 105pt;

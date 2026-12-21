@@ -144,11 +144,11 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertLessThan($signaturePosition, $overlayPosition, 'The signature image sits inside its overlay layer.');
 
         $this->assertMatchesRegularExpression(
-            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;[^}]*width:\s*175pt;[^}]*height:\s*105pt;[^}]*overflow:\s*visible;/s',
+            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;[^}]*width:\s*105pt;[^}]*height:\s*105pt;[^}]*margin:\s*0\s+auto;[^}]*overflow:\s*visible;/s',
             $view
         );
         $this->assertMatchesRegularExpression(
-            '/\.doctor-signature-qr\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*1;[^}]*top:\s*0;[^}]*left:\s*70pt;[^}]*width:\s*105pt;[^}]*height:\s*105pt;/s',
+            '/\.doctor-signature-qr\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*1;[^}]*top:\s*0;[^}]*left:\s*0;[^}]*width:\s*105pt;[^}]*height:\s*105pt;/s',
             $view
         );
         $this->assertMatchesRegularExpression(
@@ -164,7 +164,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('width:{{ $resumeDoctorSignaturePlacement[\'width\'] }}pt;', $layoutMarkup);
         $this->assertStringContainsString('height:{{ $resumeDoctorSignaturePlacement[\'height\'] }}pt;', $layoutMarkup);
         $this->assertStringContainsString('rotate({{ $resumeDoctorSignaturePlacement[\'rotation\'] }}deg)', $layoutMarkup);
-        $this->assertStringContainsString('$qrLeft = 70', $controller);
+        $this->assertStringContainsString('$qrLeft = 0', $controller);
         $this->assertStringContainsString('$targetArea = $qrSize * $qrSize * 0.24', $controller);
         $this->assertStringContainsString('$signatureScale = 1.5', $controller);
         $this->assertStringContainsString('112.5 / $signatureWidth', $controller);
