@@ -113,18 +113,26 @@
             text-transform: uppercase;
         }
 
-        .doctor-signature-qr {
-            display: block;
+        .doctor-signature-layout {
+            position: relative;
             width: 105pt;
             height: 105pt;
             margin: 0 auto;
         }
 
-        .doctor-signature-scan {
+        .doctor-signature-qr {
+            position: relative;
+            z-index: 1;
             display: block;
-            max-width: 70pt;
-            max-height: 40pt;
-            margin: 2pt auto 0;
+            width: 105pt;
+            height: 105pt;
+        }
+
+        .doctor-signature-scan {
+            position: absolute;
+            z-index: 2;
+            display: block;
+            transform-origin: center center;
             background-color: transparent !important;
         }
 
@@ -703,16 +711,22 @@
                     </tr>
                     <tr>
                         <td style="text-align:center">
-                            <img src="data:image/png;base64, {{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
+                            <div class="doctor-signature-layout">
+                                <img src="data:image/png;base64,{{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
+                                @if (!empty($doctorSignatureImage) && !empty($resumeDoctorSignatureOverlay))
+                                    <img
+                                        src="{{ $doctorSignatureImage }}"
+                                        class="doctor-signature-scan"
+                                        style="left:{{ $resumeDoctorSignatureOverlay['left'] }}pt;
+                                            top:{{ $resumeDoctorSignatureOverlay['top'] }}pt;
+                                            width:{{ $resumeDoctorSignatureOverlay['width'] }}pt;
+                                            height:{{ $resumeDoctorSignatureOverlay['height'] }}pt;
+                                            transform: rotate({{ $resumeDoctorSignatureOverlay['rotation'] }}deg);"
+                                        alt="Tanda tangan dokter">
+                                @endif
+                            </div>
                         </td>
                     </tr>
-                    @if (!empty($doctorSignatureImage))
-                        <tr>
-                            <td style="text-align:center">
-                                <img src="{{ $doctorSignatureImage }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
-                            </td>
-                        </tr>
-                    @endif
                     <tr>
                         <td style="text-align:center"><span class="normal medium block">{{ $resumeDoctor }}</span></td>
                     </tr>

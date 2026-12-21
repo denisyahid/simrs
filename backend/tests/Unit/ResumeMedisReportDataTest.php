@@ -90,7 +90,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('class="section-table"', $view);
         $this->assertStringContainsString('class="diagnosis-table"', $view);
         $this->assertStringContainsString('class="procedure-table"', $view);
-        $this->assertStringContainsString('src="data:image/png;base64, {{ $tte }}"', $view);
+        $this->assertStringContainsString('src="data:image/png;base64,{{ $tte }}"', $view);
         $this->assertStringContainsString('class="doctor-signature-qr"', $view);
         $this->assertStringContainsString('alt="Kode QR tanda tangan elektronik dokter"', $view);
         $this->assertStringContainsString("\$canvasPNG->setSize(\$collection === 'resumeMedis' ? 140 : 130);", $controller);
@@ -109,7 +109,7 @@ class ResumeMedisReportDataTest extends TestCase
             "ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png'))",
             $view
         );
-        $this->assertStringContainsString('@if (!empty($doctorSignatureImage))', $view);
+        $this->assertStringContainsString('@if (!empty($doctorSignatureImage) && !empty($resumeDoctorSignatureOverlay))', $view);
         $this->assertStringContainsString('src="{{ $doctorSignatureImage }}"', $view);
         $this->assertStringContainsString('class="doctor-signature-scan"', $view);
         $this->assertStringContainsString('alt="Tanda tangan dokter"', $view);
@@ -117,6 +117,36 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('private function embedResumeDoctorSignature', $controller);
         $this->assertStringContainsString("'doctorSignatureImage' => \$resumeDoctorSignatureImage", $controller);
         $this->assertStringNotContainsString('src="{{ $doctorSignaturePath }}"', $view);
+    }
+
+    public function testResumeDoctorSignatureFloatsOverTheQrWithRandomizedGeometry()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+
+        $this->assertNotFalse($view);
+        $this->assertNotFalse($controller);
+
+        $overlayStart = strpos($view, '<div class="doctor-signature-layout">');
+        $this->assertNotFalse($overlayStart);
+        $overlayEnd = strpos($view, '</div>', $overlayStart);
+        $this->assertNotFalse($overlayEnd);
+        $overlayMarkup = substr($view, $overlayStart, $overlayEnd - $overlayStart);
+
+        $this->assertStringContainsString('class="doctor-signature-qr"', $overlayMarkup);
+        $this->assertStringContainsString('class="doctor-signature-scan"', $overlayMarkup);
+        $this->assertStringContainsString('left:{{ $resumeDoctorSignatureOverlay[\'left\'] }}pt;', $overlayMarkup);
+        $this->assertStringContainsString('top:{{ $resumeDoctorSignatureOverlay[\'top\'] }}pt;', $overlayMarkup);
+        $this->assertStringContainsString('width:{{ $resumeDoctorSignatureOverlay[\'width\'] }}pt;', $overlayMarkup);
+        $this->assertStringContainsString('height:{{ $resumeDoctorSignatureOverlay[\'height\'] }}pt;', $overlayMarkup);
+        $this->assertStringContainsString('rotate({{ $resumeDoctorSignatureOverlay[\'rotation\'] }}deg)', $overlayMarkup);
+        $this->assertStringContainsString('$targetArea = $qrSize * $qrSize * 0.10', $controller);
+        $this->assertStringContainsString('random_int(80, 120)', $controller);
+        $this->assertStringContainsString('random_int(-8, 8)', $controller);
+        $this->assertStringContainsString('randomResumeDoctorSignatureOverlay($resumeDoctorSignatureImage)', $controller);
+        $this->assertStringContainsString("'resumeDoctorSignatureOverlay' => \$resumeDoctorSignatureOverlay", $controller);
+        $this->assertStringContainsString('new ErrorCorrectionLevelHigh', $controller);
     }
 
     public function testResumePrintPassesTheLoadedMongoRecordIdToTheGenericReport()
