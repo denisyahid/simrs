@@ -28,6 +28,7 @@ use App\Http\Controllers\Laporan\LaporanKeteranganLahirCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\ReportImageDataUri;
 use App\Services\ResumeMedisReportData;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
@@ -1264,6 +1265,7 @@ class ReportEMRCtrl extends Controller
     {
         $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
+        $resumeDoctorSignatureImage = null;
 
         // Resolve every report to the same profile/registration row used by
         // billing, preferring the exact norec_pd passed by the combined report.
@@ -2375,6 +2377,51 @@ class ReportEMRCtrl extends Controller
             $data['detailTindakan'] = ResumeMedisReportData::mergeProcedureRows(
                 $data['detailTindakan'] ?? [],
                 $procedureRows
+            );
+        }
+
+        if ($collection === 'resumeMedis' && !empty($data)) {
+            $resumeDoctorName = data_get($data, 'registrasi.dokter', '');
+            $resumeDoctorName = is_scalar($resumeDoctorName) ? trim((string) $resumeDoctorName) : '';
+            $resumeDoctorId = isset($registrasi) && is_object($registrasi)
+                ? ($registrasi->objectpegawaifk ?? null)
+                : null;
+            if (empty($resumeDoctorId)) {
+                $resumeDoctorId = data_get($data, 'registrasi.objectpegawaifk');
+            }
+            $resumeDoctorSignatureSource = null;
+
+            try {
+                if (is_numeric($resumeDoctorId) && (int) $resumeDoctorId > 0) {
+                    $doctorSignatureRecord = DB::connection('mongodb')
+                        ->table('TandaTangan')
+                        ->where('pegawaifk', (int) $resumeDoctorId)
+                        ->where('statusenabled', true)
+                        ->where('kdprofile', (int) $this->kdProfile)
+                        ->first();
+                    $resumeDoctorSignatureSource = data_get($doctorSignatureRecord, 'ttd');
+                }
+
+                if ((!is_string($resumeDoctorSignatureSource) || trim($resumeDoctorSignatureSource) === '')
+                    && $resumeDoctorName !== '') {
+                    $doctorSignatureRecord = DB::connection('mongodb')
+                        ->table('TandaTangan')
+                        ->where('namaLengkap', $resumeDoctorName)
+                        ->where('statusenabled', true)
+                        ->where('kdprofile', (int) $this->kdProfile)
+                        ->first();
+                    $resumeDoctorSignatureSource = data_get($doctorSignatureRecord, 'ttd');
+                }
+            } catch (\Throwable $exception) {
+                // Keep the resume printable when the optional signature store is unavailable.
+            }
+
+            if (!is_string($resumeDoctorSignatureSource) || trim($resumeDoctorSignatureSource) === '') {
+                $resumeDoctorSignatureSource = data_get($data, 'TTDDokter');
+            }
+            $resumeDoctorSignatureImage = $this->embedResumeDoctorSignature(
+                $resumeDoctorSignatureSource,
+                $resumeDoctorName
             );
         }
 
@@ -3617,6 +3664,7 @@ class ReportEMRCtrl extends Controller
                     'qrcode2' => $qrcode2 ?? null,
                     'triageQr' => $triageQr,
                     'monochrome' => $monochrome,
+                    'doctorSignatureImage' => $resumeDoctorSignatureImage,
                 ]);
 
                 if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
@@ -3675,6 +3723,33 @@ class ReportEMRCtrl extends Controller
 
         $registrasi = $data['registrasi'];
         return view($blade, compact('profile', 'data', 'pasien', 'identitas', 'registrasi', 'header_use', 'qrcode','qrcode2','tte', 'qrcodeSono'));
+    }
+
+    /** Embed a validated PNG/JPEG signature, falling back to the bundled local doctor image. */
+    private function embedResumeDoctorSignature($source, $doctorName)
+    {
+        if (is_string($source)) {
+            $source = trim($source);
+            $imagePayload = null;
+            if (preg_match('~^data:image/(?:png|jpe?g);base64,([A-Za-z0-9+/=\\s]+)$~i', $source, $matches)) {
+                $imagePayload = preg_replace('/\\s+/', '', $matches[1]);
+            } elseif (preg_match('~^[A-Za-z0-9+/=\\s]+$~', $source)) {
+                $imagePayload = preg_replace('/\\s+/', '', $source);
+            }
+
+            if (is_string($imagePayload) && $imagePayload !== '' && function_exists('getimagesizefromstring')) {
+                $imageBytes = base64_decode($imagePayload, true);
+                $imageInfo = is_string($imageBytes) ? @getimagesizefromstring($imageBytes) : false;
+                $mimeType = is_array($imageInfo) ? ($imageInfo['mime'] ?? '') : '';
+
+                if (in_array($mimeType, ['image/png', 'image/jpeg'], true)) {
+                    return 'data:' . $mimeType . ';base64,' . base64_encode($imageBytes);
+                }
+            }
+        }
+
+        $signaturePath = DoctorSignatureImage::forName($doctorName);
+        return ReportImageDataUri::fromPath($signaturePath);
     }
 
     public function cetakEMR2($collection, Request $r)
