@@ -113,41 +113,41 @@
             text-transform: uppercase;
         }
 
+        /* Keep the QR fixed beneath the floating signature, like SuratPermintaanDirawat. */
         .doctor-signature-layout {
+            position: relative;
             width: 175pt;
             height: 105pt;
             margin: 0 auto;
-            table-layout: fixed;
-            border-collapse: collapse;
-        }
-
-        .doctor-signature-scan-cell {
-            width: 70pt;
-            padding: 0;
-            text-align: left;
-            vertical-align: middle;
-        }
-
-        .doctor-signature-qr-cell {
-            width: 105pt;
-            padding: 0;
-            text-align: center;
-            vertical-align: middle;
+            overflow: visible;
+            background-color: transparent !important;
         }
 
         .doctor-signature-qr {
-            position: relative;
+            position: absolute;
             z-index: 1;
+            top: 0;
+            left: 70pt;
             display: block;
             width: 105pt;
             height: 105pt;
-            margin: 0 auto;
+        }
+
+        .doctor-signature-overlay {
+            position: absolute;
+            z-index: 3;
+            overflow: visible;
+            background-color: transparent !important;
         }
 
         .doctor-signature-scan {
-            position: relative;
-            z-index: 9999;
+            position: absolute;
+            z-index: 3;
+            top: 0;
+            left: 0;
             display: block;
+            width: 100%;
+            height: 100%;
             transform-origin: center center;
             background-color: transparent !important;
         }
@@ -727,26 +727,23 @@
                     </tr>
                     <tr>
                         <td style="text-align:center">
-                            <table class="doctor-signature-layout" cellspacing="0" cellpadding="0">
-                                <tr>
-                                    <td class="doctor-signature-scan-cell">
-                                        @if (!empty($doctorSignatureImage) && !empty($resumeDoctorSignaturePlacement))
-                                            <img
-                                                src="{{ $doctorSignatureImage }}"
-                                                class="doctor-signature-scan"
-                                                style="width:{{ $resumeDoctorSignaturePlacement['width'] }}pt;
-                                                    height:{{ $resumeDoctorSignaturePlacement['height'] }}pt;
-                                                    left:{{ $resumeDoctorSignaturePlacement['left'] }}pt;
-                                                    top:{{ $resumeDoctorSignaturePlacement['top'] }}pt;
-                                                    transform: rotate({{ $resumeDoctorSignaturePlacement['rotation'] }}deg);"
-                                                alt="Tanda tangan dokter">
-                                        @endif
-                                    </td>
-                                    <td class="doctor-signature-qr-cell">
-                                        <img src="data:image/png;base64,{{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
-                                    </td>
-                                </tr>
-                            </table>
+                            <div class="doctor-signature-layout">
+                                <img src="data:image/png;base64,{{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
+                                @if (!empty($doctorSignatureImage) && !empty($resumeDoctorSignaturePlacement))
+                                    <div
+                                        class="doctor-signature-overlay"
+                                        style="left:{{ $resumeDoctorSignaturePlacement['left'] }}pt;
+                                            top:{{ $resumeDoctorSignaturePlacement['top'] }}pt;
+                                            width:{{ $resumeDoctorSignaturePlacement['width'] }}pt;
+                                            height:{{ $resumeDoctorSignaturePlacement['height'] }}pt;">
+                                        <img
+                                            src="{{ $doctorSignatureImage }}"
+                                            class="doctor-signature-scan"
+                                            style="transform: rotate({{ $resumeDoctorSignaturePlacement['rotation'] }}deg);"
+                                            alt="Tanda tangan dokter">
+                                    </div>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                     <tr>

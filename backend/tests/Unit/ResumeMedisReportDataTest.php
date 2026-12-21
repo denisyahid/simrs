@@ -119,7 +119,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringNotContainsString('src="{{ $doctorSignaturePath }}"', $view);
     }
 
-    public function testResumeDoctorSignatureSitsLeftOfTheQrWithRandomizedGeometryAndFrontLayer()
+    public function testResumeDoctorSignatureFloatsBesideAndSlightlyOverTheFixedQr()
     {
         $repositoryRoot = dirname(__DIR__, 3);
         $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
@@ -128,21 +128,35 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertNotFalse($view);
         $this->assertNotFalse($controller);
 
-        $layoutStart = strpos($view, '<table class="doctor-signature-layout"');
+        $layoutStart = strpos($view, '<div class="doctor-signature-layout">');
         $this->assertNotFalse($layoutStart);
-        $layoutEnd = strpos($view, '</table>', $layoutStart);
+        $layoutEnd = strpos($view, '</div>', $layoutStart);
         $this->assertNotFalse($layoutEnd);
         $layoutMarkup = substr($view, $layoutStart, $layoutEnd - $layoutStart);
 
-        $signaturePosition = strpos($layoutMarkup, 'class="doctor-signature-scan"');
         $qrPosition = strpos($layoutMarkup, 'class="doctor-signature-qr"');
-        $this->assertNotFalse($signaturePosition);
+        $overlayPosition = strpos($layoutMarkup, 'class="doctor-signature-overlay"');
+        $signaturePosition = strpos($layoutMarkup, 'class="doctor-signature-scan"');
         $this->assertNotFalse($qrPosition);
-        $this->assertLessThan($qrPosition, $signaturePosition, 'The signature should be in the left cell before the QR.');
-        $this->assertStringContainsString('class="doctor-signature-scan-cell"', $layoutMarkup);
-        $this->assertStringContainsString('class="doctor-signature-qr-cell"', $layoutMarkup);
+        $this->assertNotFalse($overlayPosition);
+        $this->assertNotFalse($signaturePosition);
+        $this->assertLessThan($overlayPosition, $qrPosition, 'The QR is rendered before the floating signature layer.');
+        $this->assertLessThan($signaturePosition, $overlayPosition, 'The signature image sits inside its overlay layer.');
+
         $this->assertMatchesRegularExpression(
-            '/\.doctor-signature-scan\s*\{[^}]*position:\s*relative;[^}]*z-index:\s*9999;/s',
+            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;[^}]*width:\s*175pt;[^}]*height:\s*105pt;/s',
+            $view
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.doctor-signature-qr\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*1;[^}]*left:\s*70pt;/s',
+            $view
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.doctor-signature-overlay\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*3;/s',
+            $view
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.doctor-signature-scan\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*3;/s',
             $view
         );
         $this->assertStringContainsString('left:{{ $resumeDoctorSignaturePlacement[\'left\'] }}pt;', $layoutMarkup);
@@ -150,10 +164,11 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('width:{{ $resumeDoctorSignaturePlacement[\'width\'] }}pt;', $layoutMarkup);
         $this->assertStringContainsString('height:{{ $resumeDoctorSignaturePlacement[\'height\'] }}pt;', $layoutMarkup);
         $this->assertStringContainsString('rotate({{ $resumeDoctorSignaturePlacement[\'rotation\'] }}deg)', $layoutMarkup);
-        $this->assertStringContainsString('$signatureSlotWidth = 70', $controller);
-        $this->assertStringContainsString('$targetArea = $qrSize * $qrSize * 0.10', $controller);
-        $this->assertStringContainsString('random_int(80, 120)', $controller);
-        $this->assertStringContainsString('random_int(-10, 10)', $controller);
+        $this->assertStringContainsString('$qrLeft = 70', $controller);
+        $this->assertStringContainsString('$targetArea = $qrSize * $qrSize * 0.24', $controller);
+        $this->assertStringContainsString('75 / $signatureWidth', $controller);
+        $this->assertStringContainsString('55 / $signatureHeight', $controller);
+        $this->assertStringContainsString('random_int(6, 10)', $controller);
         $this->assertStringContainsString('random_int(-8, 8)', $controller);
         $this->assertStringContainsString('randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage)', $controller);
         $this->assertStringContainsString("'resumeDoctorSignaturePlacement' => \$resumeDoctorSignaturePlacement", $controller);
