@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\App;
 use Ramsey\Uuid\Uuid;
 use App\Models\Master\Profile;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelHigh;
 use Endroid\QrCode\ErrorCorrectionLevel\ErrorCorrectionLevelLow;
 use App\Http\Controllers\Bridging\BridgingBPJSCtrl;
 use App\Http\Controllers\Kasir\BillingCtrl;
@@ -1266,6 +1267,7 @@ class ReportEMRCtrl extends Controller
         $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
         $resumeDoctorSignatureImage = null;
+        $resumeDoctorSignatureOverlay = null;
 
         // Resolve every report to the same profile/registration row used by
         // billing, preferring the exact norec_pd passed by the combined report.
@@ -2423,6 +2425,11 @@ class ReportEMRCtrl extends Controller
                 $resumeDoctorSignatureSource,
                 $resumeDoctorName
             );
+            if (!empty($resumeDoctorSignatureImage)) {
+                $resumeDoctorSignatureOverlay = $this->randomResumeDoctorSignatureOverlay(
+                    $resumeDoctorSignatureImage
+                );
+            }
         }
 
         // BEST PRACTICE nya masuk DB, shorted hasil ErrorCorrection buat QRCode nya,
@@ -2487,7 +2494,9 @@ class ReportEMRCtrl extends Controller
         $canvasPNG->setMargin(5);
         $canvasPNG->setSize($collection === 'resumeMedis' ? 140 : 130);
 
-        $canvasPNG->setErrorCorrectionLevel(new ErrorCorrectionLevelLow);
+        $canvasPNG->setErrorCorrectionLevel($collection === 'resumeMedis'
+            ? new ErrorCorrectionLevelHigh
+            : new ErrorCorrectionLevelLow);
         $writer = new PngWriter();
         $resultBarcode = $writer->write($canvasPNG);
 
@@ -3665,6 +3674,7 @@ class ReportEMRCtrl extends Controller
                     'triageQr' => $triageQr,
                     'monochrome' => $monochrome,
                     'doctorSignatureImage' => $resumeDoctorSignatureImage,
+                    'resumeDoctorSignatureOverlay' => $resumeDoctorSignatureOverlay,
                 ]);
 
                 if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
@@ -3750,6 +3760,48 @@ class ReportEMRCtrl extends Controller
 
         $signaturePath = DoctorSignatureImage::forName($doctorName);
         return ReportImageDataUri::fromPath($signaturePath);
+    }
+
+    /** Randomize the floating signature while keeping its footprint near 10% of the QR area. */
+    private function randomResumeDoctorSignatureOverlay($signatureDataUri)
+    {
+        $imageSeparator = strpos($signatureDataUri, ',');
+        $imagePayload = $imageSeparator === false ? '' : substr($signatureDataUri, $imageSeparator + 1);
+        $imageBytes = base64_decode($imagePayload, true);
+        $imageInfo = is_string($imageBytes) && function_exists('getimagesizefromstring')
+            ? @getimagesizefromstring($imageBytes)
+            : false;
+        $aspectRatio = is_array($imageInfo) && !empty($imageInfo[0]) && !empty($imageInfo[1])
+            ? $imageInfo[0] / $imageInfo[1]
+            : 1.75;
+
+        $qrSize = 105;
+        $targetArea = $qrSize * $qrSize * 0.10 * (random_int(80, 120) / 100);
+        $signatureWidth = sqrt($targetArea * $aspectRatio);
+        $signatureHeight = sqrt($targetArea / $aspectRatio);
+        $fitScale = min(1, 55 / $signatureWidth, 40 / $signatureHeight);
+        $signatureWidth = round($signatureWidth * $fitScale, 2);
+        $signatureHeight = round($signatureHeight * $fitScale, 2);
+
+        $rotation = random_int(-8, 8);
+        $rotationRadians = deg2rad($rotation);
+        $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
+            + abs($signatureHeight * sin($rotationRadians));
+        $rotatedHeight = abs($signatureWidth * sin($rotationRadians))
+            + abs($signatureHeight * cos($rotationRadians));
+        $edgeClearance = 24;
+        $minLeft = $edgeClearance;
+        $maxLeft = max($minLeft, (int) floor($qrSize - $rotatedWidth - $edgeClearance));
+        $minTop = 26;
+        $maxTop = max($minTop, (int) floor($qrSize - $rotatedHeight - $edgeClearance));
+
+        return [
+            'left' => random_int($minLeft, $maxLeft),
+            'top' => random_int($minTop, $maxTop),
+            'width' => $signatureWidth,
+            'height' => $signatureHeight,
+            'rotation' => $rotation,
+        ];
     }
 
     public function cetakEMR2($collection, Request $r)
