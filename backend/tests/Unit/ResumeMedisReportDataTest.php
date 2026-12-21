@@ -119,7 +119,7 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringNotContainsString('src="{{ $doctorSignaturePath }}"', $view);
     }
 
-    public function testResumeDoctorSignatureFloatsBesideAndSlightlyOverTheFixedQr()
+    public function testResumeDoctorSignatureFloatsSlightlyOverTheFixedQr()
     {
         $repositoryRoot = dirname(__DIR__, 3);
         $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
@@ -144,11 +144,11 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertLessThan($signaturePosition, $overlayPosition, 'The signature image sits inside its overlay layer.');
 
         $this->assertMatchesRegularExpression(
-            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;[^}]*width:\s*175pt;[^}]*height:\s*105pt;/s',
+            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;[^}]*width:\s*175pt;[^}]*height:\s*105pt;[^}]*overflow:\s*visible;/s',
             $view
         );
         $this->assertMatchesRegularExpression(
-            '/\.doctor-signature-qr\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*1;[^}]*left:\s*70pt;/s',
+            '/\.doctor-signature-qr\s*\{[^}]*position:\s*absolute;[^}]*z-index:\s*1;[^}]*top:\s*0;[^}]*left:\s*70pt;[^}]*width:\s*105pt;[^}]*height:\s*105pt;/s',
             $view
         );
         $this->assertMatchesRegularExpression(
@@ -166,13 +166,31 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('rotate({{ $resumeDoctorSignaturePlacement[\'rotation\'] }}deg)', $layoutMarkup);
         $this->assertStringContainsString('$qrLeft = 70', $controller);
         $this->assertStringContainsString('$targetArea = $qrSize * $qrSize * 0.24', $controller);
-        $this->assertStringContainsString('75 / $signatureWidth', $controller);
-        $this->assertStringContainsString('55 / $signatureHeight', $controller);
+        $this->assertStringContainsString('$signatureScale = 1.5', $controller);
+        $this->assertStringContainsString('112.5 / $signatureWidth', $controller);
+        $this->assertStringContainsString('82.5 / $signatureHeight', $controller);
+        $this->assertStringContainsString('$signatureLeft = round($qrLeft + $overlap - (($signatureWidth + $rotatedWidth) / 2), 2);', $controller);
         $this->assertStringContainsString('random_int(6, 10)', $controller);
+        $this->assertStringContainsString("'top' => round(($qrSize - $signatureHeight) / 2 + random_int(-8, 8), 2)", $controller);
         $this->assertStringContainsString('random_int(-8, 8)', $controller);
         $this->assertStringContainsString('randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage)', $controller);
         $this->assertStringContainsString("'resumeDoctorSignaturePlacement' => \$resumeDoctorSignaturePlacement", $controller);
         $this->assertStringContainsString('new ErrorCorrectionLevelHigh', $controller);
+    }
+
+    public function testResumePdfIsFlattenedToPageImagesBeforeStreaming()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+
+        $this->assertNotFalse($controller);
+        $this->assertStringContainsString('use App\\Services\\RasterizedPdf;', $controller);
+        $this->assertStringContainsString("if (\$collection === 'resumeMedis')", $controller);
+        $this->assertStringContainsString('RasterizedPdf::convertContents($pdf->output())', $controller);
+        $this->assertStringContainsString("'Content-Type' => 'application/pdf'", $controller);
+        $this->assertStringContainsString('filename="resume-medis.pdf"', $controller);
+        $this->assertStringContainsString('return $combinedPdf ? $imageOnlyPdf : response($imageOnlyPdf, 200, [', $controller);
+        $this->assertStringContainsString('elseif (is_string($result))', $controller);
     }
 
     public function testResumePrintPassesTheLoadedMongoRecordIdToTheGenericReport()
