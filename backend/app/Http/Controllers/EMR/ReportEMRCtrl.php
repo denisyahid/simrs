@@ -3760,7 +3760,7 @@ class ReportEMRCtrl extends Controller
         return ReportImageDataUri::fromPath($signaturePath);
     }
 
-    /** Randomize the signature size and placement in the space beside the resume QR. */
+    /** Place a larger randomized signature just across the fixed QR's left edge. */
     private function randomResumeDoctorSignaturePlacement($signatureDataUri)
     {
         $imageSeparator = strpos($signatureDataUri, ',');
@@ -3774,22 +3774,27 @@ class ReportEMRCtrl extends Controller
             : 1.75;
 
         $qrSize = 105;
-        $signatureSlotWidth = 70;
-        $targetArea = $qrSize * $qrSize * 0.10 * (random_int(80, 120) / 100);
+        $qrLeft = 70;
+        $targetArea = $qrSize * $qrSize * 0.24 * (random_int(90, 110) / 100);
         $signatureWidth = sqrt($targetArea * $aspectRatio);
         $signatureHeight = sqrt($targetArea / $aspectRatio);
-        $fitScale = min(1, 55 / $signatureWidth, 40 / $signatureHeight);
+        $fitScale = min(1, 75 / $signatureWidth, 55 / $signatureHeight);
         $signatureWidth = round($signatureWidth * $fitScale, 2);
         $signatureHeight = round($signatureHeight * $fitScale, 2);
 
-        $maxLeft = max(0, (int) floor($signatureSlotWidth - $signatureWidth - 3));
+        $rotation = random_int(-8, 8);
+        $rotationRadians = deg2rad($rotation);
+        $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
+            + abs($signatureHeight * sin($rotationRadians));
+        $overlap = random_int(6, 10);
+        $signatureLeft = max(0, round($qrLeft + $overlap - (($signatureWidth + $rotatedWidth) / 2), 2));
 
         return [
-            'left' => random_int(0, $maxLeft),
-            'top' => random_int(-10, 10),
+            'left' => $signatureLeft,
+            'top' => round(($qrSize - $signatureHeight) / 2 + random_int(-8, 8), 2),
             'width' => $signatureWidth,
             'height' => $signatureHeight,
-            'rotation' => random_int(-8, 8),
+            'rotation' => $rotation,
         ];
     }
 
