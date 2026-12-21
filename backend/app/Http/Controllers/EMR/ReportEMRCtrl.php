@@ -1267,7 +1267,7 @@ class ReportEMRCtrl extends Controller
         $monochrome = filter_var($r->input('monochrome', false), FILTER_VALIDATE_BOOLEAN);
         $combinedPdf = filter_var($r->input('combined_pdf', false), FILTER_VALIDATE_BOOLEAN);
         $resumeDoctorSignatureImage = null;
-        $resumeDoctorSignatureOverlay = null;
+        $resumeDoctorSignaturePlacement = null;
 
         // Resolve every report to the same profile/registration row used by
         // billing, preferring the exact norec_pd passed by the combined report.
@@ -2426,9 +2426,7 @@ class ReportEMRCtrl extends Controller
                 $resumeDoctorName
             );
             if (!empty($resumeDoctorSignatureImage)) {
-                $resumeDoctorSignatureOverlay = $this->randomResumeDoctorSignatureOverlay(
-                    $resumeDoctorSignatureImage
-                );
+                $resumeDoctorSignaturePlacement = $this->randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage);
             }
         }
 
@@ -3674,7 +3672,7 @@ class ReportEMRCtrl extends Controller
                     'triageQr' => $triageQr,
                     'monochrome' => $monochrome,
                     'doctorSignatureImage' => $resumeDoctorSignatureImage,
-                    'resumeDoctorSignatureOverlay' => $resumeDoctorSignatureOverlay,
+                    'resumeDoctorSignaturePlacement' => $resumeDoctorSignaturePlacement,
                 ]);
 
                 if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
@@ -3762,8 +3760,8 @@ class ReportEMRCtrl extends Controller
         return ReportImageDataUri::fromPath($signaturePath);
     }
 
-    /** Randomize the floating signature while keeping its footprint near 10% of the QR area. */
-    private function randomResumeDoctorSignatureOverlay($signatureDataUri)
+    /** Randomize the signature size and placement in the space beside the resume QR. */
+    private function randomResumeDoctorSignaturePlacement($signatureDataUri)
     {
         $imageSeparator = strpos($signatureDataUri, ',');
         $imagePayload = $imageSeparator === false ? '' : substr($signatureDataUri, $imageSeparator + 1);
@@ -3776,6 +3774,7 @@ class ReportEMRCtrl extends Controller
             : 1.75;
 
         $qrSize = 105;
+        $signatureSlotWidth = 70;
         $targetArea = $qrSize * $qrSize * 0.10 * (random_int(80, 120) / 100);
         $signatureWidth = sqrt($targetArea * $aspectRatio);
         $signatureHeight = sqrt($targetArea / $aspectRatio);
@@ -3783,24 +3782,14 @@ class ReportEMRCtrl extends Controller
         $signatureWidth = round($signatureWidth * $fitScale, 2);
         $signatureHeight = round($signatureHeight * $fitScale, 2);
 
-        $rotation = random_int(-8, 8);
-        $rotationRadians = deg2rad($rotation);
-        $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
-            + abs($signatureHeight * sin($rotationRadians));
-        $rotatedHeight = abs($signatureWidth * sin($rotationRadians))
-            + abs($signatureHeight * cos($rotationRadians));
-        $edgeClearance = 24;
-        $minLeft = $edgeClearance;
-        $maxLeft = max($minLeft, (int) floor($qrSize - $rotatedWidth - $edgeClearance));
-        $minTop = 26;
-        $maxTop = max($minTop, (int) floor($qrSize - $rotatedHeight - $edgeClearance));
+        $maxLeft = max(0, (int) floor($signatureSlotWidth - $signatureWidth - 3));
 
         return [
-            'left' => random_int($minLeft, $maxLeft),
-            'top' => random_int($minTop, $maxTop),
+            'left' => random_int(0, $maxLeft),
+            'top' => random_int(-10, 10),
             'width' => $signatureWidth,
             'height' => $signatureHeight,
-            'rotation' => $rotation,
+            'rotation' => random_int(-8, 8),
         ];
     }
 
