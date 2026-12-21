@@ -135,7 +135,16 @@ class ResumeMedisReportDataTest extends TestCase
         $overlayMarkup = substr($view, $overlayStart, $overlayEnd - $overlayStart);
 
         $this->assertStringContainsString('class="doctor-signature-qr"', $overlayMarkup);
+        $this->assertStringContainsString('class="doctor-signature-overlay"', $overlayMarkup);
         $this->assertStringContainsString('class="doctor-signature-scan"', $overlayMarkup);
+        $this->assertMatchesRegularExpression(
+            '/\.doctor-signature-layout\s*\{[^}]*position:\s*relative;/s',
+            $view
+        );
+        $this->assertMatchesRegularExpression(
+            '/\.doctor-signature-overlay\s*\{[^}]*position:\s*absolute;/s',
+            $view
+        );
         $this->assertStringContainsString('left:{{ $resumeDoctorSignatureOverlay[\'left\'] }}pt;', $overlayMarkup);
         $this->assertStringContainsString('top:{{ $resumeDoctorSignatureOverlay[\'top\'] }}pt;', $overlayMarkup);
         $this->assertStringContainsString('width:{{ $resumeDoctorSignatureOverlay[\'width\'] }}pt;', $overlayMarkup);
