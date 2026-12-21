@@ -29,6 +29,7 @@ use App\Http\Controllers\Laporan\LaporanKeteranganLahirCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\RasterizedPdf;
 use App\Services\ReportImageDataUri;
 use App\Services\ResumeMedisReportData;
 use Endroid\QrCode\QrCode as Png;
@@ -3675,6 +3676,14 @@ class ReportEMRCtrl extends Controller
                     'resumeDoctorSignaturePlacement' => $resumeDoctorSignaturePlacement,
                 ]);
 
+                if ($collection === 'resumeMedis') {
+                    $imageOnlyPdf = RasterizedPdf::convertContents($pdf->output());
+                    return $combinedPdf ? $imageOnlyPdf : response($imageOnlyPdf, 200, [
+                        'Content-Type' => 'application/pdf',
+                        'Content-Disposition' => 'inline; filename="resume-medis.pdf"',
+                    ]);
+                }
+
                 if ($collection == 'CatatanPerkembanganPasienTerintegrasi') {
                     return view($blade, [
                         'cekWargaNegaraWNA' => $cekWargaNegaraWNA,
@@ -3776,9 +3785,10 @@ class ReportEMRCtrl extends Controller
         $qrSize = 105;
         $qrLeft = 70;
         $targetArea = $qrSize * $qrSize * 0.24 * (random_int(90, 110) / 100);
-        $signatureWidth = sqrt($targetArea * $aspectRatio);
-        $signatureHeight = sqrt($targetArea / $aspectRatio);
-        $fitScale = min(1, 75 / $signatureWidth, 55 / $signatureHeight);
+        $signatureScale = 1.5;
+        $signatureWidth = sqrt($targetArea * $aspectRatio) * $signatureScale;
+        $signatureHeight = sqrt($targetArea / $aspectRatio) * $signatureScale;
+        $fitScale = min(1, 112.5 / $signatureWidth, 82.5 / $signatureHeight);
         $signatureWidth = round($signatureWidth * $fitScale, 2);
         $signatureHeight = round($signatureHeight * $fitScale, 2);
 
@@ -3787,7 +3797,8 @@ class ReportEMRCtrl extends Controller
         $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
             + abs($signatureHeight * sin($rotationRadians));
         $overlap = random_int(6, 10);
-        $signatureLeft = max(0, round($qrLeft + $overlap - (($signatureWidth + $rotatedWidth) / 2), 2));
+        // Let the larger overlay extend beyond the layout so the fixed QR keeps only a slight overlap.
+        $signatureLeft = round($qrLeft + $overlap - (($signatureWidth + $rotatedWidth) / 2), 2);
 
         return [
             'left' => $signatureLeft,
