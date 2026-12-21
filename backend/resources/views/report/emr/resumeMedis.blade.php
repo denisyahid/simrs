@@ -120,6 +120,14 @@
             margin: 0 auto;
         }
 
+        .doctor-signature-scan {
+            display: block;
+            max-width: 70pt;
+            max-height: 40pt;
+            margin: 2pt auto 0;
+            background-color: transparent !important;
+        }
+
         hr {
             border: 0;
             border-top: 0.5px solid #000;
@@ -152,7 +160,7 @@
                     <table style="width:100%;border-collapse: collapse">
                         <tr>
                             <td width="20%" style="text-align: right">
-                                <img src="img/logo-rs.png" style="width: 50px; padding-left:5px">
+                                <img src="{{ \App\Services\ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png')) }}" style="width: 50px; padding-left:5px" alt="Logo RSUD Malangbong">
                             </td>
                             <td>
                                 <table style="border-collapse: collapse;" cellpadding="0" cellspacing="0">
@@ -698,6 +706,13 @@
                             <img src="data:image/png;base64, {{ $tte }}" class="doctor-signature-qr" alt="Kode QR tanda tangan elektronik dokter">
                         </td>
                     </tr>
+                    @if (!empty($doctorSignatureImage))
+                        <tr>
+                            <td style="text-align:center">
+                                <img src="{{ $doctorSignatureImage }}" class="doctor-signature-scan" alt="Tanda tangan dokter">
+                            </td>
+                        </tr>
+                    @endif
                     <tr>
                         <td style="text-align:center"><span class="normal medium block">{{ $resumeDoctor }}</span></td>
                     </tr>

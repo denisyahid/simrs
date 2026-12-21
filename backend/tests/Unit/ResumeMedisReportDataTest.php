@@ -96,6 +96,29 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString("\$canvasPNG->setSize(\$collection === 'resumeMedis' ? 140 : 130);", $controller);
     }
 
+    public function testResumeEmbedsTheMonochromeLogoAndDoctorSignatureImage()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+
+        $this->assertNotFalse($view);
+        $this->assertNotFalse($controller);
+        $this->assertFileExists($repositoryRoot . '/backend/public/img/logo-rs-report-bw.png');
+        $this->assertStringContainsString(
+            "ReportImageDataUri::fromPath(public_path('img/logo-rs-report-bw.png'))",
+            $view
+        );
+        $this->assertStringContainsString('@if (!empty($doctorSignatureImage))', $view);
+        $this->assertStringContainsString('src="{{ $doctorSignatureImage }}"', $view);
+        $this->assertStringContainsString('class="doctor-signature-scan"', $view);
+        $this->assertStringContainsString('alt="Tanda tangan dokter"', $view);
+        $this->assertStringContainsString("->table('TandaTangan')", $controller);
+        $this->assertStringContainsString('private function embedResumeDoctorSignature', $controller);
+        $this->assertStringContainsString("'doctorSignatureImage' => \$resumeDoctorSignatureImage", $controller);
+        $this->assertStringNotContainsString('src="{{ $doctorSignaturePath }}"', $view);
+    }
+
     public function testResumePrintPassesTheLoadedMongoRecordIdToTheGenericReport()
     {
         $repositoryRoot = dirname(__DIR__, 3);
