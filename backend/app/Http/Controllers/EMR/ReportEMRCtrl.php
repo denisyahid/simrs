@@ -3769,7 +3769,7 @@ class ReportEMRCtrl extends Controller
         return ReportImageDataUri::fromPath($signaturePath);
     }
 
-    /** Place a larger randomized signature just across the fixed QR's left edge. */
+    /** Place a larger randomized signature shifted 30% right so it overlaps the fixed QR/barcode. */
     private function randomResumeDoctorSignaturePlacement($signatureDataUri)
     {
         $imageSeparator = strpos($signatureDataUri, ',');
@@ -3797,8 +3797,9 @@ class ReportEMRCtrl extends Controller
         $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
             + abs($signatureHeight * sin($rotationRadians));
         $overlap = random_int(6, 10);
-        // Let the larger overlay extend beyond the layout so the fixed QR keeps only a slight overlap.
-        $signatureLeft = round($qrLeft + $overlap - (($signatureWidth + $rotatedWidth) / 2), 2);
+        // Shift the overlay 30% of the QR width to the right so it sits on top of the barcode.
+        $shiftRight = $qrSize * 0.30;
+        $signatureLeft = round($qrLeft + $overlap + $shiftRight - (($signatureWidth + $rotatedWidth) / 2), 2);
 
         return [
             'left' => $signatureLeft,
