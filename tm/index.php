@@ -1586,20 +1586,18 @@ $resetUrl = '?' . $resetQuery;
                                 ));
                             }
                             $salinanNoreg = trim((string) ($row['noregistrasi'] ?? ''));
+                            $salinanNorecPd = trim((string) ($norec_pd ?? ''));
                             $linkRekamMedisSalinan = '';
-                            $salinanButtonEnabled = ($norec_pd !== '' || $salinanNoreg !== '');
+                            $salinanButtonEnabled = ($salinanNoreg !== '' && $salinanNorecPd !== '' && $token !== '');
                             if ($salinanButtonEnabled) {
-                                $salinanParams = array();
-                                if ($norec_pd !== '') {
-                                    $salinanParams['norec_pd'] = $norec_pd;
-                                }
-                                if ($salinanNoreg !== '') {
-                                    $salinanParams['noregistrasi'] = $salinanNoreg;
-                                }
-                                if ($token !== '') {
-                                    $salinanParams['token'] = $token;
-                                }
-                                $linkRekamMedisSalinan = 'rekam_medis_salinan.php?' . http_build_query($salinanParams);
+                                $linkRekamMedisSalinan = 'http://192.168.22.251:8002/service/emr/cetak-salinan-rekam-medis?' . http_build_query(array(
+                                    'noregistrasi' => $salinanNoreg,
+                                    'norec_pd' => $salinanNorecPd,
+                                    'user' => $userCetak,
+                                    'kdprofile' => $kdProfile,
+                                    'bangsa' => $row['bangsa'] ?? 'WNI',
+                                    'token' => $token,
+                                ));
                             }
                             $linkResume = '';
                             $resumeButtonEnabled = false;
@@ -1696,16 +1694,16 @@ $resetUrl = '?' . $resetQuery;
                                         </span>
                                     <?php endif; ?>
                                 <?php endif; ?>
-                                <!-- Tombol Rekam Medis Salinan: halaman tanda tangan acak dari koleksi ttd -->
+                                <!-- Tombol Rekam Medis Salinan: Rekam Medis lengkap bertanda SALINAN dengan ttd acak milik masing-masing orang, tanpa mengubah Rekam Medis asli -->
                                 <?php if ($salinanButtonEnabled && $linkRekamMedisSalinan !== ''): ?>
                                     <a href="<?= htmlspecialchars($linkRekamMedisSalinan, ENT_QUOTES, 'UTF-8') ?>"
                                        target="_blank" rel="noopener noreferrer" class="btn-rekam-medis-salinan"
-                                       title="Buka halaman Rekam Medis Salinan (tanda tangan acak dari koleksi ttd, siap cetak / simpan PDF)">
+                                       title="Cetak Salinan Rekam Medis Lengkap (isi dokumen sama seperti Rekam Medis lengkap, bertanda SALINAN, ttd diambil random dari 100 variasi ttd milik masing-masing dokter/petugas dari link ttd; Rekam Medis asli tidak berubah)">
                                         <i class="fas fa-copy"></i> Rekam Medis Salinan
                                     </a>
                                 <?php else: ?>
                                     <span class="btn-rekam-medis-salinan" style="opacity:0.45;cursor:not-allowed;"
-                                          title="Data pendaftaran pasien tidak tersedia">
+                                          title="<?= $token === '' ? 'Token cetak tidak tersedia. Muat ulang halaman.' : 'Data pendaftaran / nomor registrasi pasien tidak tersedia' ?>">
                                         <i class="fas fa-copy"></i> Rekam Medis Salinan
                                     </span>
                                 <?php endif; ?>

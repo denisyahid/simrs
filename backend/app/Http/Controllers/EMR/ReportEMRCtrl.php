@@ -32,6 +32,7 @@ use App\Services\DoctorSignatureImage;
 use App\Services\RasterizedPdf;
 use App\Services\ReportImageDataUri;
 use App\Services\ResumeMedisReportData;
+use App\Services\SalinanStampPdf;
 use Endroid\QrCode\QrCode as Png;
 use Endroid\QrCode\Writer\PngWriter;
 use Illuminate\Support\Facades\File;
@@ -376,9 +377,41 @@ class ReportEMRCtrl extends Controller
 
     /**
      * Cetak seluruh dokumen utama rekam medis menjadi satu PDF berurutan.
+     * Rekam Medis asli tetap memakai tanda tangan standar dan tidak berubah oleh Salinan.
      */
     public function cetakAllRekamMedis(Request $request)
     {
+        return $this->renderCombinedRekamMedisPdf($request, false);
+    }
+
+    /**
+     * Cetak Salinan Rekam Medis Lengkap (seluruh dokumen rekam medis yang sama dengan
+     * Rekam Medis lengkap) menjadi satu PDF bertanda SALINAN.
+     *
+     * Tanda tangan yang berasal dari koleksi 18 orang di link (misal operator dr. Hendi
+     * yang pada rekam medis biasa memakai gambar tetap dr-hendi.png) diganti dengan satu
+     * variasi acak dari 100 variasi tanda tangan milik orang tersebut. Pengaturan ini
+     * hanya berlaku selama proses salinan dan tidak mengubah data atau rekam medis awal.
+     */
+    public function cetakSalinanRekamMedis(Request $request)
+    {
+        return $this->renderCombinedRekamMedisPdf($request, true);
+    }
+
+    /**
+     * Susun PDF rekam medis gabungan. Bila $isSalinan bernilai true, tanda tangan dari
+     * koleksi 18 orang diambil acak dari 100 variasi orang tersebut dan tiap halaman
+     * diberi tanda SALINAN. Daftar dokumen, urutan, dan sumber data tetap sama.
+     */
+    private function renderCombinedRekamMedisPdf(Request $request, $isSalinan = false)
+    {
+        if ($isSalinan) {
+            DoctorSignatureImage::enableSalinanRandomPool();
+            register_shutdown_function(function () {
+                DoctorSignatureImage::disableSalinanRandomPool();
+            });
+        }
+
         set_time_limit(600);
         $combinedStartedAt = microtime(true);
         $kdProfile = (int) $this->kdProfile;
@@ -699,6 +732,21 @@ class ReportEMRCtrl extends Controller
         $safeFilename = preg_replace('/[^A-Za-z0-9_-]/', '-', $filenameIdentifier);
         if ($safeFilename === '') {
             $safeFilename = 'rekam-medis';
+        }
+        if ($isSalinan) {
+            try {
+                $mergedPdf = SalinanStampPdf::applyWatermark($mergedPdf, $pdfTempDirectory);
+            } catch (\Throwable $exception) {
+                Log::warning('Salinan Rekam Medis watermark fallback to merged PDF without extra stamp.', [
+                    'error' => $exception->getMessage(),
+                ]);
+            }
+            $safeFilename = 'SALINAN-' . $safeFilename;
+            return response($mergedPdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="' . $safeFilename . '.pdf"',
+                'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0',
+            ]);
         }
         return response($mergedPdf, 200, [
             'Content-Type' => 'application/pdf',
@@ -2902,6 +2950,13 @@ class ReportEMRCtrl extends Controller
                     $doctorSignatureSource = is_string($savedDoctorSignature) && trim($savedDoctorSignature) !== ''
                         ? $savedDoctorSignature
                         : DoctorSignatureImage::forName($signatureDoctorName);
+                }
+
+                if (DoctorSignatureImage::isSalinanRandomPoolEnabled()) {
+                    $salinanSignaturePath = DoctorSignatureImage::randomSalinanPathForName($signatureDoctorName);
+                    if ($salinanSignaturePath !== null) {
+                        $doctorSignatureSource = $salinanSignaturePath;
+                    }
                 }
 
                 $referralSignatureRotation = random_int(-20, 20);
