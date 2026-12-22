@@ -582,6 +582,24 @@ class LaporanKeteranganLahirCtrl extends Controller
             return '';
         }
 
+        // Mode Salinan Rekam Medis: ambil variasi ttd acak dari koleksi orang yang sesuai tanpa cache.
+        if (DoctorSignatureImage::isSalinanRandomPoolEnabled()) {
+            $salinanSignaturePath = DoctorSignatureImage::randomSalinanPathForName($doctorName);
+            if ($salinanSignaturePath !== null) {
+                $salinanImage = ReportImageDataUri::fromPath($salinanSignaturePath);
+                if (is_string($salinanImage) && $salinanImage !== '') {
+                    if (!$monochrome) {
+                        return $salinanImage;
+                    }
+                    try {
+                        return MonochromeReportImage::asDataUri($salinanImage, 260) ?: $salinanImage;
+                    } catch (\Throwable $exception) {
+                        return $salinanImage;
+                    }
+                }
+            }
+        }
+
         $profileId = (int) $this->kdProfile;
         $cacheKey = 'birth-report.signature.' . $profileId . '.' . sha1($doctorName);
         $signatureImage = Cache::remember($cacheKey . '.color', now()->addHours(6), function () use ($doctorName, $profileId) {
