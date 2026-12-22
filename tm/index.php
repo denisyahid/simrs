@@ -102,6 +102,41 @@ if ($token === '') {
     }
 }
 
+require_once __DIR__ . '/batch_rekam_medis_helpers.php';
+$tmBatchAction = isset($_GET['action']) && is_scalar($_GET['action']) ? (string) $_GET['action'] : '';
+$tmBatchStartRequest = false;
+$tmBatchInput = array();
+if (strpos($tmBatchAction, 'batch_rm_') === 0) {
+    if (!in_array($tmBatchAction, array('batch_rm_start', 'batch_rm_add_pdf', 'batch_rm_skip', 'batch_rm_finish', 'batch_rm_download'), true)) {
+        tmBatchJsonResponse(array('success' => false, 'message' => 'Aksi ekspor rekam medis tidak dikenal.'), 404);
+    }
+
+    $requestMethod = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($tmBatchAction === 'batch_rm_download') {
+        tmBatchHandleAction($tmBatchAction, array(), $userCetak, $kdProfile);
+    }
+    if ($requestMethod !== 'POST') {
+        tmBatchJsonResponse(array('success' => false, 'message' => 'Method tidak diizinkan.'), 405);
+    }
+
+    $batchRequestBody = json_decode((string) file_get_contents('php://input'), true);
+    $tmBatchInput = is_array($batchRequestBody) ? $batchRequestBody : $_POST;
+    if ($tmBatchAction === 'batch_rm_start') {
+        $tmBatchStartToken = isset($tmBatchInput['token']) && is_scalar($tmBatchInput['token'])
+            ? trim((string) $tmBatchInput['token'])
+            : trim((string) $token);
+        if ($tmBatchStartToken === '' || preg_match('/[\r\n]/', $tmBatchStartToken)) {
+            tmBatchJsonResponse(array('success' => false, 'message' => 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.'), 401);
+        }
+        if (!class_exists('ZipArchive')) {
+            tmBatchJsonResponse(array('success' => false, 'message' => 'Ekstensi ZIP tidak tersedia pada server TM.'), 501);
+        }
+        $tmBatchStartRequest = true;
+    } else {
+        tmBatchHandleAction($tmBatchAction, $tmBatchInput, $userCetak, $kdProfile);
+    }
+}
+
 // ============================================================
 // COLLECT KLAIM (Generate PDF via Bridging)
 // ============================================================
@@ -709,6 +744,17 @@ foreach ($params as $key => $value) {
 $stmt->execute();
 $data = $stmt->fetchAll();
 
+if ($tmBatchStartRequest) {
+    tmBatchStartExport(
+        $data,
+        $tmBatchStartToken,
+        $tgl_pulang_filter,
+        $tgl_awal,
+        $tgl_akhir,
+        $filter_tipe
+    );
+}
+
 // Baca layanan yang masuk billing untuk pasien pada halaman ini, lalu petakan
 // jenis pemeriksaan yang perlu ditampilkan sebagai penanda di nama tabel.
 $billingFlagsByRegistration = array();
@@ -1046,6 +1092,30 @@ $resetUrl = '?' . $resetQuery;
         </div>
     </div>
 
+    <div id="batchRekamMedisModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 hidden print-hide" style="z-index:1250;" role="dialog" aria-modal="true" aria-labelledby="batchRekamMedisTitle">
+        <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div id="batchRekamMedisIcon" class="text-2xl text-emerald-600"><i class="fas fa-spinner fa-spin"></i></div>
+                    <div>
+                        <h3 id="batchRekamMedisTitle" class="text-lg font-semibold text-gray-800">Generate Semua Rekam Medis</h3>
+                        <p id="batchRekamMedisSummary" class="mt-1 text-sm text-gray-600" aria-live="polite">Menyiapkan daftar pasien...</p>
+                    </div>
+                </div>
+                <button id="closeBatchRekamMedis" type="button" class="px-3 py-1.5 rounded-lg bg-gray-600 hover:bg-gray-700 text-white text-sm hidden">Tutup</button>
+            </div>
+            <div id="batchRekamMedisProgress" class="mt-4 h-2 w-full rounded-full bg-gray-200 overflow-hidden" role="progressbar" aria-label="Progres generate rekam medis" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="batchRekamMedisProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div class="mt-4 rounded-lg border border-emerald-100 bg-emerald-50 p-3">
+                <p id="batchRekamMedisCurrentPatient" class="text-sm font-semibold text-gray-800">Menunggu daftar pasien...</p>
+                <p id="batchRekamMedisCurrentStep" class="mt-1 text-xs text-gray-600" aria-live="polite">Perbaikan data akan dilakukan sebelum PDF dibuat.</p>
+            </div>
+            <div id="batchRekamMedisLog" class="mt-3 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs space-y-1" aria-live="polite"></div>
+            <p id="batchRekamMedisError" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 hidden" role="alert"></p>
+        </div>
+    </div>
+
     <!-- Radiologi & Laboratorium standalone dihapus — sekarang terintegrasi di modal EMR (ajax_emr_detail.php) -->
     <!-- Modal EMR (AJAX) — card LIST_EMR native PHP (port dari frontend Vue t-emr-detail) -->
     <div id="emrModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 hidden print-hide">
@@ -1318,6 +1388,16 @@ $resetUrl = '?' . $resetQuery;
                 </label>
             </div>
         </form>
+    </div>
+
+    <div class="px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 bg-emerald-50 print-hide">
+        <p class="text-xs text-gray-600">ZIP berisi pasien pada halaman ini yang memenuhi syarat tombol Rekam Medis.</p>
+        <button id="generateAllRekamMedis" type="button"
+                <?= $token === '' ? 'disabled' : '' ?>
+                data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
+                class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+            <i class="fas fa-file-archive"></i> Generate Semua Rekam Medis (ZIP)
+        </button>
     </div>
 
     <!-- Tabel Data Pasien -->
@@ -1917,6 +1997,246 @@ document.addEventListener('DOMContentLoaded', function() {
             button.style.opacity = '';
         }
     });
+
+    // === Generate current-page Rekam Medis as one dated ZIP ===
+    const generateAllRekamMedisButton = document.getElementById('generateAllRekamMedis');
+    const batchRekamMedisModal = document.getElementById('batchRekamMedisModal');
+    const batchRekamMedisTitle = document.getElementById('batchRekamMedisTitle');
+    const batchRekamMedisIcon = document.getElementById('batchRekamMedisIcon');
+    const batchRekamMedisSummary = document.getElementById('batchRekamMedisSummary');
+    const batchRekamMedisProgress = document.getElementById('batchRekamMedisProgress');
+    const batchRekamMedisProgressBar = document.getElementById('batchRekamMedisProgressBar');
+    const batchRekamMedisCurrentPatient = document.getElementById('batchRekamMedisCurrentPatient');
+    const batchRekamMedisCurrentStep = document.getElementById('batchRekamMedisCurrentStep');
+    const batchRekamMedisLog = document.getElementById('batchRekamMedisLog');
+    const batchRekamMedisError = document.getElementById('batchRekamMedisError');
+    const closeBatchRekamMedis = document.getElementById('closeBatchRekamMedis');
+
+    function setBatchRekamMedisProgress(percent) {
+        const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        batchRekamMedisProgressBar.style.width = safePercent + '%';
+        batchRekamMedisProgress.setAttribute('aria-valuenow', String(Math.round(safePercent)));
+    }
+
+    function addBatchRekamMedisLog(patient, message, success) {
+        const line = document.createElement('div');
+        line.className = 'rounded px-2 py-1 ' + (success ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700');
+        const name = patient && patient.nama_pasien ? patient.nama_pasien : 'Pasien';
+        const registration = patient && patient.noregistrasi ? patient.noregistrasi : '-';
+        line.textContent = `${name} (${registration}) — ${message}`;
+        batchRekamMedisLog.appendChild(line);
+        batchRekamMedisLog.scrollTop = batchRekamMedisLog.scrollHeight;
+    }
+
+    function setBatchPatientStatus(index, total, patient, step) {
+        const displayName = patient.nama_pasien || 'Pasien';
+        const sep = patient.nosep || 'tanpa SEP';
+        batchRekamMedisCurrentPatient.textContent = `Pasien ${index + 1} dari ${total}: ${displayName} — SEP ${sep}`;
+        batchRekamMedisCurrentStep.textContent = step;
+    }
+
+    function batchActionUrl(action, includeActiveFilters) {
+        const params = new URLSearchParams();
+        if (includeActiveFilters) {
+            const current = new URLSearchParams(window.location.search);
+            ['tgl_pulang_filter', 'tgl_awal', 'tgl_akhir', 'filter_tipe', 'filter_departemen', 'filter_ruangan', 'filter_penjamin', 'filter_carabayar', 'search', 'page'].forEach(function (key) {
+                if (current.has(key)) params.set(key, current.get(key));
+            });
+        }
+        params.set('action', action);
+        return window.location.pathname + '?' + params.toString();
+    }
+
+    async function postBatchRekamMedisAction(action, payload, includeActiveFilters, allowRecordedFailure) {
+        const response = await fetch(batchActionUrl(action, includeActiveFilters), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload || {})
+        });
+        let result;
+        try {
+            result = await response.json();
+        } catch (error) {
+            throw new Error('Server tidak mengembalikan respons JSON yang valid.');
+        }
+        if (!response.ok) {
+            throw new Error((result && result.message) ? result.message : `Permintaan gagal (HTTP ${response.status}).`);
+        }
+        if (!result || (!result.success && !(allowRecordedFailure && result.recorded))) {
+            throw new Error((result && result.message) ? result.message : 'Proses Rekam Medis gagal.');
+        }
+        return result;
+    }
+
+    if (closeBatchRekamMedis) {
+        closeBatchRekamMedis.addEventListener('click', function() {
+            batchRekamMedisModal.classList.add('hidden');
+        });
+    }
+
+    if (generateAllRekamMedisButton) {
+        generateAllRekamMedisButton.addEventListener('click', async function() {
+            if (generateAllRekamMedisButton.disabled) return;
+
+            const token = generateAllRekamMedisButton.dataset.token || '';
+            if (!token) {
+                batchRekamMedisModal.classList.remove('hidden');
+                batchRekamMedisTitle.textContent = 'Generate Rekam Medis tidak dapat dimulai';
+                batchRekamMedisSummary.textContent = '';
+                batchRekamMedisError.textContent = 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.';
+                batchRekamMedisError.classList.remove('hidden');
+                closeBatchRekamMedis.classList.remove('hidden');
+                return;
+            }
+
+            // Reserve a tab synchronously so the final ZIP can download even after a long batch.
+            let downloadTab = null;
+            try {
+                downloadTab = window.open('about:blank', '_blank');
+                if (downloadTab) {
+                    downloadTab.document.open();
+                    downloadTab.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>Menyiapkan ZIP</title><body style="font:16px sans-serif;padding:2rem;color:#374151">Menyiapkan ZIP Rekam Medis...</body></html>');
+                    downloadTab.document.close();
+                }
+            } catch (error) {
+                downloadTab = null;
+            }
+
+            generateAllRekamMedisButton.disabled = true;
+            batchRekamMedisModal.classList.remove('hidden');
+            batchRekamMedisTitle.textContent = 'Generate Semua Rekam Medis';
+            batchRekamMedisIcon.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            batchRekamMedisIcon.className = 'text-2xl text-emerald-600';
+            batchRekamMedisSummary.textContent = 'Menyiapkan daftar pasien pada halaman ini sesuai filter aktif...';
+            batchRekamMedisCurrentPatient.textContent = 'Membaca daftar pasien...';
+            batchRekamMedisCurrentStep.textContent = 'Perbaikan data dilakukan sebelum masing-masing PDF dibuat.';
+            batchRekamMedisError.textContent = '';
+            batchRekamMedisError.classList.add('hidden');
+            batchRekamMedisLog.innerHTML = '';
+            closeBatchRekamMedis.classList.add('hidden');
+            setBatchRekamMedisProgress(0);
+
+            let jobId = '';
+            let succeeded = 0;
+            let failed = 0;
+            let fatalError = null;
+            try {
+                const start = await postBatchRekamMedisAction('batch_rm_start', { token: token }, true, false);
+                jobId = start.job_id;
+                const patients = Array.isArray(start.patients) ? start.patients : [];
+                const total = Number(start.total) || patients.length;
+                if (!jobId || total < 1 || patients.length !== total) {
+                    throw new Error('Daftar pasien batch tidak lengkap. Muat ulang halaman dan coba lagi.');
+                }
+
+                batchRekamMedisSummary.textContent = `${total} pasien akan diproses. File akan disimpan di folder ZIP “${start.date_folder}”.`;
+                for (let index = 0; index < patients.length; index++) {
+                    const patient = patients[index];
+                    const patientContext = {
+                        dataset: {
+                            norec_pd: patient.norec_pd || '',
+                            noregistrasi: patient.noregistrasi || '',
+                            token: token
+                        }
+                    };
+                    const repairNotes = [];
+                    let repairError = null;
+
+                    try {
+                        setBatchPatientStatus(index, total, patient, '1/3 — Memeriksa atau menyiapkan SPRI...');
+                        const spriResult = await ensureSpriForRekamMedis(patientContext, function(step) {
+                            setBatchPatientStatus(index, total, patient, '1/3 — ' + step);
+                        });
+                        if (spriResult.exists) {
+                            repairNotes.push('SPRI tersedia; tidak dibuat ulang');
+                        } else if (spriResult.created) {
+                            repairNotes.push('SPRI dibuat mengikuti tanggal masuk billing');
+                        } else {
+                            repairNotes.push('SPRI sudah diperiksa');
+                        }
+
+                        setBatchPatientStatus(index, total, patient, '2/3 — Memeriksa dan memperbaiki Asesmen Sementara...');
+                        const assessmentResult = await ensureAsesmenSementaraIsGadar(patientContext, function(step) {
+                            setBatchPatientStatus(index, total, patient, '2/3 — ' + step);
+                        });
+                        if (!assessmentResult.found) {
+                            repairNotes.push('Asesmen Sementara tidak ditemukan; dilanjutkan tanpa perubahan');
+                        } else if (assessmentResult.repaired) {
+                            repairNotes.push('Status Asesmen Sementara diperbaiki menjadi Gawat Darurat');
+                        } else {
+                            repairNotes.push('Status Asesmen Sementara sudah Gawat Darurat');
+                        }
+                    } catch (error) {
+                        repairError = error && error.message ? error.message : 'Perbaikan data pasien gagal.';
+                    }
+
+                    if (repairError) {
+                        await postBatchRekamMedisAction('batch_rm_skip', {
+                            job_id: jobId,
+                            index: index,
+                            message: 'Perbaikan sebelum cetak gagal: ' + repairError
+                        }, false, false);
+                        failed++;
+                        addBatchRekamMedisLog(patient, 'dilewati — ' + repairError, false);
+                    } else {
+                        setBatchPatientStatus(index, total, patient, '3/3 — Membuat PDF Rekam Medis dan menyimpan dengan nama file dari tombol Rekam Medis...');
+                        const pdfResult = await postBatchRekamMedisAction('batch_rm_add_pdf', {
+                            job_id: jobId,
+                            index: index,
+                            token: token
+                        }, false, true);
+                        if (pdfResult.success) {
+                            succeeded++;
+                            addBatchRekamMedisLog(patient, `${repairNotes.join('; ')}; PDF ${pdfResult.filename} berhasil ditambahkan`, true);
+                        } else {
+                            failed++;
+                            addBatchRekamMedisLog(patient, `PDF gagal dibuat: ${pdfResult.message || 'kesalahan backend'}`, false);
+                        }
+                    }
+
+                    const finished = index + 1;
+                    setBatchRekamMedisProgress((finished / total) * 100);
+                    batchRekamMedisSummary.textContent = `${finished} dari ${total} pasien diproses — ${succeeded} berhasil, ${failed} gagal.`;
+                }
+
+                setBatchPatientStatus(patients.length - 1, patients.length, patients[patients.length - 1], 'Semua pasien selesai diproses. Menyiapkan ZIP untuk diunduh...');
+                const result = await postBatchRekamMedisAction('batch_rm_finish', { job_id: jobId }, false, false);
+                batchRekamMedisTitle.textContent = 'Generate Rekam Medis selesai';
+                batchRekamMedisIcon.innerHTML = '<i class="fas fa-check-circle"></i>';
+                batchRekamMedisIcon.className = 'text-2xl text-emerald-600';
+                batchRekamMedisSummary.textContent = `${result.success_count} PDF berhasil; ${result.failure_count} gagal. ZIP: ${result.filename}`;
+                batchRekamMedisCurrentStep.textContent = result.failure_count > 0
+                    ? 'ZIP berisi PDF yang berhasil. Lihat daftar di bawah untuk pasien yang gagal.'
+                    : 'ZIP berhasil dibuat dan unduhan dimulai otomatis.';
+                setBatchRekamMedisProgress(100);
+
+                if (downloadTab && !downloadTab.closed) {
+                    downloadTab.location.replace(result.download_url);
+                } else {
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = result.download_url;
+                    downloadLink.download = result.filename;
+                    downloadLink.style.display = 'none';
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    downloadLink.remove();
+                }
+            } catch (error) {
+                fatalError = error && error.message ? error.message : 'Generate ZIP Rekam Medis gagal.';
+                batchRekamMedisTitle.textContent = 'Generate Rekam Medis belum selesai';
+                batchRekamMedisIcon.innerHTML = '<i class="fas fa-exclamation-circle"></i>';
+                batchRekamMedisIcon.className = 'text-2xl text-red-600';
+                batchRekamMedisError.textContent = fatalError;
+                batchRekamMedisError.classList.remove('hidden');
+                batchRekamMedisCurrentStep.textContent = 'Tidak ada unduhan otomatis karena proses ZIP belum selesai.';
+                if (downloadTab && !downloadTab.closed) downloadTab.close();
+            } finally {
+                closeBatchRekamMedis.classList.remove('hidden');
+                generateAllRekamMedisButton.disabled = false;
+            }
+        });
+    }
 
     // === Bundle Modal ===
     const bundleModal = document.getElementById('bundleModal');
