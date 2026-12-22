@@ -1065,6 +1065,21 @@ $resetUrl = '?' . $resetQuery;
         .btn-rekam-medis:hover {
             background-color: #1d4ed8;
         }
+        .btn-rekam-medis-salinan {
+            background-color: #7c3aed;
+            color: white;
+            font-weight: bold;
+            padding: 0.25rem 0.55rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        a.btn-rekam-medis-salinan:hover {
+            background-color: #6d28d9;
+            color: white;
+        }
         .btn-resume {
             background-color: #0d9488;
             color: white;
@@ -1570,6 +1585,22 @@ $resetUrl = '?' . $resetQuery;
                                     'token' => $token,
                                 ));
                             }
+                            $salinanNoreg = trim((string) ($row['noregistrasi'] ?? ''));
+                            $linkRekamMedisSalinan = '';
+                            $salinanButtonEnabled = ($norec_pd !== '' || $salinanNoreg !== '');
+                            if ($salinanButtonEnabled) {
+                                $salinanParams = array();
+                                if ($norec_pd !== '') {
+                                    $salinanParams['norec_pd'] = $norec_pd;
+                                }
+                                if ($salinanNoreg !== '') {
+                                    $salinanParams['noregistrasi'] = $salinanNoreg;
+                                }
+                                if ($token !== '') {
+                                    $salinanParams['token'] = $token;
+                                }
+                                $linkRekamMedisSalinan = 'rekam_medis_salinan.php?' . http_build_query($salinanParams);
+                            }
                             $linkResume = '';
                             $resumeButtonEnabled = false;
                             $resumeButtonTitle = 'Pasien tidak memiliki resume rawat inap';
@@ -1664,6 +1695,19 @@ $resetUrl = '?' . $resetQuery;
                                             <i class="fas fa-file-medical-alt"></i> Rekam Medis
                                         </span>
                                     <?php endif; ?>
+                                <?php endif; ?>
+                                <!-- Tombol Rekam Medis Salinan: halaman tanda tangan acak dari koleksi ttd -->
+                                <?php if ($salinanButtonEnabled && $linkRekamMedisSalinan !== ''): ?>
+                                    <a href="<?= htmlspecialchars($linkRekamMedisSalinan, ENT_QUOTES, 'UTF-8') ?>"
+                                       target="_blank" rel="noopener noreferrer" class="btn-rekam-medis-salinan"
+                                       title="Buka halaman Rekam Medis Salinan (tanda tangan acak dari koleksi ttd, siap cetak / simpan PDF)">
+                                        <i class="fas fa-copy"></i> Rekam Medis Salinan
+                                    </a>
+                                <?php else: ?>
+                                    <span class="btn-rekam-medis-salinan" style="opacity:0.45;cursor:not-allowed;"
+                                          title="Data pendaftaran pasien tidak tersedia">
+                                        <i class="fas fa-copy"></i> Rekam Medis Salinan
+                                    </span>
                                 <?php endif; ?>
                                 <!-- Tombol Resume: langsung PDF Resume Medis Rawat Inap dari port 8002 -->
                                 <?php if ($resumeButtonEnabled && $linkResume !== ''): ?>
