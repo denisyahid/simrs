@@ -138,6 +138,44 @@ if (strpos($tmBatchAction, 'batch_rm_') === 0) {
 }
 
 // ============================================================
+// GENERATE SEMUA RESUME MEDIS RAWAT INAP (ZIP via port 8002)
+// ============================================================
+require_once __DIR__ . '/batch_resume_helpers.php';
+$tmResumeBatchAction = isset($_GET['action']) && is_scalar($_GET['action']) ? (string) $_GET['action'] : '';
+$tmResumeBatchStartRequest = false;
+$tmResumeBatchInput = array();
+if (strpos($tmResumeBatchAction, 'batch_resume_') === 0) {
+    if (!in_array($tmResumeBatchAction, array('batch_resume_start', 'batch_resume_add_pdf', 'batch_resume_finish', 'batch_resume_download'), true)) {
+        tmResumeJsonResponse(array('success' => false, 'message' => 'Aksi generate resume tidak dikenal.'), 404);
+    }
+
+    $resumeRequestMethod = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($tmResumeBatchAction === 'batch_resume_download') {
+        tmResumeHandleAction($tmResumeBatchAction, array(), $userCetak, $kdProfile);
+    }
+    if ($resumeRequestMethod !== 'POST') {
+        tmResumeJsonResponse(array('success' => false, 'message' => 'Method tidak diizinkan.'), 405);
+    }
+
+    $resumeRequestBody = json_decode((string) file_get_contents('php://input'), true);
+    $tmResumeBatchInput = is_array($resumeRequestBody) ? $resumeRequestBody : $_POST;
+    if ($tmResumeBatchAction === 'batch_resume_start') {
+        $tmResumeStartToken = isset($tmResumeBatchInput['token']) && is_scalar($tmResumeBatchInput['token'])
+            ? trim((string) $tmResumeBatchInput['token'])
+            : trim((string) $token);
+        if ($tmResumeStartToken === '' || preg_match('/[\r\n]/', $tmResumeStartToken)) {
+            tmResumeJsonResponse(array('success' => false, 'message' => 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.'), 401);
+        }
+        if (!class_exists('ZipArchive')) {
+            tmResumeJsonResponse(array('success' => false, 'message' => 'Ekstensi ZIP tidak tersedia pada server TM.'), 501);
+        }
+        $tmResumeBatchStartRequest = true;
+    } else {
+        tmResumeHandleAction($tmResumeBatchAction, $tmResumeBatchInput, $userCetak, $kdProfile);
+    }
+}
+
+// ============================================================
 // COLLECT KLAIM (Generate PDF via Bridging)
 // ============================================================
 if (isset($_GET['action']) && $_GET['action'] === 'collect_klaim' && !empty($_GET['noregistrasi'])) {
@@ -755,6 +793,18 @@ if ($tmBatchStartRequest) {
     );
 }
 
+if ($tmResumeBatchStartRequest) {
+    tmResumeStartExport(
+        $data,
+        $tmResumeStartToken,
+        $tgl_pulang_filter,
+        $tgl_awal,
+        $tgl_akhir,
+        $filter_tipe,
+        $kdProfile
+    );
+}
+
 // Baca layanan yang masuk billing untuk pasien pada halaman ini, lalu petakan
 // jenis pemeriksaan yang perlu ditampilkan sebagai penanda di nama tabel.
 $billingFlagsByRegistration = array();
@@ -901,6 +951,26 @@ if ($export_excel == 'true') {
     exit;
 }
 
+// Cek pasien pada halaman ini yang memiliki Resume Medis Rawat Inap aktif di port 8002.
+// Pasien tanpa resume rawat inap tidak ditawarkan tombol Resume aktif dan dilewati di Generate Semua Resume.
+$resumeRanapMap = array();
+$resumeLookupReady = false;
+if ($token !== '' && !empty($data)) {
+    $resumePairs = array();
+    foreach ($data as $resumeRow) {
+        $resumeNoreg = trim((string) ($resumeRow['noregistrasi'] ?? ''));
+        if ($resumeNoreg !== '') {
+            $resumePairs[] = array('noregistrasi' => $resumeNoreg);
+        }
+    }
+    $resumeLookupError = '';
+    $resumeLookupResult = tmResumeLookupAvailability($resumePairs, $token, (int) $kdProfile, $resumeLookupError, 10, 3);
+    if (is_array($resumeLookupResult)) {
+        $resumeRanapMap = $resumeLookupResult;
+        $resumeLookupReady = true;
+    }
+}
+
 // ============================================================
 // BUAT PARAMETER UNTUK RESET SEARCH
 // ============================================================
@@ -994,6 +1064,20 @@ $resetUrl = '?' . $resetQuery;
         }
         .btn-rekam-medis:hover {
             background-color: #1d4ed8;
+        }
+        .btn-resume {
+            background-color: #0d9488;
+            color: white;
+            font-weight: bold;
+            padding: 0.25rem 0.65rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        a.btn-resume:hover {
+            background-color: #0f766e;
         }
         .btn-billing {
             background-color: #f59e0b;
@@ -1113,6 +1197,31 @@ $resetUrl = '?' . $resetQuery;
             </div>
             <div id="batchRekamMedisLog" class="mt-3 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs space-y-1" aria-live="polite"></div>
             <p id="batchRekamMedisError" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 hidden" role="alert"></p>
+        </div>
+    </div>
+
+    <!-- Modal Generate Semua Resume Medis Rawat Inap (PDF gambar dari port 8002) -->
+    <div id="batchResumeModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 hidden print-hide" style="z-index:1260;" role="dialog" aria-modal="true" aria-labelledby="batchResumeTitle">
+        <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div id="batchResumeIcon" class="text-2xl text-teal-600"><i class="fas fa-spinner fa-spin"></i></div>
+                    <div>
+                        <h3 id="batchResumeTitle" class="text-lg font-semibold text-gray-800">Generate Semua Resume</h3>
+                        <p id="batchResumeSummary" class="mt-1 text-sm text-gray-600" aria-live="polite">Menyiapkan daftar resume rawat inap...</p>
+                    </div>
+                </div>
+                <button id="closeBatchResume" type="button" class="px-3 py-1.5 rounded-lg bg-gray-600 hover:bg-gray-700 text-white text-sm hidden">Tutup</button>
+            </div>
+            <div id="batchResumeProgress" class="mt-4 h-2 w-full rounded-full bg-gray-200 overflow-hidden" role="progressbar" aria-label="Progres generate resume" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="batchResumeProgressBar" class="h-full rounded-full bg-teal-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div class="mt-4 rounded-lg border border-teal-100 bg-teal-50 p-3">
+                <p id="batchResumeCurrentPatient" class="text-sm font-semibold text-gray-800">Menunggu daftar pasien...</p>
+                <p id="batchResumeCurrentStep" class="mt-1 text-xs text-gray-600" aria-live="polite">Resume diambil dari port 8002 dalam format PDF gambar. Pasien tanpa resume rawat inap dilewati.</p>
+            </div>
+            <div id="batchResumeLog" class="mt-3 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs space-y-1" aria-live="polite"></div>
+            <p id="batchResumeError" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 hidden" role="alert"></p>
         </div>
     </div>
 
@@ -1391,13 +1500,22 @@ $resetUrl = '?' . $resetQuery;
     </div>
 
     <div class="px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 bg-emerald-50 print-hide">
-        <p class="text-xs text-gray-600">ZIP berisi pasien pada halaman ini yang memenuhi syarat tombol Rekam Medis.</p>
-        <button id="generateAllRekamMedis" type="button"
-                <?= $token === '' ? 'disabled' : '' ?>
-                data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
-                class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
-            <i class="fas fa-file-archive"></i> Generate Semua Rekam Medis (ZIP)
-        </button>
+        <p class="text-xs text-gray-600">Rekam Medis: pasien sesuai syarat tombol Rekam Medis. Resume: pasien di halaman ini yang punya Resume Medis Rawat Inap (yang tidak punya dilewati).</p>
+        <div class="flex flex-wrap items-center gap-2">
+            <button id="generateAllResume" type="button"
+                    <?= $token === '' ? 'disabled' : '' ?>
+                    data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
+                    title="Buat ZIP berisi PDF Resume Medis Rawat Inap (PDF gambar dari port 8002) untuk pasien di halaman ini yang memiliki resume; yang tidak punya resume rawat inap dilewati"
+                    class="bg-teal-600 hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+                <i class="fas fa-file-pdf"></i> Generate Semua Resume (ZIP)
+            </button>
+            <button id="generateAllRekamMedis" type="button"
+                    <?= $token === '' ? 'disabled' : '' ?>
+                    data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
+                    class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+                <i class="fas fa-file-archive"></i> Generate Semua Rekam Medis (ZIP)
+            </button>
+        </div>
     </div>
 
     <!-- Tabel Data Pasien -->
@@ -1451,6 +1569,38 @@ $resetUrl = '?' . $resetQuery;
                                     'bangsa' => $row['bangsa'] ?? 'WNI',
                                     'token' => $token,
                                 ));
+                            }
+                            $linkResume = '';
+                            $resumeButtonEnabled = false;
+                            $resumeButtonTitle = 'Pasien tidak memiliki resume rawat inap';
+                            $noregRowKey = (string) ($row['noregistrasi'] ?? '');
+                            if ($token === '') {
+                                $resumeButtonTitle = 'Token cetak tidak tersedia. Muat ulang halaman.';
+                            } elseif ($norec_pd !== '' && $noregRowKey !== '') {
+                                if ($resumeLookupReady && !isset($resumeRanapMap[$noregRowKey])) {
+                                    $resumeButtonEnabled = false;
+                                } else {
+                                    $resumePatientParams = array(
+                                        'noregistrasi' => $noregRowKey,
+                                        'norec_pd' => $norec_pd,
+                                        'bangsa' => !empty($row['bangsa']) ? (string) $row['bangsa'] : 'WNI',
+                                    );
+                                    if ($resumeLookupReady && !empty($resumeRanapMap[$noregRowKey]['emrid'])) {
+                                        $resumePatientParams['emrid'] = $resumeRanapMap[$noregRowKey]['emrid'];
+                                    }
+                                    if ($resumeLookupReady && !empty($resumeRanapMap[$noregRowKey]['emrpasienfk'])) {
+                                        $resumePatientParams['emrpasienfk'] = $resumeRanapMap[$noregRowKey]['emrpasienfk'];
+                                    }
+                                    $linkResume = tmResumeBuildPdfUrl(
+                                        'http://192.168.22.251:8002/service',
+                                        $resumePatientParams,
+                                        $userCetak,
+                                        $kdProfile,
+                                        $token
+                                    );
+                                    $resumeButtonEnabled = true;
+                                    $resumeButtonTitle = 'Cetak langsung Resume Medis Rawat Inap (PDF gambar dari port 8002, tidak bisa disalin teksnya)';
+                                }
                             }
                             $hasRadiologi = $row['has_radiologi'] ?? 0;
                             // === Rujukan Manual ===
@@ -1514,6 +1664,19 @@ $resetUrl = '?' . $resetQuery;
                                             <i class="fas fa-file-medical-alt"></i> Rekam Medis
                                         </span>
                                     <?php endif; ?>
+                                <?php endif; ?>
+                                <!-- Tombol Resume: langsung PDF Resume Medis Rawat Inap dari port 8002 -->
+                                <?php if ($resumeButtonEnabled && $linkResume !== ''): ?>
+                                    <a href="<?= htmlspecialchars($linkResume, ENT_QUOTES, 'UTF-8') ?>"
+                                       target="_blank" rel="noopener noreferrer" class="btn-resume"
+                                       title="<?= htmlspecialchars($resumeButtonTitle, ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fas fa-file-pdf"></i> Resume
+                                    </a>
+                                <?php else: ?>
+                                    <span class="btn-resume" style="opacity:0.45;cursor:not-allowed;"
+                                          title="<?= htmlspecialchars($resumeButtonTitle, ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fas fa-file-pdf"></i> Resume
+                                    </span>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -2288,6 +2451,215 @@ document.addEventListener('DOMContentLoaded', function() {
 
 
 
+</script>
+
+<script>
+// === Generate Semua Resume Medis Rawat Inap (PDF gambar dari port 8002) ===
+(function () {
+    const generateAllResumeButton = document.getElementById('generateAllResume');
+    const batchResumeModal = document.getElementById('batchResumeModal');
+    if (!generateAllResumeButton || !batchResumeModal) return;
+
+    const batchResumeIcon = document.getElementById('batchResumeIcon');
+    const batchResumeTitle = document.getElementById('batchResumeTitle');
+    const batchResumeSummary = document.getElementById('batchResumeSummary');
+    const batchResumeProgress = document.getElementById('batchResumeProgress');
+    const batchResumeProgressBar = document.getElementById('batchResumeProgressBar');
+    const batchResumeCurrentPatient = document.getElementById('batchResumeCurrentPatient');
+    const batchResumeCurrentStep = document.getElementById('batchResumeCurrentStep');
+    const batchResumeLog = document.getElementById('batchResumeLog');
+    const batchResumeError = document.getElementById('batchResumeError');
+    const closeBatchResume = document.getElementById('closeBatchResume');
+
+    function setBatchResumeProgress(percent) {
+        const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        batchResumeProgressBar.style.width = safePercent + '%';
+        batchResumeProgress.setAttribute('aria-valuenow', String(Math.round(safePercent)));
+    }
+
+    function addBatchResumeLog(patient, message, level) {
+        const line = document.createElement('div');
+        const colorClass = level === 'success'
+            ? 'bg-emerald-50 text-emerald-800'
+            : (level === 'warn' ? 'bg-amber-50 text-amber-800' : 'bg-red-50 text-red-700');
+        line.className = 'rounded px-2 py-1 ' + colorClass;
+        const name = patient && patient.nama_pasien ? patient.nama_pasien : 'Pasien';
+        const registration = patient && patient.noregistrasi ? patient.noregistrasi : '-';
+        line.textContent = `${name} (${registration}) — ${message}`;
+        batchResumeLog.appendChild(line);
+        batchResumeLog.scrollTop = batchResumeLog.scrollHeight;
+    }
+
+    function setBatchResumePatientStatus(index, total, patient, step) {
+        const displayName = (patient && patient.nama_pasien) ? patient.nama_pasien : 'Pasien';
+        const regNumber = (patient && patient.noregistrasi) ? patient.noregistrasi : '-';
+        const sepText = patient && patient.nosep ? ` · SEP ${patient.nosep}` : '';
+        batchResumeCurrentPatient.textContent = `Pasien ${index + 1} dari ${total}: ${displayName} — No. Reg ${regNumber}${sepText}`;
+        batchResumeCurrentStep.textContent = step;
+    }
+
+    function batchResumeActionUrl(action, includeActiveFilters) {
+        const params = new URLSearchParams();
+        if (includeActiveFilters) {
+            const current = new URLSearchParams(window.location.search);
+            ['tgl_pulang_filter', 'tgl_awal', 'tgl_akhir', 'filter_tipe', 'filter_departemen', 'filter_ruangan', 'filter_penjamin', 'filter_carabayar', 'search', 'page'].forEach(function (key) {
+                if (current.has(key)) params.set(key, current.get(key));
+            });
+        }
+        params.set('action', action);
+        return window.location.pathname + '?' + params.toString();
+    }
+
+    async function postBatchResumeAction(action, payload, includeActiveFilters) {
+        const response = await fetch(batchResumeActionUrl(action, includeActiveFilters), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(payload || {})
+        });
+        let result;
+        try {
+            result = await response.json();
+        } catch (error) {
+            throw new Error('Server tidak mengembalikan respons JSON yang valid saat memproses resume.');
+        }
+        if (!response.ok || !result || !result.success) {
+            throw new Error((result && result.message) ? result.message : `Permintaan generate resume gagal (HTTP ${response.status}).`);
+        }
+        return result;
+    }
+
+    closeBatchResume.addEventListener('click', function() {
+        batchResumeModal.classList.add('hidden');
+    });
+
+    generateAllResumeButton.addEventListener('click', async function() {
+        if (generateAllResumeButton.disabled) return;
+
+        const token = generateAllResumeButton.dataset.token || '';
+        if (!token) {
+            batchResumeModal.classList.remove('hidden');
+            batchResumeTitle.textContent = 'Generate Semua Resume tidak dapat dimulai';
+            batchResumeSummary.textContent = '';
+            batchResumeError.textContent = 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.';
+            batchResumeError.classList.remove('hidden');
+            closeBatchResume.classList.remove('hidden');
+            return;
+        }
+
+        // Reserve a tab synchronously from the click gesture for the final ZIP download.
+        let downloadTab = null;
+        try {
+            downloadTab = window.open('about:blank', '_blank');
+            if (downloadTab) {
+                downloadTab.document.open();
+                downloadTab.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>Menyiapkan ZIP Resume</title><body style="font:16px sans-serif;padding:2rem;color:#374151">Menyiapkan ZIP Resume Medis Rawat Inap...</body></html>');
+                downloadTab.document.close();
+            }
+        } catch (error) {
+            downloadTab = null;
+        }
+
+        generateAllResumeButton.disabled = true;
+        batchResumeModal.classList.remove('hidden');
+        batchResumeTitle.textContent = 'Generate Semua Resume';
+        batchResumeIcon.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+        batchResumeIcon.className = 'text-2xl text-teal-600';
+        batchResumeSummary.textContent = 'Memeriksa pasien pada halaman ini yang memiliki Resume Medis Rawat Inap...';
+        batchResumeCurrentPatient.textContent = 'Membaca daftar pasien...';
+        batchResumeCurrentStep.textContent = 'PDF diambil dari port 8002 dalam bentuk gambar (tidak dapat disalin teksnya maupun diedit sebagai teks). Pasien tanpa resume rawat inap akan dilewati.';
+        batchResumeError.textContent = '';
+        batchResumeError.classList.add('hidden');
+        batchResumeLog.innerHTML = '';
+        closeBatchResume.classList.add('hidden');
+        setBatchResumeProgress(0);
+
+        let initialSkippedFromServer = 0;
+        let jobId = '';
+        let fatalError = null;
+        try {
+            const start = await postBatchResumeAction('batch_resume_start', { token: token }, true);
+            jobId = start.job_id || '';
+            const patients = Array.isArray(start.patients) ? start.patients : [];
+            const total = Number(start.total) || patients.length;
+            initialSkippedFromServer = Number(start.skipped_no_resume) || 0;
+            if (!jobId || total < 1 || patients.length !== total) {
+                throw new Error('Daftar pasien untuk generate resume tidak lengkap. Muat ulang halaman dan coba lagi.');
+            }
+
+            let startSummary = `${total} pasien dengan Resume Medis Rawat Inap akan diproses menjadi PDF gambar di folder ZIP “${start.date_folder}”.`;
+            if (initialSkippedFromServer > 0) {
+                startSummary += ` ${initialSkippedFromServer} pasien tanpa resume rawat inap langsung dilewati.`;
+            }
+            batchResumeSummary.textContent = startSummary;
+
+            let succeeded = 0;
+            let skippedAtRuntime = 0;
+            let failed = 0;
+            for (let index = 0; index < patients.length; index++) {
+                const patient = patients[index];
+                setBatchResumePatientStatus(index, total, patient, 'Mengambil PDF Resume Medis Rawat Inap (gambar) dari port 8002...');
+                const itemResult = await postBatchResumeAction('batch_resume_add_pdf', {
+                    job_id: jobId,
+                    index: index,
+                    token: token
+                }, false);
+
+                if (itemResult.outcome === 'added') {
+                    succeeded++;
+                    addBatchResumeLog(patient, `PDF gambar ${itemResult.filename} berhasil ditambahkan ke ZIP`, 'success');
+                } else if (itemResult.outcome === 'skipped') {
+                    skippedAtRuntime++;
+                    addBatchResumeLog(patient, 'dilewati — tidak memiliki resume rawat inap', 'warn');
+                } else {
+                    failed++;
+                    addBatchResumeLog(patient, 'gagal — ' + (itemResult.message || 'PDF Resume Medis Rawat Inap tidak dapat dibuat'), 'error');
+                }
+
+                const finished = index + 1;
+                setBatchResumeProgress((finished / total) * 100);
+                const totalSkipped = initialSkippedFromServer + skippedAtRuntime;
+                batchResumeSummary.textContent = `${finished} dari ${total} pasien diproses — ${succeeded} berhasil, ${totalSkipped} dilewati, ${failed} gagal.`;
+            }
+
+            batchResumeCurrentPatient.textContent = 'Semua pasien selesai diperiksa.';
+            batchResumeCurrentStep.textContent = 'Menyiapkan file ZIP Resume Medis Rawat Inap untuk diunduh...';
+            const result = await postBatchResumeAction('batch_resume_finish', { job_id: jobId }, false);
+            batchResumeTitle.textContent = 'Generate Semua Resume selesai';
+            batchResumeIcon.innerHTML = '<i class="fas fa-check-circle"></i>';
+            batchResumeIcon.className = 'text-2xl text-teal-600';
+            batchResumeSummary.textContent = `${result.success_count} PDF gambar berhasil; ${result.skipped_count || 0} pasien tanpa resume rawat inap dilewati; ${result.failure_count} gagal. ZIP: ${result.filename}`;
+            batchResumeCurrentStep.textContent = result.failure_count > 0
+                ? 'ZIP berisi PDF Resume yang berhasil dibuat. Detail pasien yang gagal ada di daftar log.'
+                : 'ZIP berhasil dibuat dan unduhan dimulai otomatis. Setiap halaman PDF adalah gambar sehingga teks tidak bisa disalin.';
+            setBatchResumeProgress(100);
+
+            if (downloadTab && !downloadTab.closed) {
+                downloadTab.location.replace(result.download_url);
+            } else {
+                const downloadLink = document.createElement('a');
+                downloadLink.href = result.download_url;
+                downloadLink.download = result.filename;
+                downloadLink.style.display = 'none';
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                downloadLink.remove();
+            }
+        } catch (error) {
+            fatalError = error && error.message ? error.message : 'Generate ZIP Resume gagal.';
+            batchResumeTitle.textContent = 'Generate Semua Resume belum selesai';
+            batchResumeIcon.innerHTML = '<i class="fas fa-exclamation-circle"></i>';
+            batchResumeIcon.className = 'text-2xl text-red-600';
+            batchResumeError.textContent = fatalError;
+            batchResumeError.classList.remove('hidden');
+            batchResumeCurrentStep.textContent = 'ZIP tidak diunduh karena proses belum berhasil menyelesaikan pasiennya.';
+            if (downloadTab && !downloadTab.closed) downloadTab.close();
+        } finally {
+            closeBatchResume.classList.remove('hidden');
+            generateAllResumeButton.disabled = false;
+        }
+    });
+})();
 </script>
 <script>
 let lastPatientRowClick = null;

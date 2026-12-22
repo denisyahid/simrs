@@ -294,6 +294,87 @@ class ReportEMRCtrl extends Controller
     }
 
     /**
+     * Return active Resume Medis Rawat Inap (Mongo collection "resumeMedis") references
+     * for the given registration numbers. Registrations without one are omitted so
+     * callers (such as the TM page) can skip them. Outpatient resumes are not used.
+     */
+    public function lookupResumeMedisRanap(Request $request)
+    {
+        $kdProfile = (int) ($this->kdProfile ?: session('kdProfile'));
+        if ($kdProfile <= 0) {
+            return $this->respond([], 422, 'Profil pengguna tidak tersedia.');
+        }
+
+        $rawItems = $request->input('items');
+        if (!is_array($rawItems)) {
+            $singleNoreg = $request->input('noregistrasi');
+            $rawItems = (is_scalar($singleNoreg) && trim((string) $singleNoreg) !== '')
+                ? [trim((string) $singleNoreg)]
+                : [];
+        }
+        $rawItems = array_slice($rawItems, 0, 500);
+
+        $noregList = [];
+        foreach ($rawItems as $item) {
+            $noreg = '';
+            if (is_array($item) && isset($item['noregistrasi']) && is_scalar($item['noregistrasi'])) {
+                $noreg = trim((string) $item['noregistrasi']);
+            } elseif (is_scalar($item)) {
+                $noreg = trim((string) $item);
+            }
+            if ($noreg !== '' && strlen($noreg) <= 64) {
+                $noregList[$noreg] = $noreg;
+            }
+        }
+
+        $resumes = [];
+        if (!empty($noregList)) {
+            try {
+                foreach (array_chunk(array_values($noregList), 100) as $chunk) {
+                    $documents = DB::connection('mongodb')
+                        ->table('resumeMedis')
+                        ->where('profile.kdprofile', $kdProfile)
+                        ->where('statusenabled', true)
+                        ->whereNull('namatemplate')
+                        ->whereIn('registrasi.noregistrasi', $chunk)
+                        ->orderBy('created_at', 'desc')
+                        ->get();
+
+                    foreach ($documents as $document) {
+                        $documentArray = is_object($document) ? (array) $document : (is_array($document) ? $document : []);
+                        $registrasiArray = isset($documentArray['registrasi']) && is_array($documentArray['registrasi'])
+                            ? $documentArray['registrasi']
+                            : (isset($documentArray['registrasi']) && is_object($documentArray['registrasi']) ? (array) $documentArray['registrasi'] : []);
+                        $noregValue = $registrasiArray['noregistrasi'] ?? null;
+                        $noreg = is_scalar($noregValue) ? trim((string) $noregValue) : '';
+                        $idValue = $documentArray['id'] ?? null;
+                        $docId = is_scalar($idValue) ? trim((string) $idValue) : '';
+                        if ($noreg === '' || $docId === '' || isset($resumes[$noreg])) {
+                            continue;
+                        }
+
+                        $emrFkValue = $documentArray['emrpasienfk'] ?? null;
+                        $resumes[$noreg] = [
+                            'emrid' => $docId,
+                            'emrpasienfk' => is_scalar($emrFkValue) ? (string) $emrFkValue : '',
+                        ];
+                    }
+                }
+            } catch (\Throwable $exception) {
+                Log::error('Resume Medis Rawat Inap lookup unavailable', [
+                    'error' => $exception->getMessage(),
+                ]);
+                return $this->respond([], 503, 'Data Resume Medis Rawat Inap tidak dapat diakses saat ini.');
+            }
+        }
+
+        return $this->respond([
+            'collection' => 'resumeMedis',
+            'resumes' => (object) $resumes,
+        ], 200, 'OK');
+    }
+
+    /**
      * Cetak seluruh dokumen utama rekam medis menjadi satu PDF berurutan.
      */
     public function cetakAllRekamMedis(Request $request)
