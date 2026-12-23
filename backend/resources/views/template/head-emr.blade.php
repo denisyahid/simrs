@@ -152,6 +152,7 @@
 
 <body class="A4" style="font-family:Tahoma;height: auto" onload="window.print()">
     <section class="sheet padding-10mm" style="font-family:Tahoma;height: auto;overflow: hidden;">
+        @if (!request()->boolean('hide_salinan'))
         <table style="border: 1px solid black;width: auto;padding: 2px 17px;">
             <thead>
                 <tr>
@@ -159,6 +160,7 @@
                 </tr>
             </thead>
         </table>
+        @endif
         <table width="100%" cellspacing="0" cellpadding="0" border="0">
             <tr>
                 <td width="60%"></td>

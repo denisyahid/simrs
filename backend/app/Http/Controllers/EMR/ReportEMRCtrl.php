@@ -447,6 +447,10 @@ class ReportEMRCtrl extends Controller
             $user = (string) ($this->getUsername() ?: '');
         }
 
+        if ($isSalinan) {
+            $request->merge(['hide_salinan' => '1']);
+        }
+
         $commonParams = array_merge($request->all(), [
             'noregistrasi' => $registration->noregistrasi,
             'norec_pd' => $registration->norec,
@@ -456,6 +460,7 @@ class ReportEMRCtrl extends Controller
             'pdf' => 'true',
             'monochrome' => true,
             'combined_pdf' => true,
+            'hide_salinan' => $isSalinan ? '1' : '0',
         ]);
         // Add each generated PDF to the merger immediately. This keeps all
         // source PDFs from being retained in memory until every section has

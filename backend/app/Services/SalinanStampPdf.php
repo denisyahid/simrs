@@ -57,7 +57,7 @@ class SalinanStampPdf extends Fpdi
 
                 $stamper->AddPage($orientation, $portraitSize);
                 $stamper->useTemplate($templateId, 0, 0, $widthMm, $heightMm);
-                $stamper->drawSalinanOverlay();
+                // Overlay SALINAN tidak digambar lagi (diminta hapus dari setiap halaman).
             }
 
             $stampedPdf = $stamper->Output('S');

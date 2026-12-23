@@ -170,6 +170,7 @@
 
 <body>
 
+    @if (!request()->boolean('hide_salinan'))
     <table class="salinan">
         <thead>
             <tr>
@@ -177,6 +178,7 @@
             </tr>
         </thead>
     </table>
+    @endif
     <table class="resume-header" style="border: 1px solid black;width:100%;border-collapse: collapse;border-bottom:none">
         <thead>
             <tr>
