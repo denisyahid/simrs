@@ -29,3 +29,6 @@ Rincian per orang:
   16_Rizki                     : 100 PNG | vs tipis30 59.1% (-40.9%) | vs asli 40.8% (-59.2%)
   17_Pandi                     : 100 PNG | vs tipis30 58.3% (-41.7%) | vs asli 40.5% (-59.5%)
   18_Panji                     : 100 PNG | vs tipis30 60.0% (-40.0%) | vs asli 42.1% (-57.9%)
+Catatan perubahan lanjutan:
+- Semua 100 PNG pada folder 13_Sylvana diberi satu tahap erosi mask alpha 1 piksel untuk menipiskan goresan pada varian demo.
+- Angka rasio ketebalan di atas dihitung sebelum tahap tambahan ini; 17 folder lainnya dan arsip sumber tidak diubah.
