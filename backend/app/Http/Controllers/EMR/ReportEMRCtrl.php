@@ -4028,11 +4028,14 @@ class ReportEMRCtrl extends Controller
         $signatureHeight = round($signatureHeight * $fitScale * $signerScale, 2);
         $rotation = random_int(-5, 5);
 
-        $left = ($qrSize - $signatureWidth) / 2 + random_int(-2, 2);
+        // Only 30% of the signature overlaps the barcode (QR) at its right
+        // edge; the remaining 70% sits beside it (layout overflow is visible).
+        $overlapWidth = $signatureWidth * 0.30;
+        $left = $qrSize - $overlapWidth;
         $top = ($qrSize - $signatureHeight) / 2 + random_int(-2, 2);
 
         return [
-            'left' => round(max(0, min($qrSize - $signatureWidth, $left)), 2),
+            'left' => round($left, 2),
             'top' => round(max(0, min($qrSize - $signatureHeight, $top)), 2),
             'width' => $signatureWidth,
             'height' => $signatureHeight,
@@ -4067,10 +4070,10 @@ class ReportEMRCtrl extends Controller
         $rotationRadians = deg2rad($rotation);
         $rotatedWidth = abs($signatureWidth * cos($rotationRadians))
             + abs($signatureHeight * sin($rotationRadians));
-        $overlap = random_int(6, 10);
-        // Shift the overlay 30% of the QR width to the right so it sits on top of the barcode.
-        $shiftRight = $qrSize * 0.30;
-        $signatureLeft = round($qrLeft + $overlap + $shiftRight - (($signatureWidth + $rotatedWidth) / 2), 2);
+        // Only 30% of the signature overlaps the barcode (QR) at its right
+        // edge; the remaining 70% sits beside it (layout overflow is visible).
+        $overlapWidth = $rotatedWidth * 0.30;
+        $signatureLeft = round($qrLeft + $qrSize - $overlapWidth, 2);
 
         return [
             'left' => $signatureLeft,

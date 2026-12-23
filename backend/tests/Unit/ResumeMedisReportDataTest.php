@@ -161,7 +161,7 @@ class ResumeMedisReportDataTest extends TestCase
         );
     }
 
-    public function testResumeDoctorSignatureIsShiftedThirtyPercentRightToOverlapTheBarcode()
+    public function testResumeDoctorSignatureOverlapsBarcodeByOnlyThirtyPercentOnRightEdge()
     {
         $repositoryRoot = dirname(__DIR__, 3);
         $view = file_get_contents($repositoryRoot . '/backend/resources/views/report/emr/resumeMedis.blade.php');
@@ -211,9 +211,14 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringContainsString('$signatureScale = 1.5', $controller);
         $this->assertStringContainsString('112.5 / $signatureWidth', $controller);
         $this->assertStringContainsString('82.5 / $signatureHeight', $controller);
-        $this->assertStringContainsString('$shiftRight = $qrSize * 0.30;', $controller);
-        $this->assertStringContainsString('$signatureLeft = round($qrLeft + $overlap + $shiftRight - (($signatureWidth + $rotatedWidth) / 2), 2);', $controller);
-        $this->assertStringContainsString('random_int(6, 10)', $controller);
+        // Tanda tangan asli: hanya 30% lebar (rotasi) ttd yang menimpa barcode
+        // pada tepi kanannya; sisanya berada di samping barcode.
+        $this->assertStringContainsString('$overlapWidth = $rotatedWidth * 0.30;', $controller);
+        $this->assertStringContainsString('$signatureLeft = round($qrLeft + $qrSize - $overlapWidth, 2);', $controller);
+        $this->assertStringNotContainsString('$signatureLeft = round($qrLeft + $overlap + $shiftRight', $controller);
+        // Varian acak (ttd 100 variasi) memakai aturan 30% yang sama.
+        $this->assertStringContainsString('$overlapWidth = $signatureWidth * 0.30;', $controller);
+        $this->assertStringContainsString('$left = $qrSize - $overlapWidth;', $controller);
         $this->assertStringContainsString("'top' => round(($qrSize - $signatureHeight) / 2 + random_int(-8, 8), 2)", $controller);
         $this->assertStringContainsString('random_int(-8, 8)', $controller);
         $this->assertStringContainsString('randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage)', $controller);
