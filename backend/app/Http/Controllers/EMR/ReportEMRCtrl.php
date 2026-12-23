@@ -29,6 +29,8 @@ use App\Http\Controllers\Laporan\LaporanKeteranganLahirCtrl;
 use App\Http\Controllers\Radiologi\RadiologiCtrl;
 use App\Http\Controllers\Report\ReportCtrl;
 use App\Services\DoctorSignatureImage;
+use App\Services\DoctorSignatureVariantImage;
+use App\Services\RekamMedis2DemoAccess;
 use App\Services\RasterizedPdf;
 use App\Services\ReportImageDataUri;
 use App\Services\ResumeMedisReportData;
@@ -43,6 +45,10 @@ use Webklex\PDFMerger\Facades\PDFMergerFacade as PDFMerger;
 class ReportEMRCtrl extends Controller
 {
     use Valet;
+
+    /** Active only while the separate Rekam Medis 2 demo route is rendering. */
+    private $useRekamMedis2DemoSignatureVariants = false;
+
     protected $bridgingBPJSCtrl;
     public function __construct(BridgingBPJSCtrl $bridgingBPJSCtrl)
     {
@@ -384,6 +390,21 @@ class ReportEMRCtrl extends Controller
         return $this->renderCombinedRekamMedisPdf($request, false);
     }
 
+    /** Render the separate, explicitly allow-listed Rekam Medis 2 demo flow. */
+    public function cetakAllRekamMedis2(Request $request)
+    {
+        if (!RekamMedis2DemoAccess::allows($request->input('noregistrasi'))) {
+            abort(404);
+        }
+
+        $this->useRekamMedis2DemoSignatureVariants = true;
+        try {
+            return $this->cetakAllRekamMedis($request);
+        } finally {
+            $this->useRekamMedis2DemoSignatureVariants = false;
+        }
+    }
+
     /**
      * Cetak Salinan Rekam Medis Lengkap (seluruh dokumen rekam medis yang sama dengan
      * Rekam Medis lengkap) menjadi satu PDF bertanda SALINAN.
@@ -551,6 +572,43 @@ class ReportEMRCtrl extends Controller
                     $combinedPdfTempPaths
                 );
             }
+        }
+
+        // Rekam Medis 2 appends the latest saved Resume once; the legacy combined
+        // route and Generate All flow do not enter this branch.
+        if ($this->useRekamMedis2DemoSignatureVariants) {
+            $resumeStartedAt = microtime(true);
+            try {
+                $resumeDocument = DB::connection('mongodb')
+                    ->table('resumeMedis')
+                    ->where('profile.kdprofile', $kdProfile)
+                    ->where('statusenabled', true)
+                    ->whereNull('namatemplate')
+                    ->where('registrasi.noregistrasi', $registration->noregistrasi)
+                    ->orderBy('created_at', 'desc')
+                    ->first();
+            } catch (\MongoDB\Driver\Exception\Exception $exception) {
+                Log::error('MongoDB resume source unavailable while building Rekam Medis 2.', [
+                    'exception' => $exception->getMessage(),
+                ]);
+                abort(503, 'Data Resume Medis tidak dapat diakses saat ini. Silakan coba kembali setelah koneksi MongoDB pulih.');
+            }
+
+            if ($resumeDocument) {
+                $resumeParams = $commonParams;
+                if (isset($resumeDocument['emrpasienfk'])) {
+                    $resumeParams['emrpasienfk'] = $resumeDocument['emrpasienfk'];
+                }
+                if (isset($resumeDocument['id'])) {
+                    $resumeParams['id'] = $resumeDocument['id'];
+                }
+
+                $resumePdf = $this->cetakEMR('resumeMedis', new Request($resumeParams));
+                $this->appendCombinedPdf($pdfMerger, $resumePdf, 'Resume medis 2', $combinedPdfTempPaths);
+                $pdfCount++;
+                unset($resumePdf, $resumeParams);
+            }
+            $this->logCombinedPdfStage('resume_medis_2', $resumeStartedAt, $resumeDocument ? 1 : 0);
         }
 
         // Death certificates use the configured SuratKematian jenis surat.
@@ -2556,12 +2614,20 @@ class ReportEMRCtrl extends Controller
             if (!is_string($resumeDoctorSignatureSource) || trim($resumeDoctorSignatureSource) === '') {
                 $resumeDoctorSignatureSource = data_get($data, 'TTDDokter');
             }
-            $resumeDoctorSignatureImage = $this->embedResumeDoctorSignature(
-                $resumeDoctorSignatureSource,
-                $resumeDoctorName
-            );
+            if ($this->useRekamMedis2DemoSignatureVariants) {
+                $resumeDoctorSignatureImage = DoctorSignatureVariantImage::forName($resumeDoctorName);
+            }
+
+            if (empty($resumeDoctorSignatureImage)) {
+                $resumeDoctorSignatureImage = $this->embedResumeDoctorSignature(
+                    $resumeDoctorSignatureSource,
+                    $resumeDoctorName
+                );
+            }
             if (!empty($resumeDoctorSignatureImage)) {
-                $resumeDoctorSignaturePlacement = $this->randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage);
+                $resumeDoctorSignaturePlacement = $this->useRekamMedis2DemoSignatureVariants
+                    ? $this->randomResumeDoctorSignaturePlacementOnQr($resumeDoctorSignatureImage)
+                    : $this->randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage);
             }
         }
 
@@ -3908,6 +3974,40 @@ class ReportEMRCtrl extends Controller
 
         $signaturePath = DoctorSignatureImage::forName($doctorName);
         return ReportImageDataUri::fromPath($signaturePath);
+    }
+
+    /** Cover about 30% of the QR with a centered demo signature variant. */
+    private function randomResumeDoctorSignaturePlacementOnQr($signatureDataUri)
+    {
+        $imageSeparator = strpos($signatureDataUri, ',');
+        $imagePayload = $imageSeparator === false ? '' : substr($signatureDataUri, $imageSeparator + 1);
+        $imageBytes = base64_decode($imagePayload, true);
+        $imageInfo = is_string($imageBytes) && function_exists('getimagesizefromstring')
+            ? @getimagesizefromstring($imageBytes)
+            : false;
+        $aspectRatio = is_array($imageInfo) && !empty($imageInfo[0]) && !empty($imageInfo[1])
+            ? $imageInfo[0] / $imageInfo[1]
+            : 1.75;
+
+        $qrSize = 105;
+        $targetArea = $qrSize * $qrSize * (random_int(28, 32) / 100);
+        $signatureWidth = sqrt($targetArea * $aspectRatio);
+        $signatureHeight = sqrt($targetArea / $aspectRatio);
+        $fitScale = min(1, 100 / $signatureWidth, 100 / $signatureHeight);
+        $signatureWidth = round($signatureWidth * $fitScale, 2);
+        $signatureHeight = round($signatureHeight * $fitScale, 2);
+        $rotation = random_int(-5, 5);
+
+        $left = ($qrSize - $signatureWidth) / 2 + random_int(-2, 2);
+        $top = ($qrSize - $signatureHeight) / 2 + random_int(-2, 2);
+
+        return [
+            'left' => round(max(0, min($qrSize - $signatureWidth, $left)), 2),
+            'top' => round(max(0, min($qrSize - $signatureHeight, $top)), 2),
+            'width' => $signatureWidth,
+            'height' => $signatureHeight,
+            'rotation' => $rotation,
+        ];
     }
 
     /** Place a larger randomized signature shifted 30% right so it overlaps the fixed QR/barcode. */
