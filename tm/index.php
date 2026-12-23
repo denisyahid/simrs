@@ -23,6 +23,25 @@ $token = '';
 $userCetak = 'Pasa Pirdaos, A.Md.A.K';
 $kdProfile = 1;
 
+// Format tanggal berbahasa Indonesia tanpa tahun, misalnya "20 desember".
+function tmFormatTanggalId($value)
+{
+    if (empty($value)) {
+        return '-';
+    }
+    $timestamp = strtotime((string) $value);
+    if ($timestamp === false) {
+        return '-';
+    }
+    $bulanId = array(
+        1 => 'januari', 2 => 'februari', 3 => 'maret', 4 => 'april',
+        5 => 'mei', 6 => 'juni', 7 => 'juli', 8 => 'agustus',
+        9 => 'september', 10 => 'oktober', 11 => 'november', 12 => 'desember',
+    );
+    $bulan = $bulanId[(int) date('n', $timestamp)] ?? '';
+    return trim(date('j', $timestamp) . ' ' . $bulan);
+}
+
 // Rekam Medis 2 is limited to an explicit allow-list of synthetic demo registrations.
 $readTmDemoSetting = function ($settingName) {
     $settingValue = getenv($settingName);
@@ -1820,7 +1839,7 @@ $resetUrl = '?' . $resetQuery;
     data-emr-url="<?= htmlspecialchars($linkEmr, ENT_QUOTES, 'UTF-8') ?>">
                             <th class="text-xs px-1 py-1"><?= $NO++ ?></th>
                             <td class="border text-xs px-1 py-0.5"><?= htmlspecialchars((string) ($row['nama_pasien_tampilan'] ?? $row['namapasien_tabel'] ?? $row['namapasien'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
-                            <td class="border text-xs px-1 py-0.5 font-bold"><?= !empty($row['tglpulang']) ? date('d - m', strtotime($row['tglpulang'])) : '-' ?></td>
+                            <td class="border text-xs px-1 py-0.5 font-bold"><?= htmlspecialchars(tmFormatTanggalId($row['tglpulang'] ?? ''), ENT_QUOTES, 'UTF-8') ?></td>
                             <td class="border text-xs px-1 py-0.5 font-bold"><?= htmlspecialchars($row['ruangan_akhir'] ?? '-') ?></td>
                             <td class="border text-xs px-1 py-0.5">
                                 <?php
