@@ -23,6 +23,68 @@ $token = '';
 $userCetak = 'Pasa Pirdaos, A.Md.A.K';
 $kdProfile = 1;
 
+// Rekam Medis 2 is limited to an explicit allow-list of synthetic demo registrations.
+$readTmDemoSetting = function ($settingName) {
+    $settingValue = getenv($settingName);
+    if ($settingValue === false && isset($_ENV[$settingName])) {
+        $settingValue = $_ENV[$settingName];
+    }
+    if ($settingValue === false && isset($_SERVER[$settingName])) {
+        $settingValue = $_SERVER[$settingName];
+    }
+    if ($settingValue !== false) {
+        return trim((string) $settingValue);
+    }
+
+    $envCandidates = array(
+        __DIR__ . '/../backend/.env',
+        dirname(__DIR__, 2) . '/backend/.env',
+        '/var/www/html/simrs/backend/.env',
+        '/var/www/simrs/backend/.env',
+    );
+    $envFromServer = getenv('SIMRS_BACKEND_ENV');
+    if ($envFromServer) {
+        array_unshift($envCandidates, $envFromServer);
+    }
+    $settingPattern = '/^[[:space:]]*' . preg_quote($settingName, '/') . '[[:space:]]*=[[:space:]]*(.*?)[[:space:]]*$/i';
+    foreach ($envCandidates as $envPath) {
+        if (!is_readable($envPath)) {
+            continue;
+        }
+        $envLines = @file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (!is_array($envLines)) {
+            continue;
+        }
+        foreach ($envLines as $envLine) {
+            if (!preg_match($settingPattern, $envLine, $settingMatch)) {
+                continue;
+            }
+            $settingValue = trim($settingMatch[1]);
+            $settingLength = strlen($settingValue);
+            if ($settingLength >= 2
+                && (($settingValue[0] === '"' && $settingValue[$settingLength - 1] === '"')
+                    || ($settingValue[0] === "'" && $settingValue[$settingLength - 1] === "'"))) {
+                $settingValue = substr($settingValue, 1, $settingLength - 2);
+            }
+            return $settingValue;
+        }
+    }
+
+    return '';
+};
+$rekamMedis2DemoSetting = $readTmDemoSetting('REKAM_MEDIS_2_DEMO_ENABLED');
+$rekamMedis2DemoRegistrations = array_values(array_unique(array_filter(
+    array_map('trim', explode(',', $readTmDemoSetting('REKAM_MEDIS_2_DEMO_NOREGISTRATIONS'))),
+    function ($registration) {
+        return $registration !== '';
+    }
+)));
+$rekamMedis2DemoAppEnv = strtolower($readTmDemoSetting('APP_ENV'));
+$rekamMedis2DemoEnabled = filter_var($rekamMedis2DemoSetting, FILTER_VALIDATE_BOOLEAN)
+    && $rekamMedis2DemoAppEnv !== ''
+    && !in_array($rekamMedis2DemoAppEnv, array('production', 'prod'), true)
+    && !empty($rekamMedis2DemoRegistrations);
+
 // Token dari URL tetap didahulukan. Jika tidak ada, mintakan token singkat
 // memakai JWT_KEY dan akun aktif dari backend/.env, sama seperti modal EMR.
 $tokenFromUrl = '';
@@ -1065,6 +1127,20 @@ $resetUrl = '?' . $resetQuery;
         .btn-rekam-medis:hover {
             background-color: #1d4ed8;
         }
+        .btn-rekam-medis-2 {
+            background-color: #6d28d9;
+            color: white;
+            font-weight: bold;
+            padding: 0.25rem 0.65rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            text-decoration: none;
+            display: inline-block;
+            white-space: nowrap;
+        }
+        .btn-rekam-medis-2:hover {
+            background-color: #5b21b6;
+        }
         .btn-rekam-medis-salinan {
             background-color: #7c3aed;
             color: white;
@@ -1585,6 +1661,20 @@ $resetUrl = '?' . $resetQuery;
                                     'token' => $token,
                                 ));
                             }
+                            $rekamMedis2Noreg = trim((string) ($row['noregistrasi'] ?? ''));
+                            $rekamMedis2DemoPatient = $rekamMedis2DemoEnabled
+                                && in_array($rekamMedis2Noreg, $rekamMedis2DemoRegistrations, true);
+                            $linkRekamMedis2 = '';
+                            if ($rekamMedis2DemoPatient && $canShowRekamMedis && $rekamMedis2Noreg !== '' && !empty($norec_pd) && $token !== '') {
+                                $linkRekamMedis2 = 'http://192.168.22.251:8002/service/emr/cetak-all-rekam-medis-2?' . http_build_query(array(
+                                    'noregistrasi' => $rekamMedis2Noreg,
+                                    'norec_pd' => $norec_pd,
+                                    'user' => $userCetak,
+                                    'kdprofile' => $kdProfile,
+                                    'bangsa' => $row['bangsa'] ?? 'WNI',
+                                    'token' => $token,
+                                ));
+                            }
                             $salinanNoreg = trim((string) ($row['noregistrasi'] ?? ''));
                             $salinanNorecPd = trim((string) ($norec_pd ?? ''));
                             $linkRekamMedisSalinan = '';
@@ -1692,6 +1782,24 @@ $resetUrl = '?' . $resetQuery;
                                               title="Token cetak atau data pendaftaran tidak tersedia">
                                             <i class="fas fa-file-medical-alt"></i> Rekam Medis
                                         </span>
+                                    <?php endif; ?>
+                                    <?php if ($rekamMedis2DemoPatient): ?>
+                                        <?php if ($linkRekamMedis2 !== ''): ?>
+                                            <a href="<?= htmlspecialchars($linkRekamMedis2, ENT_QUOTES, 'UTF-8') ?>"
+                                               target="_blank" rel="noopener noreferrer" class="btn-rekam-medis-2"
+                                               data-norec_pd="<?= htmlspecialchars($norec_pd, ENT_QUOTES, 'UTF-8') ?>"
+                                               data-noregistrasi="<?= htmlspecialchars($rekamMedis2Noreg, ENT_QUOTES, 'UTF-8') ?>"
+                                               data-emr_surat_fk="<?= htmlspecialchars($row['emrpasienfk_surat'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                               data-token="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>"
+                                               title="Cetak seluruh rekam medis melalui alur Rekam Medis 2">
+                                                <i class="fas fa-file-medical-alt"></i> Rekam Medis 2
+                                            </a>
+                                        <?php else: ?>
+                                            <span class="btn-rekam-medis-2" style="opacity:0.55;cursor:not-allowed;"
+                                                  title="Token cetak atau data pendaftaran tidak tersedia">
+                                                <i class="fas fa-file-medical-alt"></i> Rekam Medis 2
+                                            </span>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 <?php endif; ?>
                                 <!-- Tombol Rekam Medis Salinan: Rekam Medis lengkap bertanda SALINAN dengan ttd acak milik masing-masing orang, tanpa mengubah Rekam Medis asli -->
@@ -2198,6 +2306,83 @@ document.addEventListener('DOMContentLoaded', function() {
             const message = error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan Rekam Medis.';
             failRekamMedisProgress(message);
             updateRekamMedisLoadingTab(loadingTab, 'Perbaikan gagal. Rekam Medis belum dibuka.', message);
+            button.dataset.busy = '';
+            button.style.opacity = '';
+        }
+    });
+
+    // Rekam Medis 2 has an independent click path and is exposed only for
+    // explicitly allow-listed demo registrations.
+    document.body.addEventListener('click', async function(e) {
+        const button = e.target.closest('.btn-rekam-medis-2');
+        if (!button || button.tagName !== 'A') return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (button.dataset.busy === '1') return;
+
+        const norecPd = button.dataset.norec_pd || '';
+        const noregistrasi = button.dataset.noregistrasi || '';
+        const token = button.dataset.token || '';
+        if (!norecPd || !noregistrasi || !token) {
+            showRekamMedisProgress();
+            failRekamMedisProgress('Data pendaftaran atau token cetak tidak tersedia. Muat ulang halaman dan coba kembali.');
+            rekamMedisProgressTitle.textContent = 'Rekam Medis 2 belum dapat dibuka';
+            return;
+        }
+
+        const loadingTab = openRekamMedisLoadingTab();
+        if (loadingTab && !loadingTab.closed) {
+            loadingTab.document.title = 'Menyiapkan Rekam Medis 2';
+            const heading = loadingTab.document.querySelector('h1');
+            if (heading) heading.textContent = 'Menyiapkan Rekam Medis 2';
+        }
+        button.dataset.busy = '1';
+        button.style.opacity = '0.6';
+        showRekamMedisProgress();
+        rekamMedisProgressTitle.textContent = 'Menyiapkan Rekam Medis 2';
+        const setStatus = function(status) {
+            updateRekamMedisProgress(status);
+            updateRekamMedisLoadingTab(loadingTab, status, '');
+        };
+
+        try {
+            prepareSpriPrintDate(setStatus);
+            const spriResult = await ensureSpriForRekamMedis(button, setStatus);
+            const billingDateLabel = spriResult.billing_date || 'tanggal masuk billing';
+            if (spriResult.exists) {
+                setStatus(`SPRI sudah tersedia (${billingDateLabel}); tidak dibuat ulang.`);
+            } else if (spriResult.created) {
+                setStatus(spriResult.cppt_found
+                    ? `SPRI dibuat dari CPPT dokter tanggal ${billingDateLabel}.`
+                    : `SPRI dibuat tanggal ${billingDateLabel}; CPPT dokter pada tanggal tersebut tidak ditemukan.`);
+            }
+
+            const assessmentResult = await ensureAsesmenSementaraIsGadar(button, setStatus);
+            if (!assessmentResult.found) {
+                setStatus('Asesmen Sementara belum tersedia; melanjutkan tanpa perubahan.');
+            } else if (assessmentResult.repaired) {
+                setStatus('Status Pasien Asesmen Sementara berhasil diperbaiki menjadi Gawat Darurat.');
+            } else {
+                setStatus('Status Pasien Asesmen Sementara sudah Gawat Darurat.');
+            }
+
+            setStatus('Perbaikan selesai. Membuka file Rekam Medis 2...');
+            if (loadingTab && !loadingTab.closed) {
+                loadingTab.location.replace(button.href);
+                closeRekamMedisProgressModal();
+                button.dataset.busy = '';
+                button.style.opacity = '';
+            } else if (!loadingTab) {
+                window.location.assign(button.href);
+            } else {
+                failRekamMedisProgress('Tab Rekam Medis 2 ditutup sebelum selesai. Klik Rekam Medis 2 kembali untuk mencoba lagi.');
+                button.dataset.busy = '';
+                button.style.opacity = '';
+            }
+        } catch (error) {
+            const message = error && error.message ? error.message : 'Terjadi kesalahan saat menyiapkan Rekam Medis 2.';
+            failRekamMedisProgress(message);
+            updateRekamMedisLoadingTab(loadingTab, 'Perbaikan gagal. Rekam Medis 2 belum dibuka.', message);
             button.dataset.busy = '';
             button.style.opacity = '';
         }
