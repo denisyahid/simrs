@@ -14,8 +14,12 @@ class SalinanStampPdf extends Fpdi
 {
     /**
      * Beri tanda SALINAN pada semua halaman PDF biner dan kembalikan PDF biner hasilnya.
+     *
+     * Bila $title diisi, judul internal PDF (metadata /Title) disamakan dengan
+     * nama file unduhan sehingga nama dokumen yang tampil/disimpan dari
+     * penampil PDF browser sama dengan nama file pada Content-Disposition.
      */
-    public static function applyWatermark($pdfContents, $temporaryDirectory = null)
+    public static function applyWatermark($pdfContents, $temporaryDirectory = null, $title = null)
     {
         if (!is_string($pdfContents) || strncmp($pdfContents, '%PDF-', 5) !== 0) {
             throw new RuntimeException('Data PDF Salinan Rekam Medis tidak valid.');
@@ -36,6 +40,9 @@ class SalinanStampPdf extends Fpdi
             }
 
             $stamper = new self('P', 'mm');
+            if (is_string($title) && trim($title) !== '') {
+                $stamper->SetTitle($title);
+            }
             $stamper->SetMargins(0, 0, 0);
             $stamper->SetAutoPageBreak(false, 0);
 
