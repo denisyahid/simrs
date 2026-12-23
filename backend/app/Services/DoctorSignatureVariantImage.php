@@ -32,8 +32,37 @@ class DoctorSignatureVariantImage
         'panji' => '18_Panji',
     ];
 
+    /** Return a 0.8 linear display scale for the two signers requested to be smaller. */
+    public static function displayScaleForName($signerName)
+    {
+        $folderName = self::matchingFolderForName($signerName);
+        return in_array($folderName, ['12_Reja', '13_Sylvana'], true) ? 0.8 : 1.0;
+    }
+
     /** Return a random image from the matching owner's complete 100-image pool. */
     public static function forName($signerName)
+    {
+        $folderName = self::matchingFolderForName($signerName);
+        if ($folderName === null) {
+            return null;
+        }
+        $directory = public_path('img/doctor-signatures-v2/' . $folderName);
+        $signaturePaths = glob($directory . '/*.png');
+        if (!is_array($signaturePaths) || count($signaturePaths) !== 100) {
+            return null;
+        }
+
+        sort($signaturePaths, SORT_NATURAL | SORT_FLAG_CASE);
+        $signaturePath = $signaturePaths[random_int(0, count($signaturePaths) - 1)];
+        if (!is_file($signaturePath) || !is_readable($signaturePath)) {
+            return null;
+        }
+
+        return ReportImageDataUri::fromPath($signaturePath);
+    }
+
+    /** Return one matching pool folder, or null when the signer is unknown or ambiguous. */
+    private static function matchingFolderForName($signerName)
     {
         $nameTokens = self::nameTokens($signerName);
         if (empty($nameTokens)) {
@@ -48,24 +77,7 @@ class DoctorSignatureVariantImage
         }
 
         // Do not guess if a supplied name matches more than one signer.
-        if (count($matchedFolders) !== 1) {
-            return null;
-        }
-
-        $folderName = key($matchedFolders);
-        $directory = public_path('img/doctor-signatures-v2/' . $folderName);
-        $signaturePaths = glob($directory . '/*.png');
-        if (!is_array($signaturePaths) || count($signaturePaths) !== 100) {
-            return null;
-        }
-
-        sort($signaturePaths, SORT_NATURAL | SORT_FLAG_CASE);
-        $signaturePath = $signaturePaths[random_int(0, count($signaturePaths) - 1)];
-        if (!is_file($signaturePath) || !is_readable($signaturePath)) {
-            return null;
-        }
-
-        return ReportImageDataUri::fromPath($signaturePath);
+        return count($matchedFolders) === 1 ? key($matchedFolders) : null;
     }
 
     /** Split a supplied name into case-insensitive Unicode alphanumeric tokens. */

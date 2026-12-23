@@ -2626,7 +2626,7 @@ class ReportEMRCtrl extends Controller
             }
             if (!empty($resumeDoctorSignatureImage)) {
                 $resumeDoctorSignaturePlacement = $this->useRekamMedis2DemoSignatureVariants
-                    ? $this->randomResumeDoctorSignaturePlacementOnQr($resumeDoctorSignatureImage)
+                    ? $this->randomResumeDoctorSignaturePlacementOnQr($resumeDoctorSignatureImage, $resumeDoctorName)
                     : $this->randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage);
             }
         }
@@ -3976,8 +3976,8 @@ class ReportEMRCtrl extends Controller
         return ReportImageDataUri::fromPath($signaturePath);
     }
 
-    /** Cover about 30% of the QR with a centered demo signature variant. */
-    private function randomResumeDoctorSignaturePlacementOnQr($signatureDataUri)
+    /** Cover the QR with a centered demo signature variant; selected signer sizes may be reduced. */
+    private function randomResumeDoctorSignaturePlacementOnQr($signatureDataUri, $signerName)
     {
         $imageSeparator = strpos($signatureDataUri, ',');
         $imagePayload = $imageSeparator === false ? '' : substr($signatureDataUri, $imageSeparator + 1);
@@ -3994,8 +3994,9 @@ class ReportEMRCtrl extends Controller
         $signatureWidth = sqrt($targetArea * $aspectRatio);
         $signatureHeight = sqrt($targetArea / $aspectRatio);
         $fitScale = min(1, 100 / $signatureWidth, 100 / $signatureHeight);
-        $signatureWidth = round($signatureWidth * $fitScale, 2);
-        $signatureHeight = round($signatureHeight * $fitScale, 2);
+        $signerScale = DoctorSignatureVariantImage::displayScaleForName($signerName);
+        $signatureWidth = round($signatureWidth * $fitScale * $signerScale, 2);
+        $signatureHeight = round($signatureHeight * $fitScale * $signerScale, 2);
         $rotation = random_int(-5, 5);
 
         $left = ($qrSize - $signatureWidth) / 2 + random_int(-2, 2);
