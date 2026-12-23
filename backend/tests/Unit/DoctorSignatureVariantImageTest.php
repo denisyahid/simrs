@@ -40,7 +40,7 @@ class DoctorSignatureVariantImageTest extends TestCase
 
     public function testSylvanaAndRejaUseReducedLinearDisplayScaleOnly()
     {
-        $this->assertSame(0.8, DoctorSignatureVariantImage::displayScaleForName('Dr. Sylvana'));
+        $this->assertSame(0.7, DoctorSignatureVariantImage::displayScaleForName('Dr. Sylvana'));
         $this->assertSame(0.8, DoctorSignatureVariantImage::displayScaleForName('Reja'));
         $this->assertSame(1.0, DoctorSignatureVariantImage::displayScaleForName('Dr. Nanda'));
         $this->assertSame(1.0, DoctorSignatureVariantImage::displayScaleForName('Nanda Sylvana'));
