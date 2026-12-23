@@ -238,6 +238,44 @@ if (strpos($tmResumeBatchAction, 'batch_resume_') === 0) {
 }
 
 // ============================================================
+// GENERATE SEMUA REKAM MEDIS SALINAN (ZIP via port 8002)
+// ============================================================
+require_once __DIR__ . '/batch_salinan_helpers.php';
+$tmSalinanBatchAction = isset($_GET['action']) && is_scalar($_GET['action']) ? (string) $_GET['action'] : '';
+$tmSalinanBatchStartRequest = false;
+$tmSalinanBatchInput = array();
+if (strpos($tmSalinanBatchAction, 'batch_salinan_') === 0) {
+    if (!in_array($tmSalinanBatchAction, array('batch_salinan_start', 'batch_salinan_add_pdf', 'batch_salinan_skip', 'batch_salinan_finish', 'batch_salinan_download'), true)) {
+        tmSalinanJsonResponse(array('success' => false, 'message' => 'Aksi ekspor rekam medis salinan tidak dikenal.'), 404);
+    }
+
+    $salinanRequestMethod = isset($_SERVER['REQUEST_METHOD']) ? strtoupper($_SERVER['REQUEST_METHOD']) : 'GET';
+    if ($tmSalinanBatchAction === 'batch_salinan_download') {
+        tmSalinanHandleAction($tmSalinanBatchAction, array(), $userCetak, $kdProfile);
+    }
+    if ($salinanRequestMethod !== 'POST') {
+        tmSalinanJsonResponse(array('success' => false, 'message' => 'Method tidak diizinkan.'), 405);
+    }
+
+    $salinanRequestBody = json_decode((string) file_get_contents('php://input'), true);
+    $tmSalinanBatchInput = is_array($salinanRequestBody) ? $salinanRequestBody : $_POST;
+    if ($tmSalinanBatchAction === 'batch_salinan_start') {
+        $tmSalinanBatchStartToken = isset($tmSalinanBatchInput['token']) && is_scalar($tmSalinanBatchInput['token'])
+            ? trim((string) $tmSalinanBatchInput['token'])
+            : trim((string) $token);
+        if ($tmSalinanBatchStartToken === '' || preg_match('/[\r\n]/', $tmSalinanBatchStartToken)) {
+            tmSalinanJsonResponse(array('success' => false, 'message' => 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.'), 401);
+        }
+        if (!class_exists('ZipArchive')) {
+            tmSalinanJsonResponse(array('success' => false, 'message' => 'Ekstensi ZIP tidak tersedia pada server TM.'), 501);
+        }
+        $tmSalinanBatchStartRequest = true;
+    } else {
+        tmSalinanHandleAction($tmSalinanBatchAction, $tmSalinanBatchInput, $userCetak, $kdProfile);
+    }
+}
+
+// ============================================================
 // COLLECT KLAIM (Generate PDF via Bridging)
 // ============================================================
 if (isset($_GET['action']) && $_GET['action'] === 'collect_klaim' && !empty($_GET['noregistrasi'])) {
@@ -867,6 +905,17 @@ if ($tmResumeBatchStartRequest) {
     );
 }
 
+if ($tmSalinanBatchStartRequest) {
+    tmSalinanStartExport(
+        $data,
+        $tmSalinanBatchStartToken,
+        $tgl_pulang_filter,
+        $tgl_awal,
+        $tgl_akhir,
+        $filter_tipe
+    );
+}
+
 // Baca layanan yang masuk billing untuk pasien pada halaman ini, lalu petakan
 // jenis pemeriksaan yang perlu ditampilkan sebagai penanda di nama tabel.
 $billingFlagsByRegistration = array();
@@ -1316,6 +1365,31 @@ $resetUrl = '?' . $resetQuery;
         </div>
     </div>
 
+    <!-- Modal Generate Semua Rekam Medis Salinan (PDF SALINAN dari port 8002) -->
+    <div id="batchSalinanModal" class="fixed inset-0 bg-gray-900 bg-opacity-60 flex items-center justify-center p-4 hidden print-hide" style="z-index:1270;" role="dialog" aria-modal="true" aria-labelledby="batchSalinanTitle">
+        <div class="w-full max-w-3xl rounded-xl bg-white shadow-2xl p-5 sm:p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div class="flex items-start gap-3">
+                    <div id="batchSalinanIcon" class="text-2xl text-violet-600"><i class="fas fa-spinner fa-spin"></i></div>
+                    <div>
+                        <h3 id="batchSalinanTitle" class="text-lg font-semibold text-gray-800">Generate Semua Rekam Medis Salinan</h3>
+                        <p id="batchSalinanSummary" class="mt-1 text-sm text-gray-600" aria-live="polite">Menyiapkan daftar pasien...</p>
+                    </div>
+                </div>
+                <button id="closeBatchSalinan" type="button" class="px-3 py-1.5 rounded-lg bg-gray-600 hover:bg-gray-700 text-white text-sm hidden">Tutup</button>
+            </div>
+            <div id="batchSalinanProgress" class="mt-4 h-2 w-full rounded-full bg-gray-200 overflow-hidden" role="progressbar" aria-label="Progres generate rekam medis salinan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="batchSalinanProgressBar" class="h-full rounded-full bg-violet-500 transition-all duration-300" style="width:0%"></div>
+            </div>
+            <div class="mt-4 rounded-lg border border-violet-100 bg-violet-50 p-3">
+                <p id="batchSalinanCurrentPatient" class="text-sm font-semibold text-gray-800">Menunggu daftar pasien...</p>
+                <p id="batchSalinanCurrentStep" class="mt-1 text-xs text-gray-600" aria-live="polite">Perbaikan data akan dilakukan sebelum PDF Salinan dibuat.</p>
+            </div>
+            <div id="batchSalinanLog" class="mt-3 max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs space-y-1" aria-live="polite"></div>
+            <p id="batchSalinanError" class="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700 hidden" role="alert"></p>
+        </div>
+    </div>
+
     <!-- Radiologi & Laboratorium standalone dihapus — sekarang terintegrasi di modal EMR (ajax_emr_detail.php) -->
     <!-- Modal EMR (AJAX) — card LIST_EMR native PHP (port dari frontend Vue t-emr-detail) -->
     <div id="emrModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50 hidden print-hide">
@@ -1591,7 +1665,7 @@ $resetUrl = '?' . $resetQuery;
     </div>
 
     <div class="px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 bg-emerald-50 print-hide">
-        <p class="text-xs text-gray-600">Rekam Medis: pasien sesuai syarat tombol Rekam Medis. Resume: pasien di halaman ini yang punya Resume Medis Rawat Inap (yang tidak punya dilewati).</p>
+        <p class="text-xs text-gray-600">Rekam Medis: pasien sesuai syarat tombol Rekam Medis. Salinan: pasien di halaman ini sesuai syarat tombol Rekam Medis Salinan. Resume: pasien di halaman ini yang punya Resume Medis Rawat Inap (yang tidak punya dilewati).</p>
         <div class="flex flex-wrap items-center gap-2">
             <button id="generateAllResume" type="button"
                     <?= $token === '' ? 'disabled' : '' ?>
@@ -1605,6 +1679,13 @@ $resetUrl = '?' . $resetQuery;
                     data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
                     class="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
                 <i class="fas fa-file-archive"></i> Generate Semua Rekam Medis (ZIP)
+            </button>
+            <button id="generateAllSalinanRekamMedis" type="button"
+                    <?= $token === '' ? 'disabled' : '' ?>
+                    data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
+                    title="Buat ZIP berisi Salinan Rekam Medis (bertanda SALINAN, ttd acak milik masing-masing dokter/petugas; Rekam Medis asli tidak berubah) untuk pasien di halaman ini sesuai syarat tombol Rekam Medis Salinan"
+                    class="bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+                <i class="fas fa-copy"></i> Generate Semua Rekam Medis Salinan (ZIP)
             </button>
         </div>
     </div>
@@ -2624,6 +2705,218 @@ document.addEventListener('DOMContentLoaded', function() {
             } finally {
                 closeBatchRekamMedis.classList.remove('hidden');
                 generateAllRekamMedisButton.disabled = false;
+            }
+        });
+    }
+
+    // === Generate current-page Rekam Medis Salinan as one dated ZIP ===
+    // Same flow as Generate Semua Rekam Medis above (SPRI check, Asesmen repair,
+    // then one PDF per patient), but PDFs come from the salinan endpoint.
+    const generateAllSalinanRekamMedisButton = document.getElementById('generateAllSalinanRekamMedis');
+    const batchSalinanModal = document.getElementById('batchSalinanModal');
+    const batchSalinanTitle = document.getElementById('batchSalinanTitle');
+    const batchSalinanIcon = document.getElementById('batchSalinanIcon');
+    const batchSalinanSummary = document.getElementById('batchSalinanSummary');
+    const batchSalinanProgress = document.getElementById('batchSalinanProgress');
+    const batchSalinanProgressBar = document.getElementById('batchSalinanProgressBar');
+    const batchSalinanCurrentPatient = document.getElementById('batchSalinanCurrentPatient');
+    const batchSalinanCurrentStep = document.getElementById('batchSalinanCurrentStep');
+    const batchSalinanLog = document.getElementById('batchSalinanLog');
+    const batchSalinanError = document.getElementById('batchSalinanError');
+    const closeBatchSalinan = document.getElementById('closeBatchSalinan');
+
+    function setBatchSalinanProgress(percent) {
+        const safePercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        batchSalinanProgressBar.style.width = safePercent + '%';
+        batchSalinanProgress.setAttribute('aria-valuenow', String(Math.round(safePercent)));
+    }
+
+    function addBatchSalinanLog(patient, message, success) {
+        const line = document.createElement('div');
+        line.className = 'rounded px-2 py-1 ' + (success ? 'bg-violet-50 text-violet-800' : 'bg-red-50 text-red-700');
+        const name = patient && patient.nama_pasien ? patient.nama_pasien : 'Pasien';
+        const registration = patient && patient.noregistrasi ? patient.noregistrasi : '-';
+        line.textContent = `${name} (${registration}) — ${message}`;
+        batchSalinanLog.appendChild(line);
+        batchSalinanLog.scrollTop = batchSalinanLog.scrollHeight;
+    }
+
+    function setBatchSalinanPatientStatus(index, total, patient, step) {
+        const displayName = patient.nama_pasien || 'Pasien';
+        const sep = patient.nosep || 'tanpa SEP';
+        batchSalinanCurrentPatient.textContent = `Pasien ${index + 1} dari ${total}: ${displayName} — SEP ${sep}`;
+        batchSalinanCurrentStep.textContent = step;
+    }
+
+    async function postBatchSalinanAction(action, payload, includeActiveFilters, allowRecordedFailure) {
+        return postBatchRekamMedisAction(action, payload, includeActiveFilters, allowRecordedFailure);
+    }
+
+    if (closeBatchSalinan) {
+        closeBatchSalinan.addEventListener('click', function() {
+            batchSalinanModal.classList.add('hidden');
+        });
+    }
+
+    if (generateAllSalinanRekamMedisButton) {
+        generateAllSalinanRekamMedisButton.addEventListener('click', async function() {
+            if (generateAllSalinanRekamMedisButton.disabled) return;
+
+            const token = generateAllSalinanRekamMedisButton.dataset.token || '';
+            if (!token) {
+                batchSalinanModal.classList.remove('hidden');
+                batchSalinanTitle.textContent = 'Generate Rekam Medis Salinan tidak dapat dimulai';
+                batchSalinanSummary.textContent = '';
+                batchSalinanError.textContent = 'Token cetak tidak tersedia. Muat ulang halaman dan coba kembali.';
+                batchSalinanError.classList.remove('hidden');
+                closeBatchSalinan.classList.remove('hidden');
+                return;
+            }
+
+            // Reserve a tab synchronously so the final ZIP can download even after a long batch.
+            let downloadTab = null;
+            try {
+                downloadTab = window.open('about:blank', '_blank');
+                if (downloadTab) {
+                    downloadTab.document.open();
+                    downloadTab.document.write('<!doctype html><html lang="id"><meta charset="utf-8"><title>Menyiapkan ZIP</title><body style="font:16px sans-serif;padding:2rem;color:#374151">Menyiapkan ZIP Rekam Medis Salinan...</body></html>');
+                    downloadTab.document.close();
+                }
+            } catch (error) {
+                downloadTab = null;
+            }
+
+            generateAllSalinanRekamMedisButton.disabled = true;
+            batchSalinanModal.classList.remove('hidden');
+            batchSalinanTitle.textContent = 'Generate Semua Rekam Medis Salinan';
+            batchSalinanIcon.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+            batchSalinanIcon.className = 'text-2xl text-violet-600';
+            batchSalinanSummary.textContent = 'Menyiapkan daftar pasien pada halaman ini sesuai filter aktif...';
+            batchSalinanCurrentPatient.textContent = 'Membaca daftar pasien...';
+            batchSalinanCurrentStep.textContent = 'Perbaikan data dilakukan sebelum masing-masing PDF Salinan dibuat.';
+            batchSalinanError.textContent = '';
+            batchSalinanError.classList.add('hidden');
+            batchSalinanLog.innerHTML = '';
+            closeBatchSalinan.classList.add('hidden');
+            setBatchSalinanProgress(0);
+
+            let jobId = '';
+            let succeeded = 0;
+            let failed = 0;
+            let fatalError = null;
+            try {
+                const start = await postBatchSalinanAction('batch_salinan_start', { token: token }, true, false);
+                jobId = start.job_id;
+                const patients = Array.isArray(start.patients) ? start.patients : [];
+                const total = Number(start.total) || patients.length;
+                if (!jobId || total < 1 || patients.length !== total) {
+                    throw new Error('Daftar pasien batch salinan tidak lengkap. Muat ulang halaman dan coba lagi.');
+                }
+
+                batchSalinanSummary.textContent = `${total} pasien akan diproses. File akan disimpan di folder ZIP “${start.date_folder}”.`;
+                for (let index = 0; index < patients.length; index++) {
+                    const patient = patients[index];
+                    const patientContext = {
+                        dataset: {
+                            norec_pd: patient.norec_pd || '',
+                            noregistrasi: patient.noregistrasi || '',
+                            token: token
+                        }
+                    };
+                    const repairNotes = [];
+                    let repairError = null;
+
+                    try {
+                        setBatchSalinanPatientStatus(index, total, patient, '1/3 — Memeriksa atau menyiapkan SPRI...');
+                        const spriResult = await ensureSpriForRekamMedis(patientContext, function(step) {
+                            setBatchSalinanPatientStatus(index, total, patient, '1/3 — ' + step);
+                        });
+                        if (spriResult.exists) {
+                            repairNotes.push('SPRI tersedia; tidak dibuat ulang');
+                        } else if (spriResult.created) {
+                            repairNotes.push('SPRI dibuat mengikuti tanggal masuk billing');
+                        } else {
+                            repairNotes.push('SPRI sudah diperiksa');
+                        }
+
+                        setBatchSalinanPatientStatus(index, total, patient, '2/3 — Memeriksa dan memperbaiki Asesmen Sementara...');
+                        const assessmentResult = await ensureAsesmenSementaraIsGadar(patientContext, function(step) {
+                            setBatchSalinanPatientStatus(index, total, patient, '2/3 — ' + step);
+                        });
+                        if (!assessmentResult.found) {
+                            repairNotes.push('Asesmen Sementara tidak ditemukan; dilanjutkan tanpa perubahan');
+                        } else if (assessmentResult.repaired) {
+                            repairNotes.push('Status Asesmen Sementara diperbaiki menjadi Gawat Darurat');
+                        } else {
+                            repairNotes.push('Status Asesmen Sementara sudah Gawat Darurat');
+                        }
+                    } catch (error) {
+                        repairError = error && error.message ? error.message : 'Perbaikan data pasien gagal.';
+                    }
+
+                    if (repairError) {
+                        await postBatchSalinanAction('batch_salinan_skip', {
+                            job_id: jobId,
+                            index: index,
+                            message: 'Perbaikan sebelum cetak gagal: ' + repairError
+                        }, false, false);
+                        failed++;
+                        addBatchSalinanLog(patient, 'dilewati — ' + repairError, false);
+                    } else {
+                        setBatchSalinanPatientStatus(index, total, patient, '3/3 — Membuat PDF Salinan Rekam Medis (bertanda SALINAN) dan menyimpan ke ZIP...');
+                        const pdfResult = await postBatchSalinanAction('batch_salinan_add_pdf', {
+                            job_id: jobId,
+                            index: index,
+                            token: token
+                        }, false, true);
+                        if (pdfResult.success) {
+                            succeeded++;
+                            addBatchSalinanLog(patient, `${repairNotes.join('; ')}; PDF Salinan ${pdfResult.filename} berhasil ditambahkan`, true);
+                        } else {
+                            failed++;
+                            addBatchSalinanLog(patient, `PDF Salinan gagal dibuat: ${pdfResult.message || 'kesalahan backend'}`, false);
+                        }
+                    }
+
+                    const finished = index + 1;
+                    setBatchSalinanProgress((finished / total) * 100);
+                    batchSalinanSummary.textContent = `${finished} dari ${total} pasien diproses — ${succeeded} berhasil, ${failed} gagal.`;
+                }
+
+                setBatchSalinanPatientStatus(patients.length - 1, patients.length, patients[patients.length - 1], 'Semua pasien selesai diproses. Menyiapkan ZIP Salinan untuk diunduh...');
+                const result = await postBatchSalinanAction('batch_salinan_finish', { job_id: jobId }, false, false);
+                batchSalinanTitle.textContent = 'Generate Rekam Medis Salinan selesai';
+                batchSalinanIcon.innerHTML = '<i class="fas fa-check-circle"></i>';
+                batchSalinanIcon.className = 'text-2xl text-violet-600';
+                batchSalinanSummary.textContent = `${result.success_count} PDF Salinan berhasil; ${result.failure_count} gagal. ZIP: ${result.filename}`;
+                batchSalinanCurrentStep.textContent = result.failure_count > 0
+                    ? 'ZIP berisi PDF Salinan yang berhasil. Lihat daftar di bawah untuk pasien yang gagal.'
+                    : 'ZIP berhasil dibuat dan unduhan dimulai otomatis.';
+                setBatchSalinanProgress(100);
+
+                if (downloadTab && !downloadTab.closed) {
+                    downloadTab.location.replace(result.download_url);
+                } else {
+                    const downloadLink = document.createElement('a');
+                    downloadLink.href = result.download_url;
+                    downloadLink.download = result.filename;
+                    downloadLink.style.display = 'none';
+                    document.body.appendChild(downloadLink);
+                    downloadLink.click();
+                    downloadLink.remove();
+                }
+            } catch (error) {
+                fatalError = error && error.message ? error.message : 'Generate ZIP Rekam Medis Salinan gagal.';
+                batchSalinanTitle.textContent = 'Generate Rekam Medis Salinan belum selesai';
+                batchSalinanIcon.innerHTML = '<i class="fas fa-exclamation-circle"></i>';
+                batchSalinanIcon.className = 'text-2xl text-red-600';
+                batchSalinanError.textContent = fatalError;
+                batchSalinanError.classList.remove('hidden');
+                batchSalinanCurrentStep.textContent = 'Tidak ada unduhan otomatis karena proses ZIP belum selesai.';
+                if (downloadTab && !downloadTab.closed) downloadTab.close();
+            } finally {
+                closeBatchSalinan.classList.remove('hidden');
+                generateAllSalinanRekamMedisButton.disabled = false;
             }
         });
     }
