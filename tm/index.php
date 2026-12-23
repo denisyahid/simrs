@@ -42,6 +42,19 @@ function tmFormatTanggalId($value)
     return trim(date('j', $timestamp) . ' ' . $bulan);
 }
 
+// Kelas rawat berdasarkan ruangan akhir: Tulip = kls 1, Dahlia = kls 2, selainnya kls 3.
+function tmPatientClassLabel($ruanganAkhir)
+{
+    $ruangan = trim((string) ($ruanganAkhir ?? ''));
+    if (stripos($ruangan, 'tulip') !== false) {
+        return 'kls 1';
+    }
+    if (stripos($ruangan, 'dahlia') !== false) {
+        return 'kls 2';
+    }
+    return 'kls 3';
+}
+
 // Rekam Medis 2 is limited to an explicit allow-list of synthetic demo registrations.
 $readTmDemoSetting = function ($settingName) {
     $settingValue = getenv($settingName);
@@ -1042,6 +1055,12 @@ foreach ($data as &$row) {
     }
     if (!empty($patientDisplayLabels)) {
         $patientName .= ($patientName !== '' ? ' - ' : '') . implode(' - ', $patientDisplayLabels);
+    }
+    // Label kelas dari ruangan akhir ditulis pada nama pasien: Tulip = kls 1,
+    // Dahlia = kls 2, selainnya kls 3 (misalnya "BUDI - USG (kls 1)").
+    $patientClassLabel = tmPatientClassLabel($row['ruangan_akhir'] ?? '');
+    if ($patientName !== '') {
+        $patientName .= ' (' . $patientClassLabel . ')';
     }
     $row['namapasien_tabel'] = $patientName;
     $noRm = trim((string) ($row['nocm'] ?? ''));
