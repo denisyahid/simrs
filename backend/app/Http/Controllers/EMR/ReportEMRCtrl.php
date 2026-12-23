@@ -420,6 +420,37 @@ class ReportEMRCtrl extends Controller
     }
 
     /**
+     * Nomor SEP untuk nama file PDF rekam medis gabungan.
+     *
+     * Diutamakan baris pemakaian asuransi yang aktif pada profil ini; bila tidak
+     * ditemukan (misalnya baris SEP lama sudah dinonaktifkan saat SEP diperbarui),
+     * dipakai nomor SEP lain milik pendaftaran yang sama agar nama file tetap
+     * memakai nomor SEP. Baris tanpa nomor SEP yang sebenarnya (kosong atau
+     * placeholder '-') tidak dipakai. Mengembalikan '' bila pendaftaran memang
+     * tidak memiliki nomor SEP (misalnya pasien umum/non-BPJS).
+     */
+    private function resolveSepNumberForCombinedPdfFilename($noregistrasifk, $kdProfile)
+    {
+        $query = DB::table('pemakaianasuransi_t as pa')
+            ->where('pa.noregistrasifk', $noregistrasifk)
+            ->whereRaw("NULLIF(BTRIM(pa.nosep), '') IS NOT NULL")
+            ->whereRaw("BTRIM(pa.nosep) <> '-'")
+            ->orderByRaw('pa.tglsep DESC NULLS LAST');
+
+        $sepNumber = (clone $query)
+            ->where('pa.kdprofile', $kdProfile)
+            ->where('pa.statusenabled', true)
+            ->value('pa.nosep');
+
+        if (trim((string) $sepNumber) === '') {
+            $sepNumber = $query->value('pa.nosep');
+        }
+
+        $sepNumber = trim((string) $sepNumber);
+        return $sepNumber === '-' ? '' : $sepNumber;
+    }
+
+    /**
      * Susun PDF rekam medis gabungan. Bila $isSalinan bernilai true, tanda tangan dari
      * koleksi 18 orang diambil acak dari 100 variasi orang tersebut dan tiap halaman
      * diberi tanda SALINAN. Daftar dokumen, urutan, dan sumber data tetap sama.
@@ -781,30 +812,25 @@ class ReportEMRCtrl extends Controller
         }
 
         $this->logCombinedPdfStage('total', $combinedStartedAt, $pdfCount);
-        $sepNumber = DB::table('pemakaianasuransi_t as pa')
-            ->where('pa.noregistrasifk', $registration->norec)
-            ->where('pa.kdprofile', $kdProfile)
-            ->where('pa.statusenabled', true)
-            ->whereNotNull('pa.nosep')
-            ->where('pa.nosep', '<>', '')
-            ->orderByDesc('pa.tglsep')
-            ->value('pa.nosep');
-        $filenameIdentifier = !empty($sepNumber)
-            ? (string) $sepNumber
+        // Nama file memakai nomor SEP pendaftaran ini bila ada; hanya bila
+        // pendaftaran tidak memiliki nomor SEP dipakai nomor registrasi.
+        $sepNumber = $this->resolveSepNumberForCombinedPdfFilename($registration->norec, $kdProfile);
+        $filenameIdentifier = $sepNumber !== ''
+            ? $sepNumber
             : 'rekam-medis-' . $registration->noregistrasi;
-        $safeFilename = preg_replace('/[^A-Za-z0-9_-]/', '-', $filenameIdentifier);
+        $safeFilename = trim(preg_replace('/[^A-Za-z0-9_-]/', '-', $filenameIdentifier), '-');
         if ($safeFilename === '') {
             $safeFilename = 'rekam-medis';
         }
         if ($isSalinan) {
+            $safeFilename = 'SALINAN-' . $safeFilename;
             try {
-                $mergedPdf = SalinanStampPdf::applyWatermark($mergedPdf, $pdfTempDirectory);
+                $mergedPdf = SalinanStampPdf::applyWatermark($mergedPdf, $pdfTempDirectory, $safeFilename);
             } catch (\Throwable $exception) {
                 Log::warning('Salinan Rekam Medis watermark fallback to merged PDF without extra stamp.', [
                     'error' => $exception->getMessage(),
                 ]);
             }
-            $safeFilename = 'SALINAN-' . $safeFilename;
             return response($mergedPdf, 200, [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'inline; filename="' . $safeFilename . '.pdf"',

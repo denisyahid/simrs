@@ -187,7 +187,7 @@ class RekamMedisSalinanTest extends TestCase
         $this->assertStringContainsString('return $this->renderCombinedRekamMedisPdf($request, true);', $emrSource);
         $this->assertStringContainsString('DoctorSignatureImage::enableSalinanRandomPool();', $emrSource);
         $this->assertStringContainsString('DoctorSignatureImage::disableSalinanRandomPool();', $emrSource);
-        $this->assertStringContainsString('SalinanStampPdf::applyWatermark($mergedPdf, $pdfTempDirectory);', $emrSource);
+        $this->assertStringContainsString('SalinanStampPdf::applyWatermark($mergedPdf, $pdfTempDirectory, $safeFilename);', $emrSource);
         $this->assertStringContainsString("'SALINAN-'", $emrSource);
 
         // Seluruh 5 koleksi EMR utama dan penunjang rekam medis lengkap tetap digabung.
@@ -210,6 +210,52 @@ class RekamMedisSalinanTest extends TestCase
             dirname(__DIR__, 2) . '/resources/views/report/emr/LaporanOperasi.blade.php'
         );
         $this->assertStringContainsString('DoctorSignatureImage::forName($laporanOperasiDokterNama)', $operasiBlade);
+    }
+
+    public function testCombinedPdfFilenameUsesSepNumberWithFallbacks(): void
+    {
+        $emrSource = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+
+        // Nomor SEP pendaftaran dipakai sebagai nama file bila tersedia.
+        $this->assertStringContainsString(
+            '$sepNumber = $this->resolveSepNumberForCombinedPdfFilename($registration->norec, $kdProfile);',
+            $emrSource
+        );
+        $this->assertStringContainsString(
+            "            ? \$sepNumber\n            : 'rekam-medis-' . \$registration->noregistrasi;",
+            $emrSource
+        );
+
+        // Lookup SEP: baris aktif pada profil ini diutamakan, lalu fallback ke
+        // nomor SEP mana pun milik pendaftaran yang sama; baris kosong/placeholder
+        // '-' tidak dipakai dan tanggal SEP kosong tidak mendahului yang bertanggal.
+        $this->assertStringContainsString("NULLIF(BTRIM(pa.nosep), '') IS NOT NULL", $emrSource);
+        $this->assertStringContainsString("BTRIM(pa.nosep) <> '-'", $emrSource);
+        $this->assertStringContainsString("orderByRaw('pa.tglsep DESC NULLS LAST')", $emrSource);
+        $this->assertStringContainsString(
+            "            ->where('pa.statusenabled', true)\n            ->value('pa.nosep');",
+            $emrSource
+        );
+        $this->assertStringContainsString('$sepNumber = $query->value(\'pa.nosep\');', $emrSource);
+
+        // Karakter di luar nama file aman (misalnya '/' pada nomor SEP) menjadi '-'.
+        $this->assertStringContainsString(
+            "trim(preg_replace('/[^A-Za-z0-9_-]/', '-', \$filenameIdentifier), '-')",
+            $emrSource
+        );
+        $this->assertStringContainsString("'SALINAN-' . \$safeFilename", $emrSource);
+        $this->assertStringContainsString(
+            "'Content-Disposition' => 'inline; filename=\"' . \$safeFilename . '.pdf\"'",
+            $emrSource
+        );
+
+        // Judul internal PDF hasil watermark disamakan dengan nama file unduhan.
+        $stampSource = (string) file_get_contents(dirname(__DIR__, 2) . '/app/Services/SalinanStampPdf.php');
+        $this->assertStringContainsString(
+            'applyWatermark($pdfContents, $temporaryDirectory = null, $title = null)',
+            $stampSource
+        );
+        $this->assertStringContainsString('$stamper->SetTitle($title);', $stampSource);
     }
 
     public function testSalinanStampPdfEmbedsWatermarkWithoutChangingPageCount(): void
