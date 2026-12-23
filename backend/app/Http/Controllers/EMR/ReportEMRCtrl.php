@@ -2640,9 +2640,12 @@ class ReportEMRCtrl extends Controller
             if (!is_string($resumeDoctorSignatureSource) || trim($resumeDoctorSignatureSource) === '') {
                 $resumeDoctorSignatureSource = data_get($data, 'TTDDokter');
             }
-            if ($this->useRekamMedis2DemoSignatureVariants) {
-                $resumeDoctorSignatureImage = DoctorSignatureVariantImage::forName($resumeDoctorName);
-            }
+            // Resume memakai tanda tangan acak dari 100 variasi milik dokter
+            // yang bersangkutan (pool public/img/doctor-signatures-v2). Bila
+            // dokter tidak ada dalam pool, dipakai tanda tangan aslinya
+            // (store TandaTangan / TTDDokter / scan standar) sebagai fallback.
+            $resumeDoctorSignatureImage = DoctorSignatureVariantImage::forName($resumeDoctorName);
+            $usingResumeSignatureVariant = !empty($resumeDoctorSignatureImage);
 
             if (empty($resumeDoctorSignatureImage)) {
                 $resumeDoctorSignatureImage = $this->embedResumeDoctorSignature(
@@ -2651,7 +2654,7 @@ class ReportEMRCtrl extends Controller
                 );
             }
             if (!empty($resumeDoctorSignatureImage)) {
-                $resumeDoctorSignaturePlacement = $this->useRekamMedis2DemoSignatureVariants
+                $resumeDoctorSignaturePlacement = $usingResumeSignatureVariant
                     ? $this->randomResumeDoctorSignaturePlacementOnQr($resumeDoctorSignatureImage, $resumeDoctorName)
                     : $this->randomResumeDoctorSignaturePlacement($resumeDoctorSignatureImage);
             }

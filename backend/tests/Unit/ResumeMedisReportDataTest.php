@@ -119,6 +119,48 @@ class ResumeMedisReportDataTest extends TestCase
         $this->assertStringNotContainsString('src="{{ $doctorSignaturePath }}"', $view);
     }
 
+    public function testResumeUsesRandomSignatureFromSignersHundredImagePoolWithRealSignatureFallback()
+    {
+        $repositoryRoot = dirname(__DIR__, 3);
+        $controller = file_get_contents($repositoryRoot . '/backend/app/Http/Controllers/EMR/ReportEMRCtrl.php');
+        $this->assertNotFalse($controller);
+
+        // Resume selalu mencoba varian acak dari 100 gambar milik dokter
+        // (pool public/img/doctor-signatures-v2), tidak lagi digerbang oleh
+        // flag demo Rekam Medis 2.
+        $this->assertStringContainsString(
+            '$resumeDoctorSignatureImage = DoctorSignatureVariantImage::forName($resumeDoctorName);',
+            $controller
+        );
+        $this->assertStringContainsString(
+            '$usingResumeSignatureVariant = !empty($resumeDoctorSignatureImage);',
+            $controller
+        );
+        $this->assertStringContainsString(
+            '$resumeDoctorSignaturePlacement = $usingResumeSignatureVariant',
+            $controller
+        );
+        $this->assertStringContainsString(
+            '? $this->randomResumeDoctorSignaturePlacementOnQr($resumeDoctorSignatureImage, $resumeDoctorName)',
+            $controller
+        );
+
+        // Dokter di luar pool tetap memakai tanda tangan aslinya sebagai fallback.
+        $this->assertStringContainsString(
+            '$resumeDoctorSignatureImage = $this->embedResumeDoctorSignature(',
+            $controller
+        );
+
+        $resumeBlockStart = strpos($controller, "if (\$collection === 'resumeMedis' && !empty(\$data)) {");
+        $this->assertNotFalse($resumeBlockStart);
+        $resumeBlock = substr($controller, $resumeBlockStart, 4000);
+        $this->assertStringContainsString('DoctorSignatureVariantImage::forName($resumeDoctorName)', $resumeBlock);
+        $this->assertStringNotContainsString(
+            'if ($this->useRekamMedis2DemoSignatureVariants) {' . "\n                \$resumeDoctorSignatureImage = DoctorSignatureVariantImage::forName",
+            $resumeBlock
+        );
+    }
+
     public function testResumeDoctorSignatureIsShiftedThirtyPercentRightToOverlapTheBarcode()
     {
         $repositoryRoot = dirname(__DIR__, 3);
