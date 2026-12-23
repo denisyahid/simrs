@@ -113,7 +113,7 @@
             text-transform: uppercase;
         }
 
-        /* Center the fixed QR in its column; the signature overlay shifts 30% right onto it. */
+        /* Center the fixed QR in its column; the signature overlay sits beside it, overlapping only its right edge by 30% of the signature width. */
         .doctor-signature-layout {
             position: relative;
             width: 105pt;
