@@ -181,10 +181,14 @@ function tmSalinanFetchPdf($patient, $token, $userCetak, $kdProfile, &$contentDi
 }
 
 /**
- * Filename inside the ZIP. The salinan endpoint already sends
+ * Filename inside the ZIP. The salinan endpoint sends
  * Content-Disposition: inline; filename="SALINAN-<nosep>.pdf" (or
- * SALINAN-rekam-medis-<noregistrasi>.pdf without a SEP), so that header wins.
- * Fallbacks mirror the backend naming when no header filename is available.
+ * SALINAN-rekam-medis-<noregistrasi>.pdf without a SEP), so that header wins —
+ * except the "SALINAN-" prefix is dropped for the batch ZIP entries
+ * (e.g. SALINAN-0121R0101226V000693.pdf becomes 0121R0101226V000693.pdf).
+ * The single salinan download outside this batch keeps its SALINAN- name.
+ * Fallbacks mirror the backend naming (without the prefix) when no header
+ * filename is available.
  */
 function tmSalinanPdfFilename($contentDisposition, $patient)
 {
@@ -193,12 +197,13 @@ function tmSalinanPdfFilename($contentDisposition, $patient)
         && preg_match('/filename\s*=\s*(?:"([^"]+)"|([^;]+))/i', $contentDisposition, $matches)) {
         $headerFilename = trim(isset($matches[1]) && $matches[1] !== '' ? $matches[1] : ($matches[2] ?? ''));
     }
+    $headerFilename = preg_replace('/^SALINAN-/i', '', $headerFilename, 1);
 
     $sepNumber = tmSalinanNormalizeSep($patient['nosep'] ?? '');
     if ($sepNumber !== '') {
-        $fallback = 'SALINAN-' . $sepNumber;
+        $fallback = $sepNumber;
     } else {
-        $fallback = 'SALINAN-rekam-medis-' . (string) ($patient['noregistrasi'] ?? '');
+        $fallback = 'rekam-medis-' . (string) ($patient['noregistrasi'] ?? '');
     }
 
     $base = tmBatchSafeFilenameBase($headerFilename, $fallback);

@@ -73,27 +73,42 @@ class SalinanBatchTmTest extends TestCase
         $this->assertArrayNotHasKey('combined_pdf', $query);
     }
 
-    public function testSalinanPdfFilenamePrefersBackendSalinanHeaderWithSepFallbacks(): void
+    public function testSalinanPdfFilenameStripsBackendSalinanPrefixWithSepFallbacks(): void
     {
-        // Backend salinan sends Content-Disposition: inline; filename="SALINAN-<nosep>.pdf".
+        // Backend salinan sends Content-Disposition: inline; filename="SALINAN-<nosep>.pdf",
+        // but entries inside the batch ZIP drop the SALINAN- prefix:
+        // SALINAN-0121R0101226V000693.pdf becomes 0121R0101226V000693.pdf.
         $this->assertSame(
-            'SALINAN-0001234567890.pdf',
+            '0001234567890.pdf',
             tmSalinanPdfFilename('inline; filename="SALINAN-0001234567890.pdf"', ['nosep' => '999', 'noregistrasi' => 'REG1'])
         );
-
-        // Without a header filename, fall back to SALINAN-<nosep> like the backend.
         $this->assertSame(
-            'SALINAN-012345.pdf',
+            '0121R0101226V000693.pdf',
+            tmSalinanPdfFilename('inline; filename="SALINAN-0121R0101226V000693.pdf"', ['nosep' => '0121R0101226V000693', 'noregistrasi' => 'REG1'])
+        );
+        // Prefix stripping is case-insensitive; a header without the prefix is kept as-is.
+        $this->assertSame(
+            'XYZ9.pdf',
+            tmSalinanPdfFilename('inline; filename="salinan-XYZ9.pdf"', ['nosep' => '999', 'noregistrasi' => 'REG1'])
+        );
+        $this->assertSame(
+            'ABC123.pdf',
+            tmSalinanPdfFilename('inline; filename="ABC123.pdf"', ['nosep' => '999', 'noregistrasi' => 'REG1'])
+        );
+
+        // Without a header filename, fall back to the bare SEP number like the backend identifier.
+        $this->assertSame(
+            '012345.pdf',
             tmSalinanPdfFilename('', ['nosep' => '012345', 'noregistrasi' => 'REG1'])
         );
         $this->assertSame(
-            'SALINAN-0123-45.pdf',
+            '0123-45.pdf',
             tmSalinanPdfFilename('', ['nosep' => '0123 45', 'noregistrasi' => 'REG1'])
         );
 
-        // Truly without a SEP, mirror the backend SALINAN-rekam-medis-<noregistrasi> fallback.
+        // Truly without a SEP, mirror the backend rekam-medis-<noregistrasi> fallback (also without prefix).
         $this->assertSame(
-            'SALINAN-rekam-medis-REG9.pdf',
+            'rekam-medis-REG9.pdf',
             tmSalinanPdfFilename('inline', ['nosep' => '-', 'noregistrasi' => 'REG9'])
         );
     }
@@ -142,6 +157,8 @@ class SalinanBatchTmTest extends TestCase
         $this->assertStringContainsString("'Rekam_Medis_Salinan_'", $helper);
         $this->assertStringContainsString("'tm-rekam-medis-salinan-batch'", $helper);
         $this->assertStringContainsString("'tm_rekam_medis_salinan_jobs'", $helper);
+        // Nama file di ZIP batch tanpa awalan SALINAN-.
+        $this->assertStringContainsString("preg_replace('/^SALINAN-/i'", $helper);
         $this->assertStringContainsString("require_once __DIR__ . '/batch_rekam_medis_helpers.php';", $helper);
     }
 
