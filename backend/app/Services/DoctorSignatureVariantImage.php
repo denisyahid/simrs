@@ -32,11 +32,18 @@ class DoctorSignatureVariantImage
         'panji' => '18_Panji',
     ];
 
-    /** Return a 0.8 linear display scale for the two signers requested to be smaller. */
+    /** Return signer-specific linear display scales for the demo Resume overlay. */
     public static function displayScaleForName($signerName)
     {
         $folderName = self::matchingFolderForName($signerName);
-        return in_array($folderName, ['12_Reja', '13_Sylvana'], true) ? 0.8 : 1.0;
+        if ($folderName === '13_Sylvana') {
+            return 0.7;
+        }
+        if ($folderName === '12_Reja') {
+            return 0.8;
+        }
+
+        return 1.0;
     }
 
     /** Return a random image from the matching owner's complete 100-image pool. */
