@@ -50,7 +50,7 @@
         /* Keep margins inside the document body for renderers that ignore @page margins. */
         .letter-page {
             display: block;
-            padding: 10mm 18mm 9mm;
+            padding: 9mm 12mm 7mm;
         }
 
         .letterhead {
@@ -80,25 +80,25 @@
         .letterhead-copy {
             width: 77%;
             text-align: center;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .hospital-name {
-            margin: 0 0 1pt;
+            margin: 0;
             font-size: 19.5pt;
             font-weight: normal;
-            line-height: 23pt;
+            line-height: 20pt;
         }
 
         .hospital-detail {
             font-size: 9pt;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .recipient {
-            margin-top: 5pt;
+            margin-top: 2pt;
             font-size: 9pt;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .recipient-line {
@@ -116,7 +116,7 @@
             margin-top: 0;
             table-layout: fixed;
             font-size: 9pt;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .patient-fields td {
@@ -132,9 +132,19 @@
             text-align: left;
         }
 
+        /* Explicit cell widths keep Dompdf from distributing all six columns equally. */
+        .field-label-primary { width: 22.2%; }
+        .field-colon-primary { width: 1%; }
+        .field-value-primary { width: 30.2%; }
+        .field-label-secondary { width: 23.8%; }
+        .field-colon-secondary { width: 1%; }
+        .field-value-secondary { width: 21.8%; }
+        .field-label-half { width: 53.4%; }
+        .field-value-wide { width: 76.8%; }
+
         .field-value {
             vertical-align: top;
-            white-space: pre-line;
+            white-space: normal;
             overflow-wrap: break-word;
         }
 
@@ -143,15 +153,16 @@
         }
 
         .follow-up-value {
+            width: 46.6%;
             vertical-align: middle;
-            white-space: pre-line;
+            white-space: normal;
         }
 
         .staff-contact {
             width: 100%;
             table-layout: fixed;
             font-size: 9pt;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .staff-contact td {
@@ -168,12 +179,13 @@
             width: 90%;
         }
 
+        /* Keep the signing area low on the page like the reference form. */
         .signature-block {
             width: 170pt;
-            margin: 0 36pt 0 auto;
+            margin: 98pt 0 0 auto;
             text-align: center;
             font-size: 9pt;
-            line-height: 13.8pt;
+            line-height: 1.2;
         }
 
         .doctor-signature-layout {
@@ -252,68 +264,68 @@
 
     <table class="patient-fields" cellspacing="0" cellpadding="0" border="0">
         <colgroup>
-            <col style="width:22.5%">
-            <col style="width:0.5%">
-            <col style="width:26.3%">
-            <col style="width:23%">
+            <col style="width:22.2%">
             <col style="width:1%">
-            <col style="width:26.7%">
+            <col style="width:30.2%">
+            <col style="width:23.8%">
+            <col style="width:1%">
+            <col style="width:21.8%">
         </colgroup>
         <tbody>
             <tr>
-                <td class="field-label">Nama</td>
-                <td class="field-colon">:</td>
-                <td class="field-value">{{ $data['namapasien'] ?? '' }}</td>
-                <td class="field-label">Jenis Kelamin</td>
-                <td class="field-colon">:</td>
-                <td class="field-value">{{ $data['jeniskelamin'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Nama</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td class="field-value field-value-primary">{{ $data['namapasien'] ?? '' }}</td>
+                <td class="field-label field-label-secondary">Jenis Kelamin</td>
+                <td class="field-colon field-colon-secondary">:</td>
+                <td class="field-value field-value-secondary">{{ $data['jeniskelamin'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Umur</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['umur'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Umur</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['umur'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Alamat</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['alamatpasien'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Alamat</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['alamatpasien'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Diagnosa Kerja</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['diagnosapasien'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Diagnosa Kerja</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['diagnosapasien'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Riwayat Penyakit</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['riwayatpenyait'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Riwayat Penyakit</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['riwayatpenyait'] ?? '' }}</td>
             </tr>
             <tr class="spaced-row">
-                <td class="field-label">Pemeriksaan Fisik</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['pemeriksaanfisik'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Pemeriksaan Fisik</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['pemeriksaanfisik'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Penunjang</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['penunjang'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Penunjang</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['penunjang'] ?? '' }}</td>
             </tr>
             <tr>
-                <td class="field-label">Terapi/Prosedur/Intervensi yang telah diberikan</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $data['prosedur'] ?? '' }}</td>
+                <td class="field-label field-label-primary">Terapi/Prosedur/Intervensi yang telah diberikan</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $data['prosedur'] ?? '' }}</td>
             </tr>
             <tr class="spaced-row">
-                <td class="field-label">Alasan Rujuk</td>
-                <td class="field-colon">:</td>
-                <td colspan="4" class="field-value">{{ $alasanRujuk }}</td>
+                <td class="field-label field-label-primary">Alasan Rujuk</td>
+                <td class="field-colon field-colon-primary">:</td>
+                <td colspan="4" class="field-value field-value-wide">{{ $alasanRujuk }}</td>
             </tr>
             <tr>
-                <td colspan="3" class="field-label">Kebutuhan Pelayanan Lanjutan di RS Rujukan</td>
+                <td colspan="3" class="field-label field-label-half">Kebutuhan Pelayanan Lanjutan di RS Rujukan</td>
                 <td colspan="3" class="follow-up-value">: {{ $data['pelayanan'] ?? '' }}</td>
             </tr>
             <tr>
-                <td colspan="3" class="field-label">Nama petugas yang menyetujui rujukan di RS yang dituju</td>
+                <td colspan="3" class="field-label field-label-half">Nama petugas yang menyetujui rujukan di RS yang dituju</td>
                 <td colspan="3" class="field-value">
                     <table class="staff-contact" cellspacing="0" cellpadding="0" border="0">
                         <tbody>
