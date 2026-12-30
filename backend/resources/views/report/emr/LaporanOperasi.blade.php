@@ -436,7 +436,7 @@
                         <span>Ya</span>
                         <input type="checkbox"
                             {{ isset($d['tidakPA']) && $d['tidakPA'] == 'Tidak' ? 'checked' : '' }} />
-                        <span>Ya</span>
+                        <span>Tidak</span>
                         <br>
                         <span>&nbsp;Kultur :</span>
                         <input type="checkbox"
@@ -444,7 +444,7 @@
                         <span>Ya</span>
                         <input type="checkbox"
                             {{ isset($d['tidakKultur']) && $d['tidakKultur'] == 'Tidak' ? 'checked' : '' }} />
-                        <span>Ya</span>
+                        <span>Tidak</span>
                     </td>
                 </tr>
                 <tr>
