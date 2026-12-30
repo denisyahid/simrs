@@ -235,6 +235,7 @@
         @endif
         <section class="sheet padding-10mm" style="font-family:DejaVu Sans, sans-serif;;height: auto;overflow: hidden;">
             @php
+                $pasienLaporanOperasi = $d['pasien'] ?? $pasien;
                 $tglv_pembuatan = isset($d['tglOperasi']) ? date('d-m-Y H:i', strtotime($d['tglOperasi'])) : '';
                 $laporanOperasiDokter = $d['dokterBedah'] ?? null;
                 $laporanOperasiDokterNama = is_array($laporanOperasiDokter)
@@ -278,26 +279,26 @@
                                 <tr>
                                     <td class="f-s-15 bold  text-top" style="width: 100px">No. RM</td>
                                     <td class="f-s-15 bold  text-top">:</td>
-                                    <td class="f-s-15 bold text-top"><b>{{ $pasien['nocm'] }}</b></td>
+                                    <td class="f-s-15 bold text-top"><b>{{ $pasienLaporanOperasi['nocm'] ?? '' }}</b></td>
                                 </tr>
                                 <tr>
                                     <td class="f-s-15 bold  text-top">Nama</td>
                                     <td class="f-s-15 bold  text-top">:</td>
-                                    <td class="f-s-15 bold  text-top"><b>{{ $pasien['namapasien'] }}</b>
+                                    <td class="f-s-15 bold  text-top"><b>{{ $pasienLaporanOperasi['namapasien'] ?? '' }}</b>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td class="f-s-15 bold  text-top">Jenis Kelamin</td>
                                     <td class="f-s-15 bold  text-top">:</td>
                                     <td class="f-s-15 bold  text-top">
-                                        <b>{{ $pasien['jeniskelamin'] }}</b>
+                                        <b>{{ $pasienLaporanOperasi['jeniskelamin'] ?? '' }}</b>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td class="f-s-15 bold  text-top">Tgl Lahir</td>
                                     <td class="f-s-15 bold  text-top">:</td>
                                     <td class="f-s-15 bold  text-top">
-                                        <b>{{ $pasien['tgllahir'] }}</b>
+                                        <b>{{ $pasienLaporanOperasi['tgllahir'] ?? '' }}</b>
                                     </td>
                                 </tr>
                             </table>

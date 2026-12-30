@@ -11,6 +11,7 @@ use App\Models\Transaksi\EMRPasien;
 use App\Models\Transaksi\EMRPasienForm;
 use App\Models\Transaksi\PasienDaftar;
 use App\Traits\Valet;
+use Carbon\Carbon;
 use DateTime;
 use Exception;
 use Illuminate\Database\Query\Builder;
@@ -1479,6 +1480,120 @@ class ReportEMRCtrl extends Controller
         //     'data' => $data,
         // ]);
 
+    }
+
+    public function cetakLaporanOperasiPeriode(Request $request)
+    {
+        $validated = $request->validate([
+            'tglAwal' => 'required|date_format:Y-m-d',
+            'tglAkhir' => 'required|date_format:Y-m-d|after_or_equal:tglAwal',
+        ]);
+
+        $timezone = config('app.timezone', 'Asia/Jakarta');
+        $tglAwal = Carbon::createFromFormat('Y-m-d', $validated['tglAwal'], $timezone)->startOfDay();
+        $tglAkhir = Carbon::createFromFormat('Y-m-d', $validated['tglAkhir'], $timezone)->endOfDay();
+
+        // Dates from the EMR form are usually JSON ISO strings (UTC), while older
+        // records may contain local "Y-m-d H:i:s" strings. Scan a one-day buffer,
+        // then compare in the hospital timezone so both formats are included.
+        $scanStart = $tglAwal->copy()->subDay()->format('Y-m-d');
+        $scanEnd = $tglAkhir->copy()->addDay()->format('Y-m-d');
+        $candidates = DB::connection('mongodb')
+            ->table('laporanOperasi')
+            ->where('profile.kdprofile', $this->kdProfile)
+            ->where('statusenabled', true)
+            ->whereNull('namatemplate')
+            ->where('tglOperasi', '>=', $scanStart)
+            ->where('tglOperasi', '<', $scanEnd)
+            ->get();
+
+        $parseOperationDate = function ($rawDate) use ($timezone) {
+            if ($rawDate instanceof \MongoDB\BSON\UTCDateTime) {
+                return Carbon::instance($rawDate->toDateTime())->setTimezone($timezone);
+            }
+            if ($rawDate instanceof \DateTimeInterface) {
+                return Carbon::instance($rawDate)->setTimezone($timezone);
+            }
+
+            return Carbon::parse($rawDate, $timezone)->setTimezone($timezone);
+        };
+        $laporanOperasi = $candidates->filter(function ($report) use ($parseOperationDate, $tglAwal, $tglAkhir) {
+            $rawDate = data_get($report, 'tglOperasi');
+            if (empty($rawDate)) {
+                return false;
+            }
+
+            try {
+                $operationDate = $parseOperationDate($rawDate);
+            } catch (\Throwable $exception) {
+                return false;
+            }
+
+            return $operationDate->greaterThanOrEqualTo($tglAwal)
+                && $operationDate->lessThanOrEqualTo($tglAkhir);
+        })->sortBy(function ($report) use ($parseOperationDate) {
+            return $parseOperationDate(data_get($report, 'tglOperasi'))->getTimestamp();
+        })->values();
+
+        if ($laporanOperasi->isEmpty()) {
+            abort(404, 'Tidak ada laporan operasi pada periode yang dipilih.');
+        }
+
+        $noregistrasiList = $laporanOperasi
+            ->map(function ($report) {
+                return data_get($report, 'registrasi.noregistrasi');
+            })
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $attachmentsByPage = collect();
+        if (!empty($noregistrasiList)) {
+            $attachmentsByPage = EmrDokumen::select(
+                'noregistrasi',
+                'halaman',
+                'file',
+                'objectberkaspasien',
+                'nama'
+            )
+                ->where('objectberkaspasien', 50)
+                ->whereIn('noregistrasi', $noregistrasiList)
+                ->get()
+                ->groupBy(function ($attachment) {
+                    return $attachment->noregistrasi . '|' . $attachment->halaman;
+                });
+        }
+
+        $nextPageByRegistration = [];
+        foreach ($laporanOperasi as $index => $report) {
+            $noregistrasi = data_get($report, 'registrasi.noregistrasi');
+            $registrationKey = $noregistrasi ?: 'report-' . $index;
+            $nextPageByRegistration[$registrationKey] = ($nextPageByRegistration[$registrationKey] ?? 0) + 1;
+
+            $pageNumber = isset($report['index_tabs']) ? (int) $report['index_tabs'] : 0;
+            if ($pageNumber < 1) {
+                $pageNumber = $nextPageByRegistration[$registrationKey];
+            }
+
+            $attachmentKey = ($noregistrasi ?: '') . '|' . $pageNumber;
+            $report['fotopendukung'] = $attachmentsByPage->get($attachmentKey, collect())->values();
+            $laporanOperasi[$index] = $report;
+        }
+
+        $firstReport = $laporanOperasi->first();
+        $pdf = App::make('dompdf.wrapper');
+        $pdf->setOptions(['isRemoteEnabled' => false]);
+        $pdf->setPaper('A4', 'portrait');
+        $pdf->loadView('report.emr.LaporanOperasi', [
+            'profile' => $this->profile(),
+            'pasien' => data_get($firstReport, 'pasien', []),
+            'registrasi' => data_get($firstReport, 'registrasi', []),
+            'data' => $laporanOperasi,
+            'monochrome' => true,
+        ]);
+
+        return $pdf->stream('laporan-operasi-periode.pdf');
     }
 
     public function cetakEMR($collection, Request $r)

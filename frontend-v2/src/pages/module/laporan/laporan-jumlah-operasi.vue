@@ -7,11 +7,12 @@
       <div class="column is-12 p-0">
         <div class="columns is-multiline">
           <div class="column is-4">
-            <VField label="Periode">
+            <VField label="Periode Operasi">
               <VControl class="prime-auto">
                 <Calendar inputId="range" v-model="item.qBulan" selectionMode="range" :manualInput="false"
                   class="w-100 mb-4 is-rounded" :showIcon="true" date-format="yy-mm-dd" />
               </VControl>
+              <small class="help">Periode ini juga dipakai untuk mencetak form laporan operasi semua pasien.</small>
             </VField>
           </div>
           <div class="column mt-5">
@@ -22,6 +23,10 @@
             <VButton type="button" icon="feather:send" color="info" raised :loading="isLoading2" @click="kirimData()"
               class="ml-2">
               Kirim Data
+            </VButton>
+            <VButton type="button" icon="feather:printer" color="success" raised
+              @click="cetakLaporanOperasiPeriode()" class="ml-2">
+              Cetak Semua Laporan Operasi
             </VButton>
           </div>
 
@@ -300,6 +305,30 @@ const fetchData = async () => {
 
   })
 
+}
+const cetakLaporanOperasiPeriode = () => {
+  const periode = item.value.qBulan || []
+  const tanggalAwal = periode[0]
+  const tanggalAkhir = periode[1] || tanggalAwal
+
+  if (!tanggalAwal || !tanggalAkhir) {
+    H.alert('warning', 'Pilih periode tanggal operasi terlebih dahulu')
+    return
+  }
+
+  if (new Date(tanggalAwal).getTime() > new Date(tanggalAkhir).getTime()) {
+    H.alert('warning', 'Tanggal awal tidak boleh melewati tanggal akhir')
+    return
+  }
+
+  const tglAwal = H.formatDate(tanggalAwal, 'YYYY-MM-DD')
+  const tglAkhir = H.formatDate(tanggalAkhir, 'YYYY-MM-DD')
+  if (tglAwal === '-' || tglAkhir === '-') {
+    H.alert('warning', 'Periode tanggal operasi tidak valid')
+    return
+  }
+
+  H.printBlade(`emr/cetak-laporan-operasi-periode?pdf=true&tglAwal=${tglAwal}&tglAkhir=${tglAkhir}`)
 }
 const kirimData = async () => {
   if (dataRekap.value.length == 0) {
