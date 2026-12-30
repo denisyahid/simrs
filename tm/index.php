@@ -1705,6 +1705,25 @@ $resetUrl = '?' . $resetQuery;
     <div class="px-4 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 bg-emerald-50 print-hide">
         <p class="text-xs text-gray-600">Rekam Medis: pasien sesuai syarat tombol Rekam Medis. Salinan: pasien di halaman ini sesuai syarat tombol Rekam Medis Salinan. Resume: pasien di halaman ini yang punya Resume Medis Rawat Inap (yang tidak punya dilewati).</p>
         <div class="flex flex-wrap items-center gap-2">
+            <?php
+                $laporanOperasiPeriodeUrl = 'http://192.168.22.251:8002/service/emr/laporan-operasi-periode?' . http_build_query(array(
+                    'user' => $userCetak,
+                    'kdprofile' => $kdProfile,
+                    'token' => $token,
+                ));
+            ?>
+            <?php if ($token !== ''): ?>
+                <a href="<?= htmlspecialchars($laporanOperasiPeriodeUrl, ENT_QUOTES, 'UTF-8') ?>"
+                   target="_blank" rel="noopener noreferrer"
+                   class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i class="fas fa-file-medical"></i> Laporan Operasi Periode
+                </a>
+            <?php else: ?>
+                <span class="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap opacity-50 cursor-not-allowed"
+                      title="Token cetak tidak tersedia. Muat ulang halaman.">
+                    <i class="fas fa-file-medical"></i> Laporan Operasi Periode
+                </span>
+            <?php endif; ?>
             <button id="generateAllResume" type="button"
                     <?= $token === '' ? 'disabled' : '' ?>
                     data-token="<?= htmlspecialchars((string) $token, ENT_QUOTES, 'UTF-8') ?>"
