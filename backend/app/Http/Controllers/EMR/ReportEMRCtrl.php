@@ -1482,6 +1482,17 @@ class ReportEMRCtrl extends Controller
 
     }
 
+    public function halamanLaporanOperasiPeriode(Request $request)
+    {
+        return view('report.emr.laporan-operasi-periode', [
+            'token' => $request->input('token')
+                ?: $request->header('token')
+                ?: $request->bearerToken(),
+            'tglAwal' => $request->input('tglAwal', ''),
+            'tglAkhir' => $request->input('tglAkhir', ''),
+        ]);
+    }
+
     public function cetakLaporanOperasiPeriode(Request $request)
     {
         $validated = $request->validate([

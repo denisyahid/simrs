@@ -1665,6 +1665,7 @@ Route::middleware(['jwt.auth'])->prefix("service")->group(function () {
             Route::get('emr/cetak-all-rekam-medis', 'cetakAllRekamMedis');
             Route::get('emr/cetak-all-rekam-medis-2', 'cetakAllRekamMedis2');
             Route::get('emr/cetak-salinan-rekam-medis', 'cetakSalinanRekamMedis');
+            Route::get('emr/laporan-operasi-periode', 'halamanLaporanOperasiPeriode');
             Route::get('emr/cetak-laporan-operasi-periode', 'cetakLaporanOperasiPeriode');
             Route::post('emr/resume-medis-ranap/lookup', 'lookupResumeMedisRanap');
             Route::get('emr/cetak/{collection}', 'cetakEMR');
